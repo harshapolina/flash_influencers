@@ -69,8 +69,14 @@ async function getTransporter(): Promise<Transporter | null> {
   return transporterPromise;
 }
 
-export async function sendOtpEmail(to: string, code: string, purpose: "verify" | "login") {
-  console.log(`[mail] OTP for ${to} (${purpose}): ${code}`);
+export async function sendOtpEmail(
+  to: string,
+  code: string,
+  purpose: "verify" | "login" | "reset",
+) {
+  // Never log full OTP in production.
+  if (config.isDev) console.log(`[mail] OTP for ${to} (${purpose}): ${code}`);
+  else console.log(`[mail] OTP dispatched for ${to} (${purpose})`);
   const transporter = await getTransporter();
   if (!transporter) {
     return {
@@ -82,8 +88,14 @@ export async function sendOtpEmail(to: string, code: string, purpose: "verify" |
   }
 
   const subject =
-    purpose === "login" ? "Your Orbitly login code" : "Verify your Orbitly account";
+    purpose === "login"
+      ? "Your Orbitly login code"
+      : purpose === "reset"
+        ? "Reset your Orbitly password"
+        : "Verify your Orbitly account";
   const from = config.smtp.from || config.smtp.user || "Orbitly <noreply@orbitly.app>";
+  const action =
+    purpose === "login" ? "log in" : purpose === "reset" ? "reset your password" : "verify your email";
 
   const info = await withTimeout(
     transporter.sendMail({
@@ -94,9 +106,7 @@ export async function sendOtpEmail(to: string, code: string, purpose: "verify" |
       html: `
       <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#f7f8f5;border-radius:16px;">
         <h2 style="margin:0 0 8px;color:#191c19;">Orbitly</h2>
-        <p style="color:#5f655e;margin:0 0 20px;">Use this one-time code to ${
-          purpose === "login" ? "log in" : "verify your email"
-        }:</p>
+        <p style="color:#5f655e;margin:0 0 20px;">Use this one-time code to ${action}:</p>
         <div style="font-size:32px;letter-spacing:8px;font-weight:700;background:#fff;border:1px solid #dde1d8;border-radius:12px;padding:16px;text-align:center;color:#191c19;">
           ${code}
         </div>

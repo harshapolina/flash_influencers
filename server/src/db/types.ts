@@ -21,9 +21,32 @@ export type User = {
 export type OtpRecord = {
   email: string;
   codeHash: string;
-  purpose: "verify" | "login";
+  purpose: "verify" | "login" | "reset";
   expiresAt: string;
   attempts: number;
+};
+
+export type RefreshTokenRecord = {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: string;
+  revokedAt?: string;
+  createdAt: string;
+};
+
+export type PaymentRecord = {
+  id: string;
+  bookingId: string;
+  brandUserId: string;
+  amountPaise: number;
+  currency: string;
+  status: "created" | "pending" | "paid" | "failed" | "refunded";
+  provider: "razorpay" | "dev";
+  orderId?: string;
+  paymentId?: string;
+  createdAt: string;
+  paidAt?: string;
 };
 
 export type CreatorAvailability = {
@@ -32,6 +55,28 @@ export type CreatorAvailability = {
   endTime: string;
   leadTime: string;
   sameDay: boolean;
+};
+
+export type CreatorSocialSummary = {
+  primaryPlatform?: "instagram" | "youtube" | "facebook" | "linkedin";
+  ownershipVerified: boolean;
+  connectionStatus:
+    | "manual"
+    | "connected"
+    | "verified"
+    | "analytics_granted"
+    | "sync_failed"
+    | "disconnected";
+  handle?: string;
+  profileUrl?: string;
+  followersCount?: number | null;
+  followersLabel?: string | null;
+  engagementRate?: number | null;
+  engagementLabel?: string | null;
+  avgViews?: number | null;
+  avgViewsLabel?: string | null;
+  lastSyncedAt?: string;
+  recentThumbnails?: string[];
 };
 
 export type CreatorProfile = {
@@ -47,12 +92,24 @@ export type CreatorProfile = {
   views: string;
   price: string;
   priceValue: number;
+  /** Compatibility score when computable; otherwise omit/null — never invent. */
   match: number;
   image: string;
   available: boolean;
   category: "influencer" | "ugc" | "affiliate";
   tags: string[];
   availability?: CreatorAvailability;
+  /** Operating location (not residential). */
+  lat?: number;
+  lon?: number;
+  locationLabel?: string;
+  serviceRadiusKm?: number;
+  instantAvailable?: boolean;
+  lastLiveAt?: string;
+  /** GeoJSON Point [lon, lat] for 2dsphere queries. */
+  location?: { type: "Point"; coordinates: [number, number] };
+  /** Denormalized social metrics for Brand marketplace cards. */
+  socialSummary?: CreatorSocialSummary;
 };
 
 export type BookingType = "instant" | "scheduled";
@@ -82,6 +139,13 @@ export type Campaign = {
   source?: "seed" | "booking";
 };
 
+export type BookingLocationPoint = {
+  lat: number;
+  lon: number;
+  at: string;
+  byRole: "brand" | "creator";
+};
+
 export type Booking = {
   id: string;
   brandUserId: string;
@@ -93,11 +157,23 @@ export type Booking = {
   date: string;
   time?: string;
   location: string;
+  destinationLat?: number;
+  destinationLon?: number;
   bookingType: BookingType;
   mode?: "instant" | "schedule";
   brief?: string;
-  status: "pending" | "accepted" | "rejected" | "in_progress" | "completed" | "declined";
-  brandName?: string;
+  status:
+    | "pending"
+    | "accepted"
+    | "rejected"
+    | "on_the_way"
+    | "nearby"
+    | "arrived"
+    | "in_progress"
+    | "completed"
+    | "declined"
+    | "expired"
+    | "cancelled";
   creatorName?: string;
   campaignId?: string;
   workItemId?: string;
@@ -105,8 +181,39 @@ export type Booking = {
   createdAt: string;
   startOtpHash?: string;
   startOtpExpiresAt?: string;
+  /** Brand-visible start PIN until verified/expired (Uber-style). */
+  startOtpCode?: string;
   startedAt?: string;
+  journeyStartedAt?: string;
+  arrivedAt?: string;
   completedAt?: string;
+  lastLocation?: BookingLocationPoint;
+  locationTrail?: BookingLocationPoint[];
+  locationAccuracyM?: number;
+  routeDistanceMeters?: number;
+  routeDurationSeconds?: number;
+  routeDistanceText?: string;
+  routeDurationText?: string;
+  routePolyline?: string;
+  routeUpdatedAt?: string;
+  lastBrandNotifyAt?: string;
+  destinationBuilding?: string;
+  destinationFloor?: string;
+  destinationLandmark?: string;
+  trackingActive?: boolean;
+  paymentStatus?: "unpaid" | "pending" | "paid" | "failed" | "refunded";
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  startOtpAttempts?: number;
+  expiresAt?: string;
+};
+
+export type DeviceToken = {
+  id: string;
+  userId: string;
+  token: string;
+  platform: "web" | "android" | "ios";
+  updatedAt: string;
 };
 
 export type Message = {
@@ -183,6 +290,70 @@ export type UserPrefs = {
   savedCreatorIds: number[];
   savedCampaignIds: string[];
   appliedCampaignIds: string[];
+};
+
+export type CartItem = {
+  id: string;
+  creatorId: number;
+  creatorName?: string;
+  creatorImage?: string;
+  deliverable: string;
+  price: number;
+  date: string;
+  time?: string;
+  location: string;
+  destinationLat?: number;
+  destinationLon?: number;
+  destinationBuilding?: string;
+  destinationFloor?: string;
+  destinationLandmark?: string;
+  brief?: string;
+};
+
+export type ScheduleCart = {
+  id: string;
+  brandUserId: string;
+  items: CartItem[];
+  updatedAt: string;
+};
+
+export type DeliverableSubmission = {
+  id: string;
+  campaignId?: string;
+  bookingId?: string;
+  workItemId?: string;
+  creatorUserId: string;
+  brandUserId: string;
+  title: string;
+  url?: string;
+  notes?: string;
+  status: "submitted" | "revision_requested" | "approved" | "rejected";
+  revisionNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ReviewRecord = {
+  id: string;
+  bookingId: string;
+  fromUserId: string;
+  toUserId?: string;
+  toCreatorId?: number;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+};
+
+export type ReportRecord = {
+  id: string;
+  reporterUserId: string;
+  targetUserId?: string;
+  targetCreatorId?: number;
+  bookingId?: string;
+  reason: string;
+  details?: string;
+  status: "open" | "reviewed" | "closed";
+  createdAt: string;
 };
 
 export type Database = {

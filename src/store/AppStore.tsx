@@ -7,7 +7,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, getToken, setToken, type ApiUser } from "../lib/api";
+import {
+  api,
+  getCachedUser,
+  getRefreshToken,
+  getToken,
+  setCachedUser,
+  setToken,
+  type ApiUser,
+} from "../lib/api";
 import type { Booking, Creator, ExploreFilters, OnboardingRole } from "../types";
 
 const defaultFilters: ExploreFilters = {
@@ -66,6 +74,11 @@ type AppStoreValue = {
     date: string;
     time?: string;
     location: string;
+    destinationLat?: number;
+    destinationLon?: number;
+    destinationBuilding?: string;
+    destinationFloor?: string;
+    destinationLandmark?: string;
     mode?: "instant" | "schedule";
     bookingType?: import("../types").BookingType;
     brief?: string;
@@ -73,7 +86,7 @@ type AppStoreValue = {
   }) => Promise<Booking>;
   updateBookingStatus: (
     id: string,
-    status: "accepted" | "rejected" | "completed",
+    status: "accepted" | "rejected" | "completed" | "cancelled",
   ) => Promise<Booking>;
   issueBookingStartOtp: (id: string) => Promise<{ booking: Booking; code: string; expiresAt: string }>;
   verifyBookingStart: (id: string, code: string) => Promise<Booking>;
@@ -101,8 +114,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     apiOnline: false,
   });
 
-  const setUser = useCallback((user: ApiUser | null, token?: string | null) => {
-    if (token !== undefined) setToken(token);
+  const setUser = useCallback((
+    user: ApiUser | null,
+    token?: string | null,
+    refreshToken?: string | null,
+  ) => {
+    if (token !== undefined) setToken(token, refreshToken);
+    setCachedUser(user);
     setState((s) => ({
       ...s,
       user,
@@ -146,11 +164,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(async () => {
     const token = getToken();
     if (!token) {
+      setCachedUser(null);
       setState((s) => ({ ...s, bootstrapping: false, user: null, onboardingDone: false }));
       return;
     }
+
+    // Restore cached session immediately so cold starts don't bounce to login.
+    const cached = getCachedUser();
+    if (cached) {
+      setState((s) => ({
+        ...s,
+        user: cached,
+        onboardingDone: cached.onboardingDone,
+        role: cached.role,
+      }));
+    }
+
     try {
       const { user } = await api.me();
+      setCachedUser(user);
       setState((s) => ({
         ...s,
         bootstrapping: false,
@@ -209,10 +241,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }));
         return;
       }
+      // Offline / unreachable API: stay signed in with the cached 30-day session.
       setState((s) => ({
         ...s,
         bootstrapping: false,
         apiOnline: false,
+        user: s.user ?? cached,
+        onboardingDone: (s.user ?? cached)?.onboardingDone ?? false,
+        role: (s.user ?? cached)?.role || s.role,
       }));
     }
   }, []);
@@ -251,9 +287,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         await refreshSession();
       },
       demoEnter: async (role) => {
-        const { token, user } = await api.demoLogin(role);
-        setToken(token);
-        setUser(user, token);
+        const { token, refreshToken, user } = await api.demoLogin(role);
+        setUser(user, token, refreshToken);
         await refreshSession();
       },
       login: async (email, password, role) => {
@@ -261,8 +296,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (!result?.token || !result?.user) {
           throw new Error("Login failed. Please try again.");
         }
-        setToken(result.token);
-        setUser(result.user, result.token);
+        setUser(result.user, result.token, result.refreshToken);
         await refreshSession();
         return result.user;
       },
@@ -278,12 +312,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (!result.token || !result.user) {
           throw new Error("Google sign-in failed");
         }
-        setToken(result.token);
-        setUser(result.user, result.token);
+        setUser(result.user, result.token, result.refreshToken);
         await refreshSession();
         return result.user;
       },
       resetSession: () => {
+        const refresh = getRefreshToken();
+        void api.logout(refresh).catch(() => {});
         setToken(null);
         setState({
           bootstrapping: false,

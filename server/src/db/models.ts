@@ -25,9 +25,42 @@ const OtpSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, index: true },
     codeHash: { type: String, required: true },
-    purpose: { type: String, enum: ["verify", "login"], default: "verify" },
+    purpose: { type: String, enum: ["verify", "login", "reset"], default: "verify" },
     expiresAt: { type: String, required: true },
     attempts: { type: Number, default: 0 },
+  },
+  { versionKey: false },
+);
+
+const RefreshTokenSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    tokenHash: { type: String, required: true, index: true },
+    expiresAt: { type: String, required: true },
+    revokedAt: String,
+    createdAt: { type: String, required: true },
+  },
+  { versionKey: false },
+);
+
+const PaymentSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    bookingId: { type: String, required: true, index: true },
+    brandUserId: { type: String, required: true, index: true },
+    amountPaise: { type: Number, required: true },
+    currency: { type: String, default: "INR" },
+    status: {
+      type: String,
+      enum: ["created", "pending", "paid", "failed", "refunded"],
+      default: "created",
+    },
+    provider: { type: String, enum: ["razorpay", "dev"], default: "dev" },
+    orderId: String,
+    paymentId: String,
+    createdAt: { type: String, required: true },
+    paidAt: String,
   },
   { versionKey: false },
 );
@@ -58,9 +91,23 @@ const CreatorSchema = new Schema(
       leadTime: String,
       sameDay: Boolean,
     },
+    lat: Number,
+    lon: Number,
+    locationLabel: String,
+    serviceRadiusKm: { type: Number, default: 10 },
+    instantAvailable: { type: Boolean, default: true },
+    lastLiveAt: String,
+    location: {
+      type: { type: String, enum: ["Point"], default: "Point" },
+      coordinates: { type: [Number], default: undefined },
+    },
+    socialSummary: { type: Schema.Types.Mixed },
   },
   { versionKey: false },
 );
+CreatorSchema.index({ location: "2dsphere" });
+CreatorSchema.index({ "socialSummary.ownershipVerified": 1 });
+CreatorSchema.index({ followersCount: -1 });
 
 const CampaignSchema = new Schema(
   {
@@ -102,15 +149,28 @@ const BookingSchema = new Schema(
     date: String,
     time: String,
     location: String,
+    destinationLat: Number,
+    destinationLon: Number,
     bookingType: { type: String, enum: ["instant", "scheduled"], default: "scheduled" },
     mode: { type: String, enum: ["instant", "schedule"], default: "schedule" },
     brief: String,
     status: {
       type: String,
-      enum: ["pending", "accepted", "rejected", "in_progress", "completed", "declined"],
+      enum: [
+        "pending",
+        "accepted",
+        "rejected",
+        "on_the_way",
+        "nearby",
+        "arrived",
+        "in_progress",
+        "completed",
+        "declined",
+        "expired",
+        "cancelled",
+      ],
       default: "pending",
     },
-    brandName: String,
     creatorName: String,
     campaignId: String,
     workItemId: String,
@@ -118,8 +178,57 @@ const BookingSchema = new Schema(
     createdAt: String,
     startOtpHash: String,
     startOtpExpiresAt: String,
+    startOtpCode: String,
     startedAt: String,
+    journeyStartedAt: String,
+    arrivedAt: String,
     completedAt: String,
+    lastLocation: {
+      lat: Number,
+      lon: Number,
+      at: String,
+      byRole: { type: String, enum: ["brand", "creator"] },
+    },
+    locationTrail: [
+      {
+        lat: Number,
+        lon: Number,
+        at: String,
+        byRole: { type: String, enum: ["brand", "creator"] },
+      },
+    ],
+    locationAccuracyM: Number,
+    routeDistanceMeters: Number,
+    routeDurationSeconds: Number,
+    routeDistanceText: String,
+    routeDurationText: String,
+    routePolyline: String,
+    routeUpdatedAt: String,
+    lastBrandNotifyAt: String,
+    destinationBuilding: String,
+    destinationFloor: String,
+    destinationLandmark: String,
+    trackingActive: Boolean,
+    paymentStatus: {
+      type: String,
+      enum: ["unpaid", "pending", "paid", "failed", "refunded"],
+      default: "unpaid",
+    },
+    razorpayOrderId: String,
+    razorpayPaymentId: String,
+    startOtpAttempts: { type: Number, default: 0 },
+    expiresAt: String,
+  },
+  { versionKey: false },
+);
+
+const DeviceTokenSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    token: { type: String, required: true, unique: true, index: true },
+    platform: { type: String, enum: ["web", "android", "ios"], default: "web" },
+    updatedAt: String,
   },
   { versionKey: false },
 );
@@ -220,6 +329,10 @@ const ChatLineSchema = new Schema(
 
 export const UserModel = mongoose.models.User || mongoose.model("User", UserSchema);
 export const OtpModel = mongoose.models.Otp || mongoose.model("Otp", OtpSchema);
+export const RefreshTokenModel =
+  mongoose.models.RefreshToken || mongoose.model("RefreshToken", RefreshTokenSchema);
+export const PaymentModel =
+  mongoose.models.Payment || mongoose.model("Payment", PaymentSchema);
 export const CreatorModel = mongoose.models.Creator || mongoose.model("Creator", CreatorSchema);
 export const CampaignModel =
   mongoose.models.Campaign || mongoose.model("Campaign", CampaignSchema);
@@ -234,6 +347,118 @@ export const TransactionModel =
 export const PrefsModel = mongoose.models.Prefs || mongoose.model("Prefs", PrefsSchema);
 export const ChatLineModel =
   mongoose.models.ChatLine || mongoose.model("ChatLine", ChatLineSchema);
+export const DeviceTokenModel =
+  mongoose.models.DeviceToken || mongoose.model("DeviceToken", DeviceTokenSchema);
+
+const CartSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    brandUserId: { type: String, required: true, unique: true, index: true },
+    items: { type: [Schema.Types.Mixed], default: [] },
+    updatedAt: { type: String, required: true },
+  },
+  { versionKey: false },
+);
+
+const DeliverableSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    campaignId: { type: String, index: true },
+    bookingId: { type: String, index: true },
+    workItemId: { type: String, index: true },
+    creatorUserId: { type: String, required: true, index: true },
+    brandUserId: { type: String, required: true, index: true },
+    title: { type: String, required: true },
+    url: String,
+    notes: String,
+    status: {
+      type: String,
+      enum: ["submitted", "revision_requested", "approved", "rejected"],
+      default: "submitted",
+    },
+    revisionNotes: String,
+    createdAt: { type: String, required: true },
+    updatedAt: { type: String, required: true },
+  },
+  { versionKey: false },
+);
+
+const ReviewSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    bookingId: { type: String, required: true, index: true },
+    fromUserId: { type: String, required: true, index: true },
+    toUserId: String,
+    toCreatorId: Number,
+    rating: { type: Number, required: true },
+    comment: String,
+    createdAt: { type: String, required: true },
+  },
+  { versionKey: false },
+);
+
+const ReportSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    reporterUserId: { type: String, required: true, index: true },
+    targetUserId: String,
+    targetCreatorId: Number,
+    bookingId: String,
+    reason: { type: String, required: true },
+    details: String,
+    status: { type: String, enum: ["open", "reviewed", "closed"], default: "open" },
+    createdAt: { type: String, required: true },
+  },
+  { versionKey: false },
+);
+
+const SocialMetricsSnapshotSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    platform: { type: String, required: true, index: true },
+    providerAccountId: String,
+    metrics: { type: Schema.Types.Mixed, default: {} },
+    sampleSize: Number,
+    updatedAt: { type: String, required: true },
+  },
+  { versionKey: false },
+);
+
+const SocialMediaContentSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    platform: { type: String, required: true, index: true },
+    providerMediaId: String,
+    mediaType: String,
+    title: String,
+    caption: String,
+    thumbnail: String,
+    permalink: String,
+    publishedAt: String,
+    likeCount: Number,
+    commentCount: Number,
+    viewCount: Number,
+    reach: Number,
+    updatedAt: String,
+  },
+  { versionKey: false },
+);
+SocialMediaContentSchema.index({ userId: 1, platform: 1 });
+
+export const SocialMetricsSnapshotModel =
+  mongoose.models.SocialMetricsSnapshot ||
+  mongoose.model("SocialMetricsSnapshot", SocialMetricsSnapshotSchema);
+export const SocialMediaContentModel =
+  mongoose.models.SocialMediaContent ||
+  mongoose.model("SocialMediaContent", SocialMediaContentSchema);
+
+export const CartModel = mongoose.models.Cart || mongoose.model("Cart", CartSchema);
+export const DeliverableModel =
+  mongoose.models.Deliverable || mongoose.model("Deliverable", DeliverableSchema);
+export const ReviewModel = mongoose.models.Review || mongoose.model("Review", ReviewSchema);
+export const ReportModel = mongoose.models.Report || mongoose.model("Report", ReportSchema);
 
 export function lean<T>(doc: any): T {
   if (!doc) return doc;

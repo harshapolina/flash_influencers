@@ -1,82 +1,53 @@
 # Orbitly Feature Completion Tracker
 
-Last updated: 2026-11-26  
+Last updated: 2026-11-30  
 Rule: **preserve existing UI**; mark Completed only when FE + BE + data are real (not mock).
 
 Statuses: `Not started` · `In progress` · `Partial` · `Awaiting config` · `Awaiting testing` · `Completed` · `Blocked`
 
-## Phase 1 — Foundation (current sprint)
+## Continuation point
 
-| Module | Feature | Status | FE | BE | Notes |
-|--------|---------|--------|----|----|-------|
-| Tracker | This document | Completed | — | — | Living tracker |
-| Auth | Email register/login | Completed | ✓ | ✓ | |
-| Auth | Email OTP + SMTP | Partial | ✓ | ✓ | Needs production SMTP |
-| Auth | Demo login UI → API | Completed | ✓ | ✓ | Brand/Creator demo buttons call `demoEnter` |
-| Auth | Session persistence | Completed | ✓ | ✓ | JWT + localStorage; no force-clear |
-| Auth | Google Sign-In | Awaiting config | ✓ | ✓ | Needs client IDs |
-| Auth | Apple / SMS OTP / Forgot password | Not started | | | |
-| Onboarding | Progress persistence | Completed | ✓ | ✓ | |
-| Onboarding | Dynamic ReviewProfile | Completed | ✓ | ✓ | Reads `fields` / `answers` |
-| Brand | BookingSheet → `POST /bookings` | Completed | ✓ | ✓ | Real booking IDs; UI preserved |
-| Brand | Instant deck → book | Completed | ✓ | ✓ | Swipe-right opens BookingSheet |
-| Creator | Work accept/reject bookings | Completed | ✓ | ✓ | Applications tab + existing cards |
-| Brand | Inbox → `listMessages` | Completed | ✓ | ✓ | API list + mark-read; chat chrome kept |
-| Infra | `.env.example` Instagram keys | Completed | — | — | Documented placeholders |
+**Brand Home dashboard (this session):** wired to live `GET /brands/dashboard` + `GET /brands/recommended-creators`; Instagram Meta credentials configured; social sync service denormalizes metrics onto Creator profiles; YouTube Data API ready when `YOUTUBE_API_KEY` is set (public fallback otherwise).
 
-## Phase 2 — Verification & profiles
+**Next:** Creator Instagram connect E2E with Meta app review permissions → sync seed/demo creators off in production (`ALLOW_SEED_DATA=false`) → add `YOUTUBE_API_KEY` → Capacitor FCM device tokens → Razorpay live keys.
 
-| Feature | Status | Blockers |
-|---------|--------|----------|
-| Real camera + selfie capture | Partial | Device `getUserMedia` live; liveness provider still Awaiting config |
-| Business verification | Not started | |
-| Instagram OAuth | Awaiting config | Meta app IDs |
-| YouTube OAuth (not scrape) | Partial | Currently handle scrape |
-| Real AI analysis | Not started | AI provider |
+## Brand Home dashboard field map
 
-## Phase 3 — Discovery & matching
+| Dashboard Field | Previous Data Source | Current Data Source | Integration Status | Testing Status | Remaining Work |
+|--------|---------|--------|---------|--------|---------|
+| Brand name | User / company | Auth profile + dashboard `brand.displayName` | Live | Smoke OK | — |
+| Greeting | Time + user name | Time + auth name | Live | Smoke OK | — |
+| Active campaigns | Hardcoded featured | Owned campaigns / empty state | Live | Smoke OK | Campaign hero image asset |
+| Total creators | Seed count | Distinct booking creator IDs | Live | Smoke OK | — |
+| Total spending | Fake ₹ | Sum of **paid** Payment records | Live | Smoke OK (0 until paid) | Razorpay live |
+| Pending approvals | Fake “3 / 8” | Deliverables submitted + unpaid accepted | Live | Smoke OK | — |
+| Active / upcoming bookings | Partial stats | Booking DB | Live | Smoke OK | — |
+| Saved creators | Prefs | Prefs | Live | Smoke OK | — |
+| Recent activity | Fake Aarohi/Rhea rows | Bookings + unread messages | Live | Smoke OK | — |
+| Unread / notifications | Partial bell | Message unread count | Live | Smoke OK | — |
+| Recommended creators | Seed cards | `/brands/recommended-creators` + compatibility score | Partial | Smoke OK | Needs connected IG metrics |
+| Performance reach | Fake 8.42M | Brand IG metrics if connected, else N/A | Partial | Smoke OK | Brand IG connect UI |
+| Creator engagement / views | Seed strings | Social sync only; else **N/A** | Partial | Code | Creator OAuth E2E |
+| Match % | Hardcoded 95– | Compatibility score or N/A | Partial | Smoke OK | Documented formula |
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Instant/Schedule home UI | Partial | Live available creators feed Instant deck + counts |
-| Geospatial `$near` | Not started | City string filter today |
-| Instant availability toggle | Completed | Creator home → `PATCH /creators/me/availability` |
-| FilterSheet → AppStore | Completed | Applies category/city/availableOnly + refresh |
-| Auto match dispatch | Not started | |
+## Social integrations
 
-## Phase 4 — Chat & agreements
+| Provider | Status | Notes |
+|----------|--------|-------|
+| Instagram (Meta) | Configured | App ID + Config ID set; OAuth via `/api/social/instagram/*`; sync writes metrics + Creator denorm |
+| YouTube Data API | Awaiting `YOUTUBE_API_KEY` | Code path ready; public scrape fallback until key set |
+| Facebook Pages / LinkedIn | Scaffold only | Provider architecture present; not enabled without credentials |
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Inbox list + mark-read | Completed | |
-| Thread send/list API | Completed | Polling-based; WebSocket still open |
-| Real-time WebSocket chat | Not started | |
-| Negotiation / agreements | Not started | |
+### Engagement formula (documented)
 
-## Phase 5–6 — Payments & physical OTP tracking
+`engagementRate = average(likes + comments) per sampled post / followers × 100`  
+Sample size: up to **12** recent media (`SOCIAL_SAMPLE_SIZE`). Missing metrics return `null` / UI **N/A** — never invent zeros.
 
-| Feature | Status | Blockers |
-|---------|--------|----------|
-| Razorpay / payments | Not started | Gateway keys |
-| Start OTP (in-app) | Completed | Brand generates → creator verifies → `in_progress` |
-| Live GPS tracking | Not started | Maps + FCM |
-| Collaboration timer | Not started | |
+### Compatibility score (documented)
 
-## Phase 7–9 — Campaigns, payouts, analytics, iOS
+`niche overlap (40) + budget fit (30) + verified social (20) + availability (10)`. Returns `null` with fewer than 2 signals. **Not** a campaign success probability.
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Campaign create API | Completed | `POST /campaigns` + brand publish flow |
-| Earnings / withdraw | Partial | Live balance + withdraw API; payouts gateway still needed |
-| Real payouts | Not started | |
-| FCM push | Awaiting config | |
-| iOS Capacitor | Not started | |
+## Credentials checklist
 
-## Critical wiring gaps (verified)
-
-- Phase 1 gaps closed (booking, demo login, work accept/reject, inbox, ReviewProfile).
-- Liveness provider, Razorpay, FCM, geospatial `$near`, WebSocket chat still open.
-
-## Credentials checklist (do not hardcode)
-
-See `server/.env.example` and root `.env.example`. Required for later phases: SMTP, Google, Meta, Razorpay, FCM, maps/routing, identity/liveness, AI.
+Configured in server env (do not commit secrets): Instagram App ID/Secret/Config ID/Redirect URI.  
+Still needed: `YOUTUBE_API_KEY`, Razorpay, FCM service account, Meta app review permissions for insights where required.

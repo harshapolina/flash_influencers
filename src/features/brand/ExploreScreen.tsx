@@ -71,7 +71,7 @@ export function ExploreScreen({
         ))}
       </div>
       <div className="result-line">
-        <span>{list.length ? "1,248 creators" : "No creators"}</span>
+        <span>{list.length ? `${list.length} creators` : "No creators"}</span>
         <button
           onClick={() =>
             setSort((current) =>

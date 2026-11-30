@@ -1,13 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
-import { creators as fallbackCreators } from "../../data";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, Creator, IconName } from "../../types";
 import { InstantCreatorDeck } from "./discovery/InstantCreatorDeck";
-import { CreatorSearchPreferences } from "./discovery/CreatorSearchPreferences";
+import {
+  CreatorSearchPreferences,
+  type SearchLocationPrefs,
+} from "./discovery/CreatorSearchPreferences";
 import { CreatorMatchLoader } from "./discovery/CreatorMatchLoader";
+import { api } from "../../lib/api";
+
+type DashPayload = Awaited<ReturnType<typeof api.brandDashboard>>;
+
+function scheduleDayChips(): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  for (let i = 0; i < 4; i += 1) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    const label =
+      i === 0
+        ? "Today"
+        : i === 1
+          ? "Tomorrow"
+          : d.toLocaleDateString(undefined, { weekday: "long" });
+    out.push([label, String(d.getDate())]);
+  }
+  return out;
+}
 
 export function BrandHomeV2({
   onExplore,
@@ -17,6 +38,9 @@ export function BrandHomeV2({
   onCreator,
   onOpen,
   onBookInstant,
+  onScheduleBook,
+  onOpenScheduleCart,
+  scheduleCartCount = 0,
 }: {
   onExplore: () => void;
   onCampaigns?: () => void;
@@ -25,30 +49,103 @@ export function BrandHomeV2({
   onCreator: (creator: Creator) => void;
   onOpen?: (flow: AppFlow) => void;
   onOpenFlow?: (flow: AppFlow) => void;
-  onBookInstant?: (creator: Creator) => void;
+  onBookInstant?: (
+    creator: Creator,
+    location?: SearchLocationPrefs["location"] | null,
+  ) => void;
+  onScheduleBook?: (
+    creator: Creator,
+    location?: SearchLocationPrefs["location"] | null,
+    scheduledDay?: string,
+  ) => void;
+  onOpenScheduleCart?: () => void;
+  scheduleCartCount?: number;
 }) {
   const openFlow = onOpen;
-  const { state, setFilters, refreshCreators } = useAppStore();
+  const { state, setFilters, refreshCreators, toggleSaveCreator, toggleSaveCampaign } =
+    useAppStore();
 
-  const [saved, setSaved] = useState<number[]>([2]);
   const [prompt, setPrompt] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchMode, setSearchMode] = useState<"instant" | "schedule">("instant");
-  const [scheduledDay, setScheduledDay] = useState("Tomorrow");
+  const dayChips = useMemo(() => scheduleDayChips(), []);
+  const [scheduledDay, setScheduledDay] = useState(dayChips[1]?.[0] || "Tomorrow");
   const [matchStage, setMatchStage] = useState<number | null>(null);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [instantDeckOpen, setInstantDeckOpen] = useState(false);
-  const toggleSave = (id: number) =>
-    setSaved((items) =>
-      items.includes(id) ? items.filter((item) => item !== id) : [...items, id],
-    );
+  const [searchPrefs, setSearchPrefs] = useState<SearchLocationPrefs | null>(null);
+  const [nearbyCreators, setNearbyCreators] = useState<Creator[]>([]);
+  const [recommended, setRecommended] = useState<Creator[]>([]);
+  const [dash, setDash] = useState<DashPayload | null>(null);
+  const [dashError, setDashError] = useState("");
+  const dashStats = dash?.stats || {
+    activeBookings: 0,
+    pendingRequests: 0,
+    upcomingCollaborations: 0,
+    completedCollaborations: 0,
+    activeCampaigns: 0,
+    totalCreators: 0,
+    savedCreators: 0,
+    unreadMessages: 0,
+    totalSpending: 0,
+    pendingApprovals: 0,
+    pendingDeliverables: 0,
+  };
+
+  const brandDisplay =
+    dash?.brand.displayName ||
+    (typeof state.user?.profile?.company === "string" && state.user.profile.company) ||
+    state.user?.name ||
+    "Your brand";
+  const brandInitials =
+    dash?.brand.initials ||
+    brandDisplay
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || "")
+      .join("") ||
+    "BR";
+  const firstName = (state.user?.name || brandDisplay).split(/\s+/)[0] || "there";
 
   const creators = useMemo(() => {
-    const live = state.creatorsCache.length ? state.creatorsCache : fallbackCreators;
+    // Never fall back to seed catalogue — empty when no live results.
+    if (searchPrefs) return nearbyCreators;
+    if (nearbyCreators.length) return nearbyCreators;
+    if (recommended.length) return recommended;
+    const live = state.creatorsCache;
     if (searchMode === "instant") {
       return live.filter((c) => c.available && (c.availability?.sameDay ?? true));
     }
     return live;
-  }, [state.creatorsCache, searchMode]);
+  }, [state.creatorsCache, searchMode, nearbyCreators, searchPrefs, recommended]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .brandDashboard()
+      .then((data) => {
+        if (cancelled) return;
+        setDash(data);
+        setDashError("");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setDash(null);
+        setDashError(err instanceof Error ? err.message : "Dashboard unavailable");
+      });
+    void api
+      .recommendedCreators({ limit: 6 })
+      .then((data) => {
+        if (!cancelled) setRecommended(data.creators || []);
+      })
+      .catch(() => {
+        if (!cancelled) setRecommended([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.user?.id, state.bookings.length]);
 
   useEffect(() => {
     if (matchStage === null || matchStage >= 4) return;
@@ -73,7 +170,7 @@ export function BrandHomeV2({
         <div className="bv2-location">
           <small>WORKSPACE</small>
           <strong>
-            The Loom <Icon name="chevron" size={13} />
+            {brandDisplay} <Icon name="chevron" size={13} />
           </strong>
         </div>
         <button
@@ -82,16 +179,24 @@ export function BrandHomeV2({
           aria-label="Open notifications"
         >
           <Icon name="bell" size={18} />
-          <i />
+          {dashStats.unreadMessages > 0 ? <i /> : null}
         </button>
         <button className="bv2-avatar" onClick={onProfile} aria-label="Open profile">
-          NK
+          {brandInitials}
         </button>
       </header>
 
       <div className="bv2-search">
         <Icon name="search" size={19} />
         <input
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              void refreshCreators(searchQuery);
+              onExplore();
+            }
+          }}
           placeholder={
             searchMode === "instant"
               ? "Search influencers available now…"
@@ -102,6 +207,7 @@ export function BrandHomeV2({
           <Icon name="filter" size={17} />
         </button>
       </div>
+      {dashError ? <p className="booking-error">{dashError}</p> : null}
 
       <section className={`bv2-search-modes ${searchMode}`}>
         <div className="bv2-mode-tabs">
@@ -146,19 +252,19 @@ export function BrandHomeV2({
               <strong>{creators.length || 0} matching creators online</strong>
               <small>Average response in 15 minutes</small>
             </p>
-            <button onClick={() => setPreferencesOpen(true)}>
+            <button
+              onClick={() => {
+                setSearchMode("instant");
+                setPreferencesOpen(true);
+              }}
+            >
               Search now <Icon name="arrow" size={13} />
             </button>
           </div>
         ) : (
           <div className="bv2-schedule-state">
             <div className="schedule-days">
-              {[
-                ["Today", "19"],
-                ["Tomorrow", "20"],
-                ["Saturday", "21"],
-                ["Sunday", "22"],
-              ].map(([label, date]) => (
+              {dayChips.map(([label, date]) => (
                 <button
                   className={scheduledDay === label ? "active" : ""}
                   onClick={() => setScheduledDay(label)}
@@ -177,74 +283,128 @@ export function BrandHomeV2({
       </section>
 
       <section className="bv2-greeting">
-        <span>Good morning, Neha</span>
+        <span>
+          {new Date().getHours() < 12
+            ? "Good morning"
+            : new Date().getHours() < 18
+              ? "Good afternoon"
+              : "Good evening"}
+          , {firstName}
+        </span>
         <h1>
           Grow your brand
           <br />
           with the right <em>voices.</em>
         </h1>
-        <p>Three items need your attention today.</p>
+        <p>
+          {dashStats.pendingRequests + dashStats.upcomingCollaborations > 0
+            ? `${dashStats.pendingRequests + dashStats.upcomingCollaborations} item${
+                dashStats.pendingRequests + dashStats.upcomingCollaborations === 1 ? "" : "s"
+              } need your attention today.`
+            : "You’re all caught up — start an Instant search when you’re ready."}
+        </p>
       </section>
 
       <div className="bv2-chips">
         <span className="active">Overview</span>
         <button onClick={() => openFlow?.({ name: "submissions", role: "brand" })}>
-          Approvals <b>3</b>
+          Approvals{" "}
+          {dashStats.pendingApprovals > 0 ? <b>{dashStats.pendingApprovals}</b> : null}
         </button>
         <button onClick={() => openFlow?.({ name: "applications", role: "brand" })}>
-          Applications <b>8</b>
+          Applications{" "}
+          {dashStats.pendingRequests > 0 ? <b>{dashStats.pendingRequests}</b> : null}
         </button>
         <button onClick={() => openFlow?.({ name: "brand-analytics", role: "brand" })}>Reports</button>
       </div>
 
+      {dash?.featuredCampaign ? (
       <section className="bv2-featured">
         <img
-          src="https://images.unsplash.com/photo-1723218624898-2089a034fd36?crop=faces&fit=crop&w=850&h=600&q=88"
-          alt="Summer Edit fashion campaign"
+          src={
+            dash.featuredCampaign.image ||
+            "https://images.unsplash.com/photo-1723218624898-2089a034fd36?crop=faces&fit=crop&w=850&h=600&q=88"
+          }
+          alt={dash.featuredCampaign.title}
         />
         <div className="bv2-featured-shade" />
         <span className="bv2-live">
-          <i /> ACTIVE CAMPAIGN
+          <i /> {String(dash.featuredCampaign.status || "active").toUpperCase()} CAMPAIGN
         </span>
-        <button className="bv2-save" onClick={() => toggleSave(1)} aria-label="Save campaign">
+        <button
+          className="bv2-save"
+          onClick={() => void toggleSaveCampaign(dash.featuredCampaign!.id)}
+          aria-label="Save campaign"
+        >
           <Icon name="bookmark" size={17} />
         </button>
         <div className="bv2-featured-copy">
-          <small>SUMMER EDIT 2025</small>
+          <small>{dash.featuredCampaign.title}</small>
           <h2>
-            Colour made
-            <br />
-            for every day.
+            {dash.featuredCampaign.deliverables ||
+              dash.featuredCampaign.title}
           </h2>
           <div>
             <span>
-              <Icon name="user" size={13} /> 8 creators
+              <Icon name="user" size={13} /> {dash.featuredCampaign.creatorsConfirmed || "0 confirmed"}
             </span>
             <span>
-              <Icon name="calendar" size={13} /> Due 28 Jun
+              <Icon name="calendar" size={13} /> Due {dash.featuredCampaign.due || "—"}
             </span>
           </div>
         </div>
         <div className="bv2-campaign-progress">
           <div>
             <span>Campaign progress</span>
-            <strong>72%</strong>
+            <strong>{dash.featuredCampaign.progress || 0}%</strong>
           </div>
           <i>
-            <b />
+            <b style={{ width: `${Math.min(100, dash.featuredCampaign.progress || 0)}%` }} />
           </i>
-          <button onClick={() => openFlow?.({ name: "brand-campaign", role: "brand" })}>
+          <button
+            onClick={() =>
+              openFlow?.({
+                name: "brand-campaign",
+                role: "brand",
+                title: dash.featuredCampaign!.title,
+              })
+            }
+          >
             Manage campaign <Icon name="arrow" size={14} />
           </button>
         </div>
       </section>
+      ) : (
+        <section className="bv2-featured" style={{ minHeight: 180 }}>
+          <div className="bv2-featured-shade" />
+          <div className="bv2-featured-copy">
+            <small>NO ACTIVE CAMPAIGN</small>
+            <h2>
+              Publish your first
+              <br />
+              opportunity.
+            </h2>
+          </div>
+          <div className="bv2-campaign-progress">
+            <button onClick={() => openFlow?.({ name: "campaign-create", role: "brand" })}>
+              Create campaign <Icon name="arrow" size={14} />
+            </button>
+          </div>
+        </section>
+      )}
 
       <div className="bv2-stat-scroll">
         {[
-          ["12", "Active campaigns", "briefcase"],
-          ["38", "Creators", "user"],
-          ["₹4.2L", "Total spend", "wallet"],
-          ["3", "Pending approval", "clock"],
+          [String(dashStats.activeCampaigns), "Active campaigns", "briefcase"],
+          [String(dashStats.totalCreators || dashStats.savedCreators), "Creators", "user"],
+          [
+            dashStats.totalSpending >= 1000
+              ? `₹${Math.round(dashStats.totalSpending / 1000)}K`
+              : `₹${Math.round(dashStats.totalSpending)}`,
+            "Total spend",
+            "wallet",
+          ],
+          [String(dashStats.pendingApprovals || dashStats.pendingRequests), "Pending approval", "clock"],
         ].map(([value, label, icon], index) => (
           <button
             className={index === 3 ? "attention" : ""}
@@ -297,42 +457,50 @@ export function BrandHomeV2({
 
       <SectionTitle title="Recommended creators" action="See all" onClick={onExplore} />
       <div className="bv2-creators">
-        {creators.slice(0, 3).map((creator) => (
+        {(recommended.length ? recommended : creators).slice(0, 3).map((creator) => (
           <article key={creator.id}>
             <div className="bv2-creator-image" onClick={() => onCreator(creator)}>
               <img src={creator.image} alt={creator.name} />
-              <span>
-                <Icon name="sparkles" size={10} /> {creator.match}% fit
-              </span>
+              {creator.match != null ? (
+                <span>
+                  <Icon name="sparkles" size={10} /> {creator.match}% fit
+                </span>
+              ) : (
+                <span>
+                  <Icon name="sparkles" size={10} /> Fit N/A
+                </span>
+              )}
               <button
-                className={saved.includes(creator.id) ? "saved" : ""}
+                className={state.savedIds.includes(creator.id) ? "saved" : ""}
                 onClick={(event) => {
                   event.stopPropagation();
-                  toggleSave(creator.id);
+                  void toggleSaveCreator(creator.id);
                 }}
               >
-                <Icon name="heart" size={17} fill={saved.includes(creator.id)} />
+                <Icon name="heart" size={17} fill={state.savedIds.includes(creator.id)} />
               </button>
             </div>
             <div className="bv2-creator-copy">
               <h3>
                 {creator.name}
-                <b>
-                  <Icon name="check" size={8} />
-                </b>
+                {creator.socialVerified ? (
+                  <b>
+                    <Icon name="check" size={8} />
+                  </b>
+                ) : null}
               </h3>
               <p>
                 {creator.niche} · {creator.city}
               </p>
               <div>
                 <span>
-                  <strong>{creator.followers}</strong>Followers
+                  <strong>{creator.followers || "N/A"}</strong>Followers
                 </span>
                 <span>
-                  <strong>{creator.engagement}</strong>Engagement
+                  <strong>{creator.engagement || "N/A"}</strong>Engagement
                 </span>
                 <span>
-                  <strong>{creator.views}</strong>Avg. views
+                  <strong>{creator.views || "N/A"}</strong>Avg. views
                 </span>
               </div>
               <footer>
@@ -344,6 +512,9 @@ export function BrandHomeV2({
             </div>
           </article>
         ))}
+        {!recommended.length && !creators.length ? (
+          <p className="maps-picker-hint">No recommended creators yet.</p>
+        ) : null}
       </div>
 
       <SectionTitle
@@ -352,30 +523,30 @@ export function BrandHomeV2({
         onClick={() => openFlow?.({ name: "submissions", role: "brand" })}
       />
       <div className="bv2-list">
-        {[
-          ["camera", "Review 3 submissions", "Summer Edit · received today", "Review", "lavender"],
-          ["user", "8 creator applications", "Monsoon Stories · closes Friday", "View", "green"],
-          ["wallet", "Payment due tomorrow", "Everyday Active · ₹42,000", "Pay", "orange"],
-        ].map(([icon, title, detail, action, tone], index) => (
-          <button
-            key={title}
-            onClick={() =>
-              openFlow?.({
-                name: index === 0 ? "submissions" : index === 1 ? "applications" : "payment",
-                role: "brand",
-              })
-            }
-          >
-            <span className={tone}>
-              <Icon name={icon as IconName} size={17} />
-            </span>
-            <p>
-              <strong>{title}</strong>
-              <small>{detail}</small>
-            </p>
-            <b>{action}</b>
-          </button>
-        ))}
+        {(dash?.attention || []).length === 0 ? (
+          <p className="maps-picker-hint">You're all caught up.</p>
+        ) : (
+          (dash?.attention || []).map((item) => (
+            <button
+              key={item.title}
+              onClick={() =>
+                openFlow?.({
+                  name: item.flow as AppFlow["name"],
+                  role: "brand",
+                })
+              }
+            >
+              <span className={item.tone}>
+                <Icon name={item.icon as IconName} size={17} />
+              </span>
+              <p>
+                <strong>{item.title}</strong>
+                <small>{item.detail}</small>
+              </p>
+              <b>{item.action}</b>
+            </button>
+          ))
+        )}
       </div>
 
       <SectionTitle
@@ -390,10 +561,10 @@ export function BrandHomeV2({
         <header>
           <div>
             <small>TOTAL REACH</small>
-            <strong>8.42M</strong>
+            <strong>{dash?.performance?.reachLabel || "N/A"}</strong>
           </div>
           <span>
-            <Icon name="trending" size={13} /> 18.6%
+            <Icon name="trending" size={13} /> {dash?.performance?.reachDeltaLabel || "—"}
           </span>
         </header>
         <div className="bv2-chart">
@@ -414,15 +585,15 @@ export function BrandHomeV2({
             />
           </svg>
           <span>
-            <b>2.1M</b> Jun 18
+            <b>{dashStats.completedCollaborations}</b> completed
           </span>
         </div>
         <div className="bv2-performance-grid">
           {[
-            ["6.8M", "Views"],
-            ["412K", "Engagement"],
-            ["28.4K", "Clicks"],
-            ["1,842", "Conversions"],
+            [dash?.performance?.viewsLabel || "N/A", "Views"],
+            [dash?.performance?.engagementLabel || "N/A", "Engagement"],
+            [dash?.performance?.clicksLabel || "N/A", "Clicks"],
+            [dash?.performance?.conversionsLabel || "0", "Conversions"],
           ].map(([value, label]) => (
             <div key={label}>
               <strong>{value}</strong>
@@ -430,47 +601,68 @@ export function BrandHomeV2({
             </div>
           ))}
         </div>
+        <p className="maps-picker-hint" style={{ marginTop: 8 }}>
+          {dash?.performance?.note ||
+            "Marketplace metrics only. Connect Brand Instagram for social reach."}
+        </p>
       </section>
 
       <SectionTitle
         title="Creator applications"
-        action="8 new"
+        action={dash?.applications?.length ? `${dash.applications.length} new` : "View"}
         onClick={() => openFlow?.({ name: "applications", role: "brand" })}
       />
       <div className="bv2-applications">
-        {creators.slice(0, 2).map((creator, index) => (
-          <article key={creator.id}>
-            <img src={creator.image} alt={creator.name} />
-            <div>
-              <span>{95 - index * 3}% MATCH</span>
-              <strong>{creator.name}</strong>
-              <small>
-                {creator.niche} · {creator.followers}
-              </small>
-              <p>Summer Edit 2025</p>
-            </div>
-            <aside>
-              <strong>{creator.price}</strong>
-              <button onClick={() => openFlow?.({ name: "applications", role: "brand" })}>
-                Review
-              </button>
-            </aside>
-          </article>
-        ))}
+        {(dash?.applications || []).length === 0 ? (
+          <p className="maps-picker-hint">No pending booking requests.</p>
+        ) : (
+          (dash?.applications || []).slice(0, 2).map((app) => (
+            <article key={app.bookingId}>
+              <img src={app.creatorImage || ""} alt={app.creatorName} />
+              <div>
+                <span>{app.match != null ? `${app.match}% MATCH` : "MATCH N/A"}</span>
+                <strong>{app.creatorName}</strong>
+                <small>
+                  {app.niche} · {app.followers}
+                </small>
+                <p>{app.campaignTitle}</p>
+              </div>
+              <aside>
+                <strong>{app.price}</strong>
+                <button onClick={() => onCampaigns?.()}>Review</button>
+              </aside>
+            </article>
+          ))
+        )}
       </div>
 
-      <SectionTitle title="Collaborating creators" action="View all" onClick={onExplore} />
+      <SectionTitle title="Collaborating creators" action="View all" onClick={onCampaigns} />
       <div className="bv2-collaborators">
-        {creators.map((creator, index) => (
-          <button key={creator.id} onClick={() => onCreator(creator)}>
-            <div>
-              <img src={creator.image} alt={creator.name} />
-              <i className={index === 2 ? "away" : ""} />
-            </div>
-            <strong>{creator.name.split(" ")[0]}</strong>
-            <small>{["Submitted", "Creating", "Awaiting", "Approved"][index]}</small>
-          </button>
-        ))}
+        {(dash?.collaborating || []).length === 0 ? (
+          <p className="maps-picker-hint">No active collaborations.</p>
+        ) : (
+          (dash?.collaborating || []).map((row) => {
+            const creator =
+              creators.find((c) => c.id === row.creatorId) ||
+              recommended.find((c) => c.id === row.creatorId);
+            return (
+              <button
+                key={row.bookingId}
+                onClick={() => {
+                  if (creator) onCreator(creator);
+                  else onCampaigns?.();
+                }}
+              >
+                <div>
+                  <img src={row.image || ""} alt={row.name} />
+                  <i className={row.presence === "away" ? "away" : ""} />
+                </div>
+                <strong>{row.name.split(" ")[0]}</strong>
+                <small>{row.status}</small>
+              </button>
+            );
+          })
+        )}
       </div>
 
       <section className="bv2-insight">
@@ -480,11 +672,18 @@ export function BrandHomeV2({
           </span>
           <div>
             <small>AI INSIGHT</small>
-            <strong>A regional opportunity</strong>
+            <strong>Directional guidance</strong>
           </div>
         </header>
-        <h3>Telugu lifestyle creators are outperforming your category by 1.8×.</h3>
-        <p>Based on audience overlap and 42 recent fashion campaigns.</p>
+        <h3>
+          {dashStats.activeBookings > 0
+            ? `You have ${dashStats.activeBookings} active collaboration${dashStats.activeBookings === 1 ? "" : "s"} in progress.`
+            : "Start an Instant search to find creators near your collaboration spot."}
+        </h3>
+        <p>
+          Insights use your Orbitly bookings and preferences only — not fabricated social
+          predictions.
+        </p>
         <div>
           <button onClick={onExplore}>Explore creators</button>
           <button onClick={() => openFlow?.({ name: "ai-assistant", role: "brand" })}>
@@ -499,31 +698,31 @@ export function BrandHomeV2({
         onClick={() => openFlow?.({ name: "notifications", role: "brand" })}
       />
       <div className="bv2-activity">
-        {[
-          ["check", "Aarohi accepted your invitation", "Summer Edit 2025", "12m"],
-          ["camera", "Rhea submitted a final reel", "Monsoon Stories", "1h"],
-          ["wallet", "Payment processed", "Everyday Active · ₹18K", "1d"],
-        ].map(([icon, title, detail, time], index) => (
-          <button
-            key={title}
-            onClick={() =>
-              openFlow?.({
-                name: index === 0 ? "applications" : index === 1 ? "submissions" : "payment",
-                role: "brand",
-              })
-            }
-          >
-            <span className={`tone-${index}`}>
-              <Icon name={icon as IconName} size={15} />
-            </span>
-            <p>
-              <strong>{title}</strong>
-              <small>{detail}</small>
-            </p>
-            <time>{time}</time>
-            <Icon name="chevron" size={12} />
-          </button>
-        ))}
+        {(dash?.activity || []).length === 0 ? (
+          <p className="maps-picker-hint">No recent activity yet.</p>
+        ) : (
+          (dash?.activity || []).slice(0, 6).map((item, index) => (
+            <button
+              key={`${item.title}-${index}`}
+              onClick={() =>
+                openFlow?.({
+                  name: (item.flow as AppFlow["name"]) || "notifications",
+                  role: "brand",
+                })
+              }
+            >
+              <span className={`tone-${index % 3}`}>
+                <Icon name={(item.icon as IconName) || "bell"} size={15} />
+              </span>
+              <p>
+                <strong>{item.title}</strong>
+                <small>{item.detail}</small>
+              </p>
+              <time>{item.time}</time>
+              <Icon name="chevron" size={12} />
+            </button>
+          ))
+        )}
       </div>
 
       <section className="bv2-assistant">
@@ -564,8 +763,7 @@ export function BrandHomeV2({
           onClose={() => setMatchStage(null)}
           onResults={() => {
             setMatchStage(null);
-            if (searchMode === "instant") setInstantDeckOpen(true);
-            else onExplore();
+            setInstantDeckOpen(true);
           }}
         />
       )}
@@ -574,15 +772,36 @@ export function BrandHomeV2({
           mode={searchMode}
           scheduledDay={scheduledDay}
           onClose={() => setPreferencesOpen(false)}
-          onSearch={() => {
+          onSearch={(prefs) => {
+            setSearchPrefs(prefs);
             setPreferencesOpen(false);
             setMatchStage(0);
+            void api
+              .listCreators({
+                query: "",
+                category: "all",
+                city: "All",
+                niche: "For you",
+                minFollowers: 0,
+                maxFollowers: 10_000_000,
+                availableOnly: searchMode === "instant",
+                instantOnly: searchMode === "instant",
+                savedOnly: false,
+                sort: "distance",
+                lat: prefs.location.lat,
+                lon: prefs.location.lon,
+                radiusKm: prefs.radiusKm,
+              })
+              .then((data) => setNearbyCreators(data.creators))
+              .catch(() => setNearbyCreators([]));
           }}
         />
       )}
       {instantDeckOpen && (
         <InstantCreatorDeck
           creators={creators}
+          searchRadiusKm={searchPrefs?.radiusKm}
+          collaborationLocation={searchPrefs?.location}
           onClose={() => setInstantDeckOpen(false)}
           onOpenChat={() => {
             setInstantDeckOpen(false);
@@ -594,10 +813,49 @@ export function BrandHomeV2({
           }}
           onBook={(creator) => {
             setInstantDeckOpen(false);
-            onBookInstant?.(creator);
+            if (searchMode === "schedule") {
+              onScheduleBook?.(creator, searchPrefs?.location ?? null, scheduledDay);
+            } else {
+              onBookInstant?.(creator, searchPrefs?.location ?? null);
+            }
+          }}
+          onRadiusChange={(radiusKm) => {
+            if (!searchPrefs) return;
+            const next = { ...searchPrefs, radiusKm };
+            setSearchPrefs(next);
+            void api
+              .listCreators({
+                query: "",
+                category: "all",
+                city: "All",
+                niche: "For you",
+                minFollowers: 0,
+                maxFollowers: 10_000_000,
+                availableOnly: searchMode === "instant",
+                instantOnly: searchMode === "instant",
+                savedOnly: false,
+                sort: "distance",
+                lat: next.location.lat,
+                lon: next.location.lon,
+                radiusKm,
+              })
+              .then((data) => setNearbyCreators(data.creators))
+              .catch(() => {});
           }}
         />
       )}
+      {scheduleCartCount > 0 && onOpenScheduleCart ? (
+        <button
+          type="button"
+          className="round-button dark"
+          style={{ position: "fixed", right: 18, bottom: 96, zIndex: 40 }}
+          onClick={onOpenScheduleCart}
+          aria-label="Open schedule cart"
+        >
+          <Icon name="bookmark" size={18} />
+          <i>{scheduleCartCount}</i>
+        </button>
+      ) : null}
     </div>
   );
 }

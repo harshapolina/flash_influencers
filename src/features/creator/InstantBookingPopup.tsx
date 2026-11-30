@@ -6,7 +6,13 @@ import { useAppStore } from "../../store/AppStore";
 import type { Booking } from "../../types";
 
 /** Full-screen popup when a brand sends an instant booking request. */
-export function InstantBookingPopup({ onOpenWork }: { onOpenWork?: () => void }) {
+export function InstantBookingPopup({
+  onOpenWork,
+  onChat,
+}: {
+  onOpenWork?: () => void;
+  onChat?: (threadId: string) => void;
+}) {
   const { updateBookingStatus, refreshBookings } = useAppStore();
   const [request, setRequest] = useState<Booking | null>(null);
   const [busy, setBusy] = useState(false);
@@ -125,13 +131,24 @@ export function InstantBookingPopup({ onOpenWork }: { onOpenWork?: () => void })
           </button>
         </div>
 
-        <button
-          type="button"
-          className="request-keep-swiping ibp-secondary"
-          onClick={() => onOpenWork?.()}
-        >
-          View in Work <Icon name="arrow" size={13} />
-        </button>
+        <div className="ibp-secondary-row">
+          {request.threadId && onChat ? (
+            <button
+              type="button"
+              className="ibp-chat"
+              onClick={() => onChat(request.threadId!)}
+            >
+              <Icon name="message" size={14} /> Chat with brand
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="request-keep-swiping ibp-secondary"
+            onClick={() => onOpenWork?.()}
+          >
+            View in Work <Icon name="arrow" size={13} />
+          </button>
+        </div>
       </section>
     </div>
   );

@@ -134,7 +134,10 @@ export function CreatorApp() {
           />
         )}
         <CreatorBottomNav active={tab} onChange={setTab} />
-        <InstantBookingPopup onOpenWork={() => setTab("Work")} />
+        <InstantBookingPopup
+          onOpenWork={() => setTab("Work")}
+          onChat={(threadId) => setOverlay({ kind: "chat", threadId })}
+        />
       </div>
     </div>
   );

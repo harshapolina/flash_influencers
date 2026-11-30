@@ -68,6 +68,22 @@ export type CreatorAvailability = {
   sameDay: boolean;
 };
 
+export type CreatorSocialSummary = {
+  ownershipVerified: boolean;
+  connectionStatus?: string;
+  handle?: string;
+  profileUrl?: string;
+  lastSyncedAt?: string;
+  recentThumbnails?: string[];
+  primaryPlatform?: string;
+  followersCount?: number | null;
+  followersLabel?: string | null;
+  engagementRate?: number | null;
+  engagementLabel?: string | null;
+  avgViews?: number | null;
+  avgViewsLabel?: string | null;
+};
+
 export type Creator = {
   id: number;
   name: string;
@@ -80,15 +96,61 @@ export type Creator = {
   views: string;
   price: string;
   priceValue: number;
-  match: number;
+  /** Compatibility score when available; null means hide fabricated %. */
+  match: number | null;
+  matchLabel?: string | null;
   image: string;
   available: boolean;
   category: "influencer" | "ugc" | "affiliate";
   tags: string[];
   availability?: CreatorAvailability;
+  operatingArea?: string;
+  distanceKm?: number;
+  etaMinutes?: number;
+  serviceRadiusKm?: number;
+  instantAvailable?: boolean;
+  approxLat?: number;
+  approxLon?: number;
+  locationLabel?: string;
+  socialVerified?: boolean;
+  socialSummary?: CreatorSocialSummary | null;
 };
 
 export type BookingType = "instant" | "scheduled";
+
+export type ScheduleCartItem = {
+  id: string;
+  creatorId: number;
+  creatorName?: string;
+  creatorImage?: string;
+  deliverable: string;
+  price: number;
+  date: string;
+  time?: string;
+  location: string;
+  destinationLat?: number;
+  destinationLon?: number;
+  destinationBuilding?: string;
+  destinationFloor?: string;
+  destinationLandmark?: string;
+  brief?: string;
+};
+
+export type DeliverableSubmission = {
+  id: string;
+  campaignId?: string;
+  bookingId?: string;
+  workItemId?: string;
+  creatorUserId: string;
+  brandUserId: string;
+  title: string;
+  url?: string;
+  notes?: string;
+  status: "submitted" | "revision_requested" | "approved" | "rejected";
+  revisionNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+};
 
 export type Campaign = {
   id: string;
@@ -149,6 +211,35 @@ export type ChatLine = {
   mine: boolean;
 };
 
+export type BookingLocationPoint = {
+  lat: number;
+  lon: number;
+  at: string;
+  byRole: "brand" | "creator";
+};
+
+export type BookingRoute = {
+  distanceMeters: number;
+  durationSeconds: number;
+  distanceText: string;
+  durationText: string;
+  polyline: string;
+  provider?: string;
+  updatedAt?: string | null;
+};
+
+export type AppNotification = {
+  id: string;
+  title: string;
+  body: string;
+  time: string;
+  unread: boolean;
+  bookingId?: string | null;
+  threadId?: string | null;
+  peerName?: string | null;
+  peerCreatorId?: number | null;
+};
+
 export type Booking = {
   id: string;
   creatorId: number;
@@ -158,17 +249,45 @@ export type Booking = {
   date: string;
   time?: string;
   location: string;
+  destinationLat?: number;
+  destinationLon?: number;
   bookingType?: BookingType;
   mode?: "instant" | "schedule";
   brief?: string;
-  status: "pending" | "accepted" | "rejected" | "in_progress" | "completed" | "declined";
+  status:
+    | "pending"
+    | "accepted"
+    | "rejected"
+    | "on_the_way"
+    | "nearby"
+    | "arrived"
+    | "in_progress"
+    | "completed"
+    | "declined"
+    | "expired"
+    | "cancelled";
   creatorName?: string;
   campaignId?: string;
   workItemId?: string;
   threadId?: string;
   createdAt: string;
   startedAt?: string;
+  journeyStartedAt?: string;
+  arrivedAt?: string;
   completedAt?: string;
+  /** Brand-only start PIN (auto-issued on accept). */
+  startOtpCode?: string;
+  startOtpExpiresAt?: string;
+  lastLocation?: BookingLocationPoint;
+  routeDistanceText?: string;
+  routeDurationText?: string;
+  routePolyline?: string;
+  trackingActive?: boolean;
+  destinationBuilding?: string;
+  destinationFloor?: string;
+  destinationLandmark?: string;
+  paymentStatus?: "unpaid" | "pending" | "paid" | "failed" | "refunded";
+  expiresAt?: string;
 };
 
 export type ExploreFilters = {
@@ -178,7 +297,7 @@ export type ExploreFilters = {
   maxFollowers: number;
   availableOnly: boolean;
   niche: string;
-  sort: "match" | "followers" | "price";
+  sort: "match" | "followers" | "price" | "distance";
   savedOnly: boolean;
 };
 

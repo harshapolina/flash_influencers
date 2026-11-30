@@ -17,7 +17,7 @@ export function FullOnboarding({
   initialPhase?: "common" | "role" | "login";
   initialRole?: OnboardingRole;
 }) {
-  const { setUser, login, googleLogin, demoEnter } = useAppStore();
+  const { setUser, login, googleLogin } = useAppStore();
   const [phase, setPhase] = useState<"common" | "role" | "login">(initialPhase);
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<OnboardingRole>(initialRole);
@@ -25,6 +25,9 @@ export function FullOnboarding({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [showPassword, setShowPassword] = useState(false);
+  const [loginMode, setLoginMode] = useState<"login" | "forgot" | "reset">("login");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -317,30 +320,120 @@ export function FullOnboarding({
               />
             </div>
           </label>
-          <label>
-            PASSWORD
-            <div>
-              <Icon name="shield" size={17} />
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-              <button type="button" onClick={() => setShowPassword(!showPassword)}>
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-          </label>
+          {loginMode === "login" ? (
+            <label>
+              PASSWORD
+              <div>
+                <Icon name="shield" size={17} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                />
+                <button type="button" onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </label>
+          ) : null}
+          {loginMode === "reset" ? (
+            <>
+              <label>
+                RESET CODE
+                <div>
+                  <Icon name="shield" size={17} />
+                  <input
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value)}
+                    placeholder="6-digit code"
+                    inputMode="numeric"
+                  />
+                </div>
+              </label>
+              <label>
+                NEW PASSWORD
+                <div>
+                  <Icon name="shield" size={17} />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                </div>
+              </label>
+            </>
+          ) : null}
         </div>
+        {otpHint && loginMode !== "login" ? <p className="maps-picker-hint">{otpHint}</p> : null}
         {error && <p className="flow-error">{error}</p>}
+        {loginMode === "login" ? (
+          <button
+            className="flow-primary common-action"
+            disabled={busy || !email || !password}
+            onClick={submitLogin}
+          >
+            {busy ? "Logging in…" : `Log in as ${role === "brand" ? "Brand" : "Creator"}`}{" "}
+            <Icon name="arrow" size={17} />
+          </button>
+        ) : loginMode === "forgot" ? (
+          <button
+            className="flow-primary common-action"
+            disabled={busy || !email.trim()}
+            onClick={async () => {
+              setBusy(true);
+              setError("");
+              try {
+                const res = await api.forgotPassword(email.trim());
+                setOtpHint(res.message || "If that email exists, a reset code was sent.");
+                setLoginMode("reset");
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Could not start password reset");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "Sending…" : "Send reset code"} <Icon name="arrow" size={17} />
+          </button>
+        ) : (
+          <button
+            className="flow-primary common-action"
+            disabled={busy || !email.trim() || resetCode.length < 4 || newPassword.length < 6}
+            onClick={async () => {
+              setBusy(true);
+              setError("");
+              try {
+                await api.resetPassword({
+                  email: email.trim(),
+                  code: resetCode.trim(),
+                  password: newPassword,
+                });
+                setPassword(newPassword);
+                setLoginMode("login");
+                setOtpHint("Password updated. Log in with your new password.");
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Could not reset password");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "Updating…" : "Update password"} <Icon name="arrow" size={17} />
+          </button>
+        )}
         <button
-          className="flow-primary common-action"
-          disabled={busy || !email || !password}
-          onClick={submitLogin}
+          type="button"
+          className="flow-login"
+          disabled={busy}
+          onClick={() => {
+            setError("");
+            setLoginMode(loginMode === "login" ? "forgot" : "login");
+            setOtpHint("");
+          }}
         >
-          {busy ? "Logging in…" : `Log in as ${role === "brand" ? "Brand" : "Creator"}`}{" "}
-          <Icon name="arrow" size={17} />
+          {loginMode === "login" ? "Forgot password?" : "Back to log in"}
         </button>
         <div className="social-divider">
           <span>or continue with</span>
@@ -521,42 +614,6 @@ export function FullOnboarding({
             <button className="flow-login" type="button" disabled={busy} onClick={() => openLogin(role)}>
               Already have an account? <b>Log in</b>
             </button>
-            <div className="intro-demo-row">
-              <button
-                type="button"
-                className="flow-skip"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError("");
-                  try {
-                    await demoEnter("brand");
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : "Demo login failed");
-                    setBusy(false);
-                  }
-                }}
-              >
-                Brand demo
-              </button>
-              <button
-                type="button"
-                className="flow-skip"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError("");
-                  try {
-                    await demoEnter("creator");
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : "Demo login failed");
-                    setBusy(false);
-                  }
-                }}
-              >
-                Creator demo
-              </button>
-            </div>
           </div>
         </CommonShell>
       );
@@ -2421,22 +2478,19 @@ function AnimatedLocationMap({
     return () => window.clearTimeout(timer);
   }, [query]);
   const useMyLocation = () => {
-    if (!navigator.geolocation) return;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        api
-          .reversePlace(position.coords.latitude, position.coords.longitude)
-          .then(({ place }) => {
-            setChosen(place.label);
-            onSelect(place.label);
-            setQuery("");
-            setResults([]);
-          })
-          .finally(() => setLocating(false));
-      },
-      () => setLocating(false),
-    );
+    void import("../../lib/geo")
+      .then(({ getCurrentPosition }) => getCurrentPosition())
+      .then((position) =>
+        api.reversePlace(position.lat, position.lon).then(({ place }) => {
+          setChosen(place.label);
+          onSelect(place.label);
+          setQuery("");
+          setResults([]);
+        }),
+      )
+      .catch(() => {})
+      .finally(() => setLocating(false));
   };
 
   return (
@@ -2454,7 +2508,7 @@ function AnimatedLocationMap({
         <div className="place-results">
           {results.map((place) => (
             <button
-              key={place.id}
+              key={String(place.id)}
               type="button"
               onClick={() => {
                 setChosen(place.label);

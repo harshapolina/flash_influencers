@@ -1,6 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../../../lib/api";
+import { getCurrentPosition } from "../../../lib/geo";
 import { Icon } from "../../../lib/icons";
 import type { IconName } from "../../../types";
+import {
+  LocationPickerScreen,
+  RadiusChips,
+  hasMapCoords,
+  type ConfirmedLocation,
+} from "../../maps";
+
+export type SearchLocationPrefs = {
+  location: ConfirmedLocation;
+  radiusKm: number;
+};
 
 export function CreatorSearchPreferences({
   mode,
@@ -11,7 +24,7 @@ export function CreatorSearchPreferences({
   mode: "instant" | "schedule";
   scheduledDay: string;
   onClose: () => void;
-  onSearch: () => void;
+  onSearch: (prefs: SearchLocationPrefs) => void;
 }) {
   const [advanced, setAdvanced] = useState(false);
   const [purpose, setPurpose] = useState("Brand awareness");
@@ -23,6 +36,49 @@ export function CreatorSearchPreferences({
   const [budget, setBudget] = useState(50000);
   const [count, setCount] = useState(5);
   const [collaboration, setCollaboration] = useState("Paid");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [location, setLocation] = useState<ConfirmedLocation | null>(null);
+  const [locating, setLocating] = useState(true);
+  const [locationError, setLocationError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const pos = await getCurrentPosition();
+        if (cancelled) return;
+        try {
+          const { place } = await api.reversePlace(pos.lat, pos.lon);
+          if (cancelled) return;
+          setLocation({
+            lat: place.lat,
+            lon: place.lon,
+            label: place.label,
+            formattedAddress: place.label,
+            city: place.city,
+          });
+        } catch {
+          if (cancelled) return;
+          setLocation({
+            lat: pos.lat,
+            lon: pos.lon,
+            label: `${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}`,
+            formattedAddress: `${pos.lat.toFixed(4)}, ${pos.lon.toFixed(4)}`,
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setLocationError("Allow location or pick a collaboration area on the map.");
+        }
+      } finally {
+        if (!cancelled) setLocating(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const toggle = (
     value: string,
     list: string[],
@@ -31,6 +87,15 @@ export function CreatorSearchPreferences({
     setter((items) =>
       items.includes(value) ? items.filter((item) => item !== value) : [...items, value],
     );
+
+  const submit = () => {
+    if (!hasMapCoords(location)) {
+      setLocationError("Set a collaboration location before searching.");
+      setPickerOpen(true);
+      return;
+    }
+    onSearch({ location, radiusKm: radius });
+  };
 
   return (
     <div className="preference-layer" role="dialog" aria-modal="true">
@@ -97,11 +162,15 @@ export function CreatorSearchPreferences({
             <div className="preference-location-row">
               <label>
                 <span>LOCATION</span>
-                <div>
+                <button type="button" className="maps-pref-hit" onClick={() => setPickerOpen(true)}>
                   <Icon name="pin" size={15} />
-                  <strong>Mumbai</strong>
+                  <strong>
+                    {locating
+                      ? "Detecting…"
+                      : location?.label?.split(",")[0] || "Set collaboration area"}
+                  </strong>
                   <Icon name="chevron" size={12} />
-                </div>
+                </button>
               </label>
               <label>
                 <span>SEARCH RADIUS</span>
@@ -111,20 +180,11 @@ export function CreatorSearchPreferences({
                 </div>
               </label>
             </div>
-            <div className="preference-slider radius-slider">
-              <input
-                type="range"
-                min="5"
-                max="100"
-                step="5"
-                value={radius}
-                onChange={(event) => setRadius(Number(event.target.value))}
-              />
-              <div>
-                <span>5 km</span>
-                <span>100 km</span>
-              </div>
+            <div className="preference-field">
+              <span>RADIUS PRESETS</span>
+              <RadiusChips value={radius} onChange={setRadius} />
             </div>
+            {locationError ? <p className="flow-error">{locationError}</p> : null}
 
             <div className="preference-budget">
               <div>
@@ -259,15 +319,28 @@ export function CreatorSearchPreferences({
         </div>
 
         <footer className="preference-actions">
-          <button className="smart-defaults" onClick={onSearch}>
+          <button className="smart-defaults" onClick={submit} disabled={locating}>
             Use smart defaults
           </button>
-          <button className="apply-preferences" onClick={onSearch}>
+          <button className="apply-preferences" onClick={submit} disabled={locating}>
             Find matching creators <Icon name="arrow" size={15} />
           </button>
         </footer>
       </div>
+
+      {pickerOpen && (
+        <LocationPickerScreen
+          title="Collaboration location"
+          subtitle="Where should creators meet you for this search?"
+          initial={location}
+          onClose={() => setPickerOpen(false)}
+          onConfirm={(next) => {
+            setLocation(next);
+            setLocationError("");
+            setPickerOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
-

@@ -193,7 +193,8 @@ campaignsRouter.post("/:id/apply", async (req: AuthedRequest, res) => {
       const booking = await store.findBooking(campaign.bookingId);
       if (!booking) return fail(res, new Error("Booking not found"), 404);
       if (booking.status === "pending") {
-        await store.updateBooking(booking.id, { status: "accepted" });
+        const accepted = await store.acceptBookingIfPending(booking.id, {});
+        if (!accepted) return fail(res, new Error("Booking already reviewed"), 409);
         const work = await store.findWorkByBooking(booking.id);
         if (work) {
           await store.updateWorkItem(work.id, {
@@ -339,7 +340,12 @@ campaignsRouter.post("/work/:id/accept", async (req: AuthedRequest, res) => {
       return fail(res, new Error("Work item not found"), 404);
     }
     if (work.bookingId) {
-      await store.updateBooking(work.bookingId, { status: "accepted" });
+      // Use atomic accept path when the linked booking is still pending.
+      const booking = await store.findBooking(work.bookingId);
+      if (booking?.status === "pending") {
+        const accepted = await store.acceptBookingIfPending(work.bookingId, {});
+        if (!accepted) return fail(res, new Error("Booking already reviewed"), 409);
+      }
     }
     const updated = await store.updateWorkItem(work.id, {
       needsAccept: false,
@@ -348,6 +354,157 @@ campaignsRouter.post("/work/:id/accept", async (req: AuthedRequest, res) => {
       bucket: "active",
     });
     return ok(res, { item: updated });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+campaignsRouter.get("/deliverables", async (req: AuthedRequest, res) => {
+  try {
+    const campaignId = typeof req.query.campaignId === "string" ? req.query.campaignId : undefined;
+    const bookingId = typeof req.query.bookingId === "string" ? req.query.bookingId : undefined;
+    const filter =
+      req.user!.role === "brand"
+        ? { brandUserId: req.user!.id, campaignId, bookingId }
+        : { creatorUserId: req.user!.id, campaignId, bookingId };
+    const deliverables = await store.listDeliverables(filter);
+    return ok(res, { deliverables });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+campaignsRouter.post("/deliverables", async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z
+      .object({
+        title: z.string().min(2).max(200),
+        url: z.string().url().optional().or(z.literal("")),
+        notes: z.string().max(2000).optional(),
+        campaignId: z.string().optional(),
+        bookingId: z.string().optional(),
+        workItemId: z.string().optional(),
+      })
+      .parse(req.body);
+
+    let brandUserId = "";
+    if (body.bookingId) {
+      const booking = await store.findBooking(body.bookingId);
+      if (!booking) return fail(res, new Error("Booking not found"), 404);
+      const linked = await store.findCreatorByUserId(req.user!.id);
+      if (!linked || linked.id !== booking.creatorId) {
+        return fail(res, new Error("Not your booking"), 403);
+      }
+      brandUserId = booking.brandUserId;
+    } else if (body.workItemId) {
+      const work = await store.findWorkItem(body.workItemId);
+      if (!work || work.creatorUserId !== req.user!.id) {
+        return fail(res, new Error("Work item not found"), 404);
+      }
+      brandUserId = work.brandUserId || "";
+    } else if (body.campaignId) {
+      const campaign = await store.findCampaign(body.campaignId);
+      if (!campaign) return fail(res, new Error("Campaign not found"), 404);
+      brandUserId = campaign.ownerUserId || "";
+    }
+    if (!brandUserId) return fail(res, new Error("Unable to resolve brand recipient"), 400);
+
+    const now = new Date().toISOString();
+    const deliverable = await store.createDeliverable({
+      id: nanoid(),
+      campaignId: body.campaignId,
+      bookingId: body.bookingId,
+      workItemId: body.workItemId,
+      creatorUserId: req.user!.id,
+      brandUserId,
+      title: body.title,
+      url: body.url || undefined,
+      notes: body.notes,
+      status: "submitted",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    if (body.workItemId) {
+      await store.updateWorkItem(body.workItemId, {
+        status: "Deliverable submitted",
+        progress: Math.max(70, 70),
+      });
+    }
+
+    await store.createMessage({
+      id: nanoid(),
+      userId: brandUserId,
+      peerUserId: req.user!.id,
+      peerName: req.user!.name,
+      preview: `${req.user!.name} submitted deliverable: ${body.title}`,
+      campaign: body.title,
+      time: "now",
+      unread: 1,
+      category: "campaigns",
+      bookingId: body.bookingId,
+    });
+
+    return ok(res, { deliverable }, 201);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+campaignsRouter.patch("/deliverables/:id", async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
+    const body = z
+      .object({
+        status: z.enum(["approved", "revision_requested", "rejected"]),
+        revisionNotes: z.string().max(2000).optional(),
+      })
+      .parse(req.body);
+
+    const existing = await store.findDeliverable(req.params.id);
+    if (!existing || existing.brandUserId !== req.user!.id) {
+      return fail(res, new Error("Deliverable not found"), 404);
+    }
+
+    const updated = await store.updateDeliverable(existing.id, {
+      status: body.status,
+      revisionNotes: body.revisionNotes,
+    });
+
+    if (existing.workItemId) {
+      const statusLabel =
+        body.status === "approved"
+          ? "Deliverable approved"
+          : body.status === "revision_requested"
+            ? "Revisions requested"
+            : "Deliverable rejected";
+      await store.updateWorkItem(existing.workItemId, {
+        status: statusLabel,
+        progress: body.status === "approved" ? 100 : 80,
+        bucket: body.status === "approved" ? "completed" : "active",
+      });
+    }
+
+    await store.createMessage({
+      id: nanoid(),
+      userId: existing.creatorUserId,
+      peerUserId: req.user!.id,
+      peerName: req.user!.name,
+      preview:
+        body.status === "approved"
+          ? `Your deliverable "${existing.title}" was approved.`
+          : body.status === "revision_requested"
+            ? `Revisions requested on "${existing.title}". ${body.revisionNotes || ""}`.trim()
+            : `Your deliverable "${existing.title}" was rejected.`,
+      campaign: existing.title,
+      time: "now",
+      unread: 1,
+      category: "campaigns",
+      bookingId: existing.bookingId,
+    });
+
+    return ok(res, { deliverable: updated });
   } catch (error) {
     return fail(res, error);
   }

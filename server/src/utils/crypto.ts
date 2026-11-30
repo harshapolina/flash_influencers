@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { config } from "../config.js";
 
@@ -21,18 +21,28 @@ export function generateOtp() {
   return String(randomInt(100000, 999999));
 }
 
-/** Keep sessions alive ~5 weeks so the app does not ask for login every launch. */
-const SESSION_TTL = "35d";
+export function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
 
-export async function signToken(payload: { sub: string; role: string; email: string }) {
-  return new SignJWT(payload)
+export function generateRefreshToken() {
+  return randomBytes(48).toString("base64url");
+}
+
+export async function signToken(payload: {
+  sub: string;
+  role: string;
+  email: string;
+  typ?: "access";
+}) {
+  return new SignJWT({ ...payload, typ: "access" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(SESSION_TTL)
+    .setExpirationTime(config.accessTokenTtl)
     .sign(secret);
 }
 
 export async function verifyToken(token: string) {
   const { payload } = await jwtVerify(token, secret);
-  return payload as { sub: string; role: "brand" | "creator"; email: string };
+  return payload as { sub: string; role: "brand" | "creator"; email: string; typ?: string };
 }

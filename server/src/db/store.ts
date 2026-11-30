@@ -1,11 +1,19 @@
 import type {
   Booking,
   Campaign,
+  CartItem,
   ChatLine,
   ChatMessage,
   CreatorProfile,
+  DeliverableSubmission,
+  DeviceToken,
   Message,
   OtpRecord,
+  PaymentRecord,
+  RefreshTokenRecord,
+  ReportRecord,
+  ReviewRecord,
+  ScheduleCart,
   Transaction,
   User,
   UserPrefs,
@@ -14,13 +22,22 @@ import type {
 import {
   BookingModel,
   CampaignModel,
+  CartModel,
   ChatLineModel,
   ChatMessageModel,
   CreatorModel,
+  DeliverableModel,
+  DeviceTokenModel,
   lean,
   MessageModel,
   OtpModel,
+  PaymentModel,
   PrefsModel,
+  RefreshTokenModel,
+  ReportModel,
+  ReviewModel,
+  SocialMediaContentModel,
+  SocialMetricsSnapshotModel,
   TransactionModel,
   UserModel,
   WorkItemModel,
@@ -77,6 +94,134 @@ export const store = {
     await OtpModel.deleteOne({ email });
   },
 
+  async deleteUser(id: string) {
+    await Promise.all([
+      UserModel.deleteOne({ id }),
+      PrefsModel.deleteOne({ userId: id }),
+      RefreshTokenModel.deleteMany({ userId: id }),
+      DeviceTokenModel.deleteMany({ userId: id }),
+    ]);
+  },
+
+  async createRefreshToken(record: RefreshTokenRecord) {
+    await RefreshTokenModel.create(record);
+    return record;
+  },
+
+  async findRefreshTokenByHash(tokenHash: string) {
+    return lean<RefreshTokenRecord | null>(
+      await RefreshTokenModel.findOne({ tokenHash, revokedAt: { $exists: false } }).lean(),
+    );
+  },
+
+  /** Atomically consume a refresh token so it cannot be reused. */
+  async consumeRefreshToken(tokenHash: string) {
+    const now = new Date().toISOString();
+    const doc = await RefreshTokenModel.findOneAndUpdate(
+      {
+        tokenHash,
+        revokedAt: { $exists: false },
+        expiresAt: { $gt: now },
+      },
+      { $set: { revokedAt: now } },
+      { new: false },
+    ).lean();
+    return lean<RefreshTokenRecord | null>(doc);
+  },
+
+  async revokeRefreshToken(tokenHash: string) {
+    await RefreshTokenModel.updateOne(
+      { tokenHash },
+      { $set: { revokedAt: new Date().toISOString() } },
+    );
+  },
+
+  async acceptBookingIfPending(id: string, patch: Partial<Booking>) {
+    const doc = await BookingModel.findOneAndUpdate(
+      { id, status: "pending" },
+      { $set: { ...patch, status: "accepted" } },
+      { new: true },
+    ).lean();
+    return lean<Booking | null>(doc);
+  },
+
+  async expireStalePendingBookings() {
+    const now = new Date().toISOString();
+    const result = await BookingModel.updateMany(
+      {
+        status: "pending",
+        expiresAt: { $exists: true, $lte: now },
+      },
+      { $set: { status: "expired" } },
+    );
+    return result.modifiedCount || 0;
+  },
+
+  async incrementStartOtpAttempts(id: string, max: number) {
+    const doc = await BookingModel.findOneAndUpdate(
+      {
+        id,
+        $expr: { $lt: [{ $ifNull: ["$startOtpAttempts", 0] }, max] },
+      },
+      { $inc: { startOtpAttempts: 1 } },
+      { new: true },
+    ).lean();
+    return lean<Booking | null>(doc);
+  },
+
+  async revokeAllRefreshTokens(userId: string) {
+    await RefreshTokenModel.updateMany(
+      { userId, revokedAt: { $exists: false } },
+      { $set: { revokedAt: new Date().toISOString() } },
+    );
+  },
+
+  async createPayment(payment: PaymentRecord) {
+    await PaymentModel.create(payment);
+    return payment;
+  },
+
+  async findPaymentByBooking(bookingId: string) {
+    return lean<PaymentRecord | null>(
+      await PaymentModel.findOne({ bookingId }).sort({ createdAt: -1 }).lean(),
+    );
+  },
+
+  async findPaymentByOrderId(orderId: string) {
+    return lean<PaymentRecord | null>(
+      await PaymentModel.findOne({ orderId }).sort({ createdAt: -1 }).lean(),
+    );
+  },
+
+  async findBookingByRazorpayOrder(orderId: string) {
+    return lean<Booking | null>(await BookingModel.findOne({ razorpayOrderId: orderId }).lean());
+  },
+
+  async updatePayment(id: string, patch: Partial<PaymentRecord>) {
+    const doc = await PaymentModel.findOneAndUpdate({ id }, { $set: patch }, { new: true }).lean();
+    return lean<PaymentRecord | null>(doc);
+  },
+
+  async findCreatorsNear(opts: {
+    lon: number;
+    lat: number;
+    radiusKm: number;
+    limit?: number;
+  }) {
+    const meters = Math.max(100, opts.radiusKm * 1000);
+    const docs = await CreatorModel.find({
+      location: {
+        $near: {
+          $geometry: { type: "Point", coordinates: [opts.lon, opts.lat] },
+          $maxDistance: meters,
+        },
+      },
+    })
+      .limit(opts.limit ?? 100)
+      .lean();
+    return docs.map((d) => lean<CreatorProfile>(d));
+  },
+
   async listCreators() {
     return (await CreatorModel.find().lean()).map((c) => lean<CreatorProfile>(c));
   },
@@ -107,6 +252,86 @@ export const store = {
     return lean<CreatorProfile>(doc);
   },
 
+  async patchCreator(id: number, patch: Partial<CreatorProfile>) {
+    const doc = await CreatorModel.findOneAndUpdate({ id }, { $set: patch }, { new: true }).lean();
+    return lean<CreatorProfile | null>(doc);
+  },
+
+  async listPaidPaymentsForBrand(brandUserId: string) {
+    return (
+      (await PaymentModel.find({ brandUserId, status: "paid" }).lean()).map((p) =>
+        lean<PaymentRecord>(p),
+      ) || []
+    );
+  },
+
+  async upsertSocialMetricsSnapshot(record: {
+    id: string;
+    userId: string;
+    platform: string;
+    providerAccountId?: string;
+    metrics: Record<string, unknown>;
+    sampleSize: number;
+    updatedAt: string;
+  }) {
+    await SocialMetricsSnapshotModel.findOneAndUpdate(
+      { id: record.id },
+      { $set: record },
+      { upsert: true },
+    );
+    return record;
+  },
+
+  async replaceSocialMediaContent(
+    userId: string,
+    platform: string,
+    items: Array<Record<string, unknown>>,
+  ) {
+    await SocialMediaContentModel.deleteMany({ userId, platform });
+    if (items.length) await SocialMediaContentModel.insertMany(items);
+  },
+
+  async listSocialMediaContent(userId: string, platform?: string) {
+    const q: Record<string, unknown> = { userId };
+    if (platform) q.platform = platform;
+    return (await SocialMediaContentModel.find(q).sort({ publishedAt: -1 }).limit(24).lean()).map(
+      (d) => lean(d),
+    );
+  },
+
+  async updateCreatorLocation(
+    userId: string,
+    patch: {
+      lat: number;
+      lon: number;
+      locationLabel?: string;
+      serviceRadiusKm?: number;
+      instantAvailable?: boolean;
+      available?: boolean;
+    },
+  ) {
+    const existing = await this.findCreatorByUserId(userId);
+    if (!existing) return null;
+    const set: Record<string, unknown> = {
+      lat: patch.lat,
+      lon: patch.lon,
+      location: { type: "Point", coordinates: [patch.lon, patch.lat] },
+      lastLiveAt: new Date().toISOString(),
+    };
+    if (patch.locationLabel != null) set.locationLabel = patch.locationLabel;
+    if (typeof patch.serviceRadiusKm === "number") set.serviceRadiusKm = patch.serviceRadiusKm;
+    if (typeof patch.instantAvailable === "boolean") set.instantAvailable = patch.instantAvailable;
+    if (typeof patch.available === "boolean") set.available = patch.available;
+    const cityFromLabel = patch.locationLabel?.split(",")[0]?.trim();
+    if (cityFromLabel) set.city = cityFromLabel;
+    const doc = await CreatorModel.findOneAndUpdate(
+      { id: existing.id },
+      { $set: set },
+      { new: true },
+    ).lean();
+    return lean<CreatorProfile | null>(doc);
+  },
+
   async updateCreatorAvailability(
     userId: string,
     patch: {
@@ -116,6 +341,11 @@ export const store = {
       workingDays?: number[];
       startTime?: string;
       endTime?: string;
+      instantAvailable?: boolean;
+      lat?: number;
+      lon?: number;
+      locationLabel?: string;
+      serviceRadiusKm?: number;
     },
   ) {
     const existing = await this.findCreatorByUserId(userId);
@@ -132,9 +362,19 @@ export const store = {
     };
     const available =
       typeof patch.available === "boolean" ? patch.available : existing.available;
+    const set: Record<string, unknown> = { available, availability };
+    if (typeof patch.instantAvailable === "boolean") set.instantAvailable = patch.instantAvailable;
+    if (typeof patch.serviceRadiusKm === "number") set.serviceRadiusKm = patch.serviceRadiusKm;
+    if (typeof patch.lat === "number" && typeof patch.lon === "number") {
+      set.lat = patch.lat;
+      set.lon = patch.lon;
+      set.location = { type: "Point", coordinates: [patch.lon, patch.lat] };
+      set.lastLiveAt = new Date().toISOString();
+    }
+    if (patch.locationLabel) set.locationLabel = patch.locationLabel;
     const doc = await CreatorModel.findOneAndUpdate(
       { id: existing.id },
-      { $set: { available, availability } },
+      { $set: set },
       { new: true },
     ).lean();
     return lean<CreatorProfile | null>(doc);
@@ -449,5 +689,114 @@ export const store = {
     if (data.messages.length) await MessageModel.insertMany(data.messages);
     if (data.workItems.length) await WorkItemModel.insertMany(data.workItems);
     if (data.transactions.length) await TransactionModel.insertMany(data.transactions);
+  },
+
+  async upsertDeviceToken(record: DeviceToken) {
+    const existing = await DeviceTokenModel.findOne({ token: record.token }).lean();
+    if (existing) {
+      await DeviceTokenModel.updateOne(
+        { token: record.token },
+        {
+          $set: {
+            userId: record.userId,
+            platform: record.platform,
+            updatedAt: record.updatedAt,
+          },
+        },
+      );
+      return lean<DeviceToken>(
+        await DeviceTokenModel.findOne({ token: record.token }).lean(),
+      ) as DeviceToken;
+    }
+    await DeviceTokenModel.create(record);
+    return record;
+  },
+
+  async listDeviceTokens(userId: string) {
+    return lean<DeviceToken[]>(await DeviceTokenModel.find({ userId }).lean()) || [];
+  },
+
+  async getCart(brandUserId: string): Promise<ScheduleCart> {
+    const existing = lean<ScheduleCart | null>(
+      await CartModel.findOne({ brandUserId }).lean(),
+    );
+    if (existing) return existing;
+    const cart: ScheduleCart = {
+      id: `cart-${brandUserId}`,
+      brandUserId,
+      items: [],
+      updatedAt: new Date().toISOString(),
+    };
+    await CartModel.create(cart);
+    return cart;
+  },
+
+  async setCartItems(brandUserId: string, items: CartItem[]) {
+    const updatedAt = new Date().toISOString();
+    const doc = await CartModel.findOneAndUpdate(
+      { brandUserId },
+      {
+        $set: { items, updatedAt },
+        $setOnInsert: { id: `cart-${brandUserId}`, brandUserId },
+      },
+      { new: true, upsert: true },
+    ).lean();
+    return lean<ScheduleCart>(doc);
+  },
+
+  async createDeliverable(record: DeliverableSubmission) {
+    await DeliverableModel.create(record);
+    return record;
+  },
+
+  async findDeliverable(id: string) {
+    return lean<DeliverableSubmission | null>(await DeliverableModel.findOne({ id }).lean());
+  },
+
+  async listDeliverables(filter: {
+    brandUserId?: string;
+    creatorUserId?: string;
+    campaignId?: string;
+    bookingId?: string;
+  }) {
+    const q: Record<string, unknown> = {};
+    if (filter.brandUserId) q.brandUserId = filter.brandUserId;
+    if (filter.creatorUserId) q.creatorUserId = filter.creatorUserId;
+    if (filter.campaignId) q.campaignId = filter.campaignId;
+    if (filter.bookingId) q.bookingId = filter.bookingId;
+    return (await DeliverableModel.find(q).sort({ createdAt: -1 }).lean()).map((d) =>
+      lean<DeliverableSubmission>(d),
+    );
+  },
+
+  async updateDeliverable(id: string, patch: Partial<DeliverableSubmission>) {
+    const doc = await DeliverableModel.findOneAndUpdate(
+      { id },
+      { $set: { ...patch, updatedAt: new Date().toISOString() } },
+      { new: true },
+    ).lean();
+    return lean<DeliverableSubmission | null>(doc);
+  },
+
+  async createReview(record: ReviewRecord) {
+    await ReviewModel.create(record);
+    return record;
+  },
+
+  async findReviewByBooking(bookingId: string, fromUserId: string) {
+    return lean<ReviewRecord | null>(
+      await ReviewModel.findOne({ bookingId, fromUserId }).lean(),
+    );
+  },
+
+  async listReviewsForCreator(creatorId: number) {
+    return (await ReviewModel.find({ toCreatorId: creatorId }).sort({ createdAt: -1 }).lean()).map(
+      (r) => lean<ReviewRecord>(r),
+    );
+  },
+
+  async createReport(record: ReportRecord) {
+    await ReportModel.create(record);
+    return record;
   },
 };

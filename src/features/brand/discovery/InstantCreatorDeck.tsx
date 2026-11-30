@@ -1,8 +1,16 @@
-import { useState } from "react";
-import { creators } from "../../../data";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "../../../lib/icons";
 import type { Creator } from "../../../types";
 import { StatusBar } from "../../../components/ui/StatusBar";
+import {
+  NearbyCreatorsMap,
+  estimateEtaMinutes,
+  formatDistanceKm,
+  haversineKm,
+  hasMapCoords,
+  RadiusChips,
+  type ConfirmedLocation,
+} from "../../maps";
 
 export function InstantCreatorDeck({
   onClose,
@@ -10,23 +18,55 @@ export function InstantCreatorDeck({
   onOpenChat,
   onBook,
   creators: liveCreators,
+  searchRadiusKm = 25,
+  collaborationLocation,
+  onRadiusChange,
 }: {
   onClose: () => void;
   onBrowseAll: () => void;
   onOpenChat: () => void;
   onBook?: (creator: Creator) => void;
   creators?: Creator[];
+  searchRadiusKm?: number;
+  collaborationLocation?: ConfirmedLocation | null;
+  onRadiusChange?: (radiusKm: number) => void;
 }) {
-  const source = liveCreators?.length ? liveCreators : creators;
-  const allProfiles = source.map((creator, index) => ({
-    ...creator,
-    distance: [2.4, 5.8, 8.1, 12.5, 18.2, 29.4, 43.8, 51.2, 76.1][index % 9],
-    response: ["8 min", "12 min", "6 min", "15 min", "11 min", "18 min", "22 min", "9 min", "28 min"][
-      index % 9
-    ],
-    reliability: [98, 96, 99, 94, 97, 95, 93, 96, 96][index % 9],
-  }));
-  const [radius, setRadius] = useState(25);
+  // Live API results only — never seed fake influencers into Instant discovery.
+  const source = liveCreators && liveCreators.length ? liveCreators : [];
+  const allProfiles = useMemo(
+    () =>
+      source.map((creator, index) => {
+        let distance =
+          typeof creator.distanceKm === "number" && Number.isFinite(creator.distanceKm)
+            ? creator.distanceKm
+            : null;
+        if (
+          distance == null &&
+          hasMapCoords(collaborationLocation) &&
+          hasMapCoords({ lat: creator.approxLat, lon: creator.approxLon })
+        ) {
+          distance = haversineKm(collaborationLocation, {
+            lat: creator.approxLat!,
+            lon: creator.approxLon!,
+          });
+        }
+        const eta =
+          typeof creator.etaMinutes === "number" && Number.isFinite(creator.etaMinutes)
+            ? creator.etaMinutes
+            : distance != null
+              ? estimateEtaMinutes(distance)
+              : null;
+        return {
+          ...creator,
+          distance,
+          response: eta != null ? `${eta} min` : "—",
+          reliability: creator.socialVerified ? 99 : creator.available ? 90 : null,
+          area: creator.operatingArea || creator.city,
+        };
+      }),
+    [source, collaborationLocation],
+  );
+  const [radius, setRadius] = useState(searchRadiusKm);
   const [index, setIndex] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -37,9 +77,16 @@ export function InstantCreatorDeck({
   const [requestProfile, setRequestProfile] = useState<(typeof allProfiles)[number] | null>(null);
   const [requestStatus, setRequestStatus] = useState<"pending" | "accepted">("pending");
   const [requestPopupOpen, setRequestPopupOpen] = useState(false);
-  const profiles = allProfiles.filter((profile) => profile.distance <= radius);
+  const profiles = allProfiles.filter(
+    (profile) => profile.distance == null || profile.distance <= radius,
+  );
   const current = profiles[index];
   const completed = index >= profiles.length;
+
+  useEffect(() => {
+    setRadius(searchRadiusKm);
+    setIndex(0);
+  }, [searchRadiusKm, liveCreators]);
 
   const act = (action: "skip" | "request" | "details") => {
     if (!current) return;
@@ -74,6 +121,7 @@ export function InstantCreatorDeck({
     setRadius(value);
     setIndex(0);
     setOffset({ x: 0, y: 0 });
+    onRadiusChange?.(value);
   };
 
   return (
@@ -90,10 +138,13 @@ export function InstantCreatorDeck({
               </button>
               <div className="inline-detail-status">
                 <span>
-                  <Icon name="pin" size={12} /> {current.distance} km away
+                  <Icon name="pin" size={12} />{" "}
+                  {current.distance != null
+                    ? `${formatDistanceKm(current.distance)} away · ~${current.response}`
+                    : current.area || "Nearby"}
                 </span>
                 <span>
-                  <i /> Available now
+                  <i /> {current.area || "Available now"}
                 </span>
               </div>
               <div className="inline-detail-identity">
@@ -137,7 +188,7 @@ export function InstantCreatorDeck({
                   <span>Engagement</span>
                 </div>
                 <div>
-                  <strong>{current.reliability}%</strong>
+                  <strong>{current.reliability != null ? `${current.reliability}%` : "N/A"}</strong>
                   <span>Reliability</span>
                 </div>
               </div>
@@ -163,11 +214,15 @@ export function InstantCreatorDeck({
                     <h2>Recent performance</h2>
                   </div>
                   <strong>
-                    +18% <span>vs. average</span>
+                    {current.socialVerified ? "Synced" : "N/A"}{" "}
+                    <span>social sample</span>
                   </strong>
                 </header>
                 <div className="inline-performance-bars">
-                  {[58, 82, 67, 91, 76, 88].map((value, barIndex) => (
+                  {(current.socialSummary?.recentThumbnails?.length
+                    ? current.socialSummary.recentThumbnails.map(() => 70)
+                    : [40, 40, 40, 40, 40, 40]
+                  ).map((value, barIndex) => (
                     <div key={barIndex}>
                       <i style={{ height: `${value}%` }} />
                       <span>{barIndex + 1}</span>
@@ -263,22 +318,23 @@ export function InstantCreatorDeck({
           <div>
             <span>
               <Icon name="pin" size={15} /> SEARCH RADIUS
+              {collaborationLocation ? ` · ${collaborationLocation.label.split(",")[0]}` : ""}
             </span>
             <strong>{radius} km</strong>
           </div>
-          <input
-            type="range"
-            min="5"
-            max="100"
-            step="5"
-            value={radius}
-            onChange={(event) => changeRadius(Number(event.target.value))}
+          <RadiusChips value={radius} onChange={changeRadius} />
+          <NearbyCreatorsMap
+            className="deck-nearby-map"
+            center={collaborationLocation}
+            creators={profiles}
+            activeCreatorId={current?.id}
+            radiusKm={radius}
           />
           <footer>
             <span>
               <i /> {profiles.length - Math.min(index, profiles.length)} available nearby
             </span>
-            <span>Drag to load more profiles</span>
+            <span>Expand radius to load more</span>
           </footer>
         </section>
 
@@ -327,10 +383,13 @@ export function InstantCreatorDeck({
                 <div className="swipe-card-shade" />
                 <div className="swipe-card-top">
                   <span className="creator-distance">
-                    <Icon name="pin" size={12} /> {current.distance} km away
+                    <Icon name="pin" size={12} />{" "}
+                    {current.distance != null
+                      ? `${formatDistanceKm(current.distance)} · ~${current.response}`
+                      : current.area || "Nearby"}
                   </span>
                   <span className="creator-online">
-                    <i /> Available now
+                    <i /> {current.area || "Available now"}
                   </span>
                 </div>
                 <div className={`swipe-stamp request ${offset.x > 30 ? "visible" : ""}`}>

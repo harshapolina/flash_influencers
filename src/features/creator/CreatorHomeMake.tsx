@@ -5,6 +5,7 @@ import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import type { AppFlow } from "../../types";
+import { CreatorLocationPanel } from "../maps";
 
 export function CreatorHomeScreen({
   onExplore,
@@ -41,7 +42,11 @@ export function CreatorHomeScreen({
     setInstantOn(next);
     setAvailabilityBusy(true);
     try {
-      await api.updateMyAvailability({ available: next, sameDay: next });
+      await api.updateMyAvailability({
+        available: next,
+        sameDay: next,
+        instantAvailable: next,
+      });
     } catch {
       setInstantOn(!next);
     } finally {
@@ -111,6 +116,10 @@ export function CreatorHomeScreen({
             <b />
           </i>
         </button>
+      </div>
+
+      <div style={{ margin: "0 16px 14px" }}>
+        <CreatorLocationPanel initialInstant={instantOn} />
       </div>
 
       <section className="creator-profile-strength">

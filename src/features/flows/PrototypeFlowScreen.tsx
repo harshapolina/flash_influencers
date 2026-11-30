@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { campaigns, creators } from "../../data";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
+import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, FlowName, IconName, OnboardingRole } from "../../types";
+import { NotificationsFeed } from "./NotificationsFeed";
 
 export function PrototypeFlowScreen({
   flow,
@@ -40,6 +42,12 @@ export function PrototypeFlowScreen({
   const [aiReply, setAiReply] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [approved, setApproved] = useState(false);
+  const { state } = useAppStore();
+  const savedCreators = useMemo(() => {
+    const fromCache = state.creatorsCache.filter((c) => state.savedIds.includes(c.id));
+    if (fromCache.length) return fromCache;
+    return creators.filter((c) => state.savedIds.includes(c.id));
+  }, [state.creatorsCache, state.savedIds]);
   const toggleSelected = (item: string) =>
     setSelected((items) =>
       items.includes(item) ? items.filter((current) => current !== item) : [...items, item],
@@ -89,69 +97,10 @@ export function PrototypeFlowScreen({
 
         <div className="flow-scroll">
           {flow.name === "notifications" && (
-            <>
-              <div className="flow-heading split">
-                <div>
-                  <span>ACTIVITY</span>
-                  <h1>Stay in the loop.</h1>
-                </div>
-                <button onClick={onMarkNotificationsRead}>Mark all read</button>
-              </div>
-              <div className="flow-segment">
-                <button
-                  className={selected.includes("Unread only") ? "" : "active"}
-                  onClick={() => setSelected([])}
-                >
-                  All
-                </button>
-                <button
-                  className={selected.includes("Unread only") ? "active" : ""}
-                  onClick={() => setSelected(["Unread only"])}
-                >
-                  Unread
-                </button>
-              </div>
-              <div className="notification-feed">
-                {[
-                  [
-                    "check",
-                    flow.role === "creator"
-                      ? "The Loom accepted your concept"
-                      : "Aarohi accepted your invitation",
-                    "Summer Edit 2025 · 12 minutes ago",
-                  ],
-                  [
-                    "camera",
-                    flow.role === "creator"
-                      ? "Your reel is ready for review"
-                      : "Rhea uploaded a revised reel",
-                    "Monsoon Stories · 1 hour ago",
-                  ],
-                  [
-                    "wallet",
-                    flow.role === "creator" ? "₹18,000 payment received" : "Payment due tomorrow",
-                    "Everyday Active · Yesterday",
-                  ],
-                  ["shield", "Your profile remains verified", "Account trust · 3 days ago"],
-                ].map(([icon, title, detail], index) => (
-                  <button
-                    className={notificationsRead ? "" : index < 2 ? "unread" : ""}
-                    onClick={() => setComplete(true)}
-                    key={title}
-                  >
-                    <span>
-                      <Icon name={icon as IconName} size={16} />
-                    </span>
-                    <p>
-                      <strong>{title}</strong>
-                      <small>{detail}</small>
-                    </p>
-                    <Icon name="chevron" size={13} />
-                  </button>
-                ))}
-              </div>
-              {complete && <div className="flow-toast">Notification opened</div>}
-            </>
+            <NotificationsFeed
+              notificationsRead={notificationsRead}
+              onMarkNotificationsRead={onMarkNotificationsRead}
+            />
           )}
 
           {(flow.name === "saved-creators" || flow.name === "saved-opportunities") && (
@@ -163,7 +112,13 @@ export function PrototypeFlowScreen({
               </div>
               <div className="saved-flow-grid">
                 {flow.name === "saved-creators"
-                  ? creators.slice(0, 3).map((creator) => (
+                  ? savedCreators.length === 0
+                    ? [
+                        <p className="maps-picker-hint" key="empty-saved">
+                          No saved creators yet. Bookmark creators from Explore to see them here.
+                        </p>,
+                      ]
+                    : savedCreators.map((creator) => (
                       <article key={creator.id}>
                         <img src={creator.image} alt={creator.name} />
                         <span>{creator.match}% FIT</span>
