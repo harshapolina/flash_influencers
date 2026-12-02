@@ -48,20 +48,32 @@ messagesRouter.get("/", async (req: AuthedRequest, res) => {
   const tab = String(req.query.tab || "all");
   const all = await store.listMessages(req.user!.id);
   const creators = await store.listCreators();
+  const isCreator = req.user!.role === "creator";
+  // Older booking notices on the creator side were saved without the brand's details.
+  // Recover the brand from the "Brand · deliverable" label and link the existing chat.
+  const threadsByPeer = new Map<string, { peerUserId?: string; threadId?: string; peerImage?: string }>();
+  for (const m of all) {
+    if (m.peerName && m.threadId && !threadsByPeer.has(m.peerName)) {
+      threadsByPeer.set(m.peerName, { peerUserId: m.peerUserId, threadId: m.threadId, peerImage: m.peerImage });
+    }
+  }
   let messages = all.map((m) => {
     const creator = creators.find((item) => item.id === m.peerCreatorId);
+    const legacyBrand =
+      isCreator && !m.peerName ? (m.campaign || "").split(" · ")[0].trim() || "Brand" : "";
+    const linked = legacyBrand ? threadsByPeer.get(legacyBrand) : undefined;
     return {
       id: m.id,
       creatorId: m.peerCreatorId,
-      creatorName: m.peerName || creator?.name || "Creator",
-      creatorImage: m.peerImage || creator?.image || "",
-      peerUserId: m.peerUserId,
+      creatorName: m.peerName || legacyBrand || creator?.name || "Creator",
+      creatorImage: m.peerImage || linked?.peerImage || (isCreator ? "" : creator?.image || ""),
+      peerUserId: m.peerUserId || linked?.peerUserId,
       preview: m.preview,
       campaign: m.campaign,
       time: m.time,
       unread: m.unread,
       category: m.category,
-      threadId: m.threadId,
+      threadId: m.threadId || linked?.threadId,
       bookingId: m.bookingId,
     };
   });
