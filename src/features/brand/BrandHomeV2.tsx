@@ -14,6 +14,11 @@ import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { istScheduleOptions } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
+import {
+  loadBookingSearchMode,
+  saveBookingSearchMode,
+  type BookingSearchMode,
+} from "../../lib/sessionPrefs";
 import type { AppFlow, Creator, IconName } from "../../types";
 import { InstantCreatorDeck } from "./discovery/InstantCreatorDeck";
 import { api, type MatchResult } from "../../lib/api";
@@ -140,7 +145,7 @@ export function BrandHomeV2({
   const pageRef = useRef<HTMLDivElement>(null);
 
   const [prompt, setPrompt] = useState("");
-  const [searchMode, setSearchMode] = useState<"instant" | "schedule">("instant");
+  const [searchMode, setSearchMode] = useState<BookingSearchMode>(() => loadBookingSearchMode("instant"));
   const scheduleOptions = useMemo(() => istScheduleOptions(4), []);
   const [scheduledDay, setScheduledDay] = useState(() => istScheduleOptions(4)[1]?.iso || "");
   const [matchStage, setMatchStage] = useState<number | null>(null);
@@ -157,6 +162,17 @@ export function BrandHomeV2({
   const [sheet, setSheet] = useState<BrandHomeSheetKind | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const setBookingMode = (mode: BookingSearchMode) => {
+    saveBookingSearchMode(mode);
+    setSearchMode(mode);
+    setFilters({
+      bookingMode: mode === "schedule" ? "scheduled" : "instant",
+      ...(mode === "instant"
+        ? { availableOnly: true, niche: "available now" as const, freeOnDate: undefined }
+        : { availableOnly: true, niche: "For you" as const }),
+    });
+  };
 
   // Prefer live API cache so creator Instant toggles are reflected for brands.
   // Seed fallback only when the API is offline and cache is empty.
@@ -352,7 +368,7 @@ export function BrandHomeV2({
               type="button"
               className={searchMode === "instant" ? "active" : ""}
               onClick={() => {
-                setSearchMode("instant");
+                setBookingMode("instant");
                 setPreferencesOpen(true);
               }}
             >
@@ -363,7 +379,7 @@ export function BrandHomeV2({
               type="button"
               className={searchMode === "schedule" ? "active" : ""}
               onClick={() => {
-                setSearchMode("schedule");
+                setBookingMode("schedule");
                 setPreferencesOpen(true);
               }}
             >

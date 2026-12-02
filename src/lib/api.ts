@@ -270,6 +270,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ status: "accepted" }),
     }),
+  openBookingChat: (id: string) =>
+    request<{ threadId: string; booking: import("../types").Booking }>(
+      `/bookings/${id}/open-chat`,
+      { method: "POST" },
+    ),
   declineBooking: (id: string) =>
     request<{ booking: import("../types").Booking }>(`/bookings/${id}`, {
       method: "PATCH",

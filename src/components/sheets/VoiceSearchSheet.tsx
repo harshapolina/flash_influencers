@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 
 type VoicePhase = "idle" | "listening" | "transcribing" | "done";
 
@@ -16,6 +18,7 @@ export function VoiceSearchSheet({
   onClose: () => void;
   onApply?: (transcript: string) => void;
 }) {
+  useOrbitOverlay();
   const [phase, setPhase] = useState<VoicePhase>("idle");
   const [transcript, setTranscript] = useState("");
   const [level, setLevel] = useState(0);
@@ -49,7 +52,7 @@ export function VoiceSearchSheet({
     setPhase("listening");
   };
 
-  return (
+  return createPortal(
     <div className="sheet-layer voice-search-layer" onClick={onClose}>
       <div className="bottom-sheet voice-search-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
@@ -135,6 +138,7 @@ export function VoiceSearchSheet({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

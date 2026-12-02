@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
 import type { ExploreFilters } from "../../types";
 
@@ -27,6 +29,7 @@ const FOLLOWER_PRESETS = [
 ] as const;
 
 export function FilterSheet({ onClose }: { onClose: () => void }) {
+  useOrbitOverlay();
   const { state, setFilters, refreshCreators } = useAppStore();
   const [category, setCategory] = useState(categoryLabel[state.filters.category] || "All creators");
   const [available, setAvailable] = useState(state.filters.availableOnly);
@@ -91,7 +94,7 @@ export function FilterSheet({ onClose }: { onClose: () => void }) {
     }
   };
 
-  return (
+  return createPortal(
     <div className="sheet-layer explore-filter-layer" onClick={onClose}>
       <div className="bottom-sheet explore-filter-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
@@ -173,6 +176,7 @@ export function FilterSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -26,6 +26,12 @@ import {
   type AppLocation,
   type LocationStatus,
 } from "../lib/location";
+import {
+  loadBookingSearchMode,
+  loadUserSessionPrefs,
+  saveBookingSearchMode,
+  saveUserSessionPrefs,
+} from "../lib/sessionPrefs";
 
 const defaultFilters: ExploreFilters = {
   category: "all",
@@ -37,7 +43,7 @@ const defaultFilters: ExploreFilters = {
   sort: "match",
   savedOnly: false,
   freeOnDate: undefined,
-  bookingMode: undefined,
+  bookingMode: loadBookingSearchMode("instant") === "schedule" ? "scheduled" : "instant",
 };
 
 type AppState = {
@@ -56,6 +62,8 @@ type AppState = {
   preferences: AppPreferences;
   location: AppLocation | null;
   locationStatus: LocationStatus;
+  /** Creator Instant availability — server + local cache, survives logout/login. */
+  creatorInstantOn: boolean;
 };
 
 type AppStoreValue = {
@@ -67,6 +75,8 @@ type AppStoreValue = {
   resetSession: () => void;
   setUser: (user: ApiUser | null, token?: string | null) => void;
   refreshLocation: (force?: boolean) => Promise<AppLocation | null>;
+  refreshCreatorInstant: () => Promise<boolean>;
+  setCreatorInstant: (next: boolean) => Promise<boolean>;
   toggleLike: (id: number) => Promise<void>;
   toggleSaveCreator: (id: number) => Promise<void>;
   toggleSaveCampaign: (id: string) => Promise<void>;
@@ -133,6 +143,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       preferences,
       location: loadCachedLocation(),
       locationStatus: loadCachedLocation() ? "ready" : "idle",
+      creatorInstantOn: false,
     };
   });
 
@@ -179,7 +190,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   // Stable so effects that depend on it don't re-run (and refetch) on every state change.
   const setFilters = useCallback((filters: Partial<ExploreFilters>) => {
     filtersRef.current = { ...filtersRef.current, ...filters };
-    setState((s) => ({ ...s, filters: { ...s.filters, ...filters } }));
+    setState((s) => {
+      const next = { ...s.filters, ...filters };
+      if (filters.bookingMode === "instant" || filters.bookingMode === "scheduled") {
+        const uiMode = filters.bookingMode === "scheduled" ? "schedule" : "instant";
+        saveBookingSearchMode(uiMode);
+        if (s.user?.id) {
+          saveUserSessionPrefs(s.user.id, { bookingMode: uiMode });
+        }
+      }
+      return { ...s, filters: next };
+    });
   }, []);
 
   const refreshCreators = useCallback(
@@ -217,6 +238,44 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const refreshCreatorInstant = useCallback(async () => {
+    try {
+      const { creator } = await api.myCreatorProfile();
+      const on = Boolean(creator.available && creator.availability?.sameDay);
+      setState((s) => {
+        if (s.user?.id) saveUserSessionPrefs(s.user.id, { instantOn: on });
+        return { ...s, creatorInstantOn: on };
+      });
+      return on;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const setCreatorInstant = useCallback(async (next: boolean) => {
+    setState((s) => {
+      if (s.user?.id) saveUserSessionPrefs(s.user.id, { instantOn: next });
+      return { ...s, creatorInstantOn: next };
+    });
+    try {
+      await api.updateMyAvailability({ available: next, sameDay: next });
+      const on = await refreshCreatorInstant();
+      // Brands see updated Instant pool immediately.
+      void refreshCreators("", {
+        availableOnly: true,
+        niche: "available now",
+        bookingMode: "instant",
+      }).catch(() => {});
+      return on;
+    } catch (error) {
+      setState((s) => {
+        if (s.user?.id) saveUserSessionPrefs(s.user.id, { instantOn: !next });
+        return { ...s, creatorInstantOn: !next };
+      });
+      throw error;
+    }
+  }, [refreshCreatorInstant, refreshCreators]);
+
   const refreshSession = useCallback(async () => {
     const token = getToken();
     if (!token) {
@@ -225,6 +284,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     try {
       const { user } = await api.me();
+      const cachedPrefs = loadUserSessionPrefs(user.id);
+      const uiMode = cachedPrefs.bookingMode || loadBookingSearchMode("instant");
+      const bookingMode = uiMode === "schedule" ? ("scheduled" as const) : ("instant" as const);
       setState((s) => ({
         ...s,
         bootstrapping: false,
@@ -232,6 +294,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         onboardingDone: user.onboardingDone,
         role: user.role,
         apiOnline: true,
+        creatorInstantOn:
+          user.role === "creator" ? Boolean(cachedPrefs.instantOn) : false,
+        filters: {
+          ...s.filters,
+          bookingMode,
+          ...(bookingMode === "instant"
+            ? { availableOnly: true, niche: "available now" as const }
+            : { availableOnly: true, niche: "For you" as const }),
+        },
       }));
       if (user) {
         const [creators, bookings, campaigns] = await Promise.all([
@@ -239,12 +310,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             query: "",
             category: "all",
             city: "All",
-            niche: "For you",
+            niche: bookingMode === "instant" ? "available now" : "For you",
             minFollowers: 0,
             maxFollowers: 10000000,
-            availableOnly: false,
+            availableOnly: bookingMode === "instant",
             savedOnly: false,
             sort: "match",
+            ...(bookingMode === "instant" ? { bookingMode: "instant" as const } : {}),
           }),
           api.listBookings().catch(() => ({ bookings: [] as Booking[] })),
           user.role === "creator"
@@ -268,6 +340,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           savedCampaignIds: campaigns.savedCampaignIds || s.savedCampaignIds,
           appliedCampaignIds: campaigns.appliedCampaignIds || s.appliedCampaignIds,
         }));
+        if (user.role === "creator") {
+          void refreshCreatorInstant();
+        }
       }
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
@@ -289,7 +364,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         apiOnline: false,
       }));
     }
-  }, []);
+  }, [refreshCreatorInstant]);
 
   const refreshLocation = useCallback(async (force = false) => {
     setState((s) => ({ ...s, locationStatus: "loading" }));
@@ -433,9 +508,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           preferences: s.preferences,
           location: s.location,
           locationStatus: s.locationStatus,
+          creatorInstantOn: false,
         }));
       },
       refreshLocation,
+      refreshCreatorInstant,
+      setCreatorInstant,
       setTheme: (theme) => updatePreferences({ theme }),
       setReduceMotion: (reduceMotion) => updatePreferences({ reduceMotion }),
       setNotificationPref: (key, enabled) => updatePreferences({ notifications: { [key]: enabled } }),
@@ -569,7 +647,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return list;
       },
     };
-  }, [state, setUser, refreshSession, refreshCreators, refreshLocation, syncCampaignPrefs, updatePreferences, setFilters]);
+  }, [
+    state,
+    setUser,
+    refreshSession,
+    refreshCreators,
+    refreshLocation,
+    refreshCreatorInstant,
+    setCreatorInstant,
+    syncCampaignPrefs,
+    updatePreferences,
+    setFilters,
+  ]);
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 }

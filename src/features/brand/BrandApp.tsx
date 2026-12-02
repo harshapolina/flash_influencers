@@ -8,6 +8,7 @@ import { useAppStore } from "../../store/AppStore";
 import { useChat } from "../chat/ChatProvider";
 import type { AppFlow, BookingType, BrandTab, Creator } from "../../types";
 import { BrandHomeV2 } from "./BrandHomeV2";
+import { BrandInstantStatusPopup } from "./BrandInstantStatusPopup";
 import { CampaignScreen } from "./CampaignScreen";
 import { ExploreScreen } from "./ExploreScreen";
 import { InboxScreen } from "./InboxScreen";
@@ -23,6 +24,11 @@ export function BrandApp() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingType, setBookingType] = useState<BookingType>("scheduled");
   const [successId, setSuccessId] = useState<string | null>(null);
+  const [instantStatus, setInstantStatus] = useState<{
+    bookingId: string;
+    creator: Creator;
+    threadId?: string;
+  } | null>(null);
   const [activeFlow, setActiveFlow] = useState<AppFlow | null>(null);
   const [campaignPublished, setCampaignPublished] = useState(false);
   const [paymentComplete, setPaymentComplete] = useState(false);
@@ -151,13 +157,19 @@ export function BrandApp() {
               creatorId: selected.id,
               ...payload,
             });
-            setSuccessId(booking.id);
-            if (booking.threadId) {
-              openChat({
+            if (payload.bookingType === "instant") {
+              const bookedCreator = selected;
+              setBookingOpen(false);
+              setSuccessId(null);
+              setSelected(null);
+              setInstantStatus({
+                bookingId: booking.id,
+                creator: bookedCreator,
                 threadId: booking.threadId,
-                campaign: booking.deliverable || selected.name,
               });
+              return;
             }
+            setSuccessId(booking.id);
           }}
           onClose={() => {
             const goCampaigns = Boolean(successId);
@@ -167,6 +179,21 @@ export function BrandApp() {
               setSelected(null);
               go("Campaigns");
             }
+          }}
+        />
+      )}
+      {instantStatus && (
+        <BrandInstantStatusPopup
+          bookingId={instantStatus.bookingId}
+          creator={instantStatus.creator}
+          threadId={instantStatus.threadId}
+          onClose={() => setInstantStatus(null)}
+          onOpenChat={(threadId) => {
+            openChat({
+              threadId,
+              campaign: "Instant booking",
+              peerCreatorId: instantStatus.creator.id,
+            });
           }}
         />
       )}

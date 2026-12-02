@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 
 const OBJECTIVES = ["Awareness", "Content", "Conversions"] as const;
 const DELIVERABLES = ["Instagram Reel", "Stories", "UGC video", "Static post"] as const;
@@ -24,6 +26,7 @@ export function CreateCampaignSheet({
   const [budget, setBudget] = useState<(typeof BUDGETS)[number]>("₹80,000");
   const [startDate, setStartDate] = useState("2025-06-24");
   const [endDate, setEndDate] = useState("2025-07-18");
+  useOrbitOverlay();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
@@ -53,7 +56,7 @@ export function CreateCampaignSheet({
   };
 
   if (done) {
-    return (
+    return createPortal(
       <div className="sheet-layer create-campaign-layer" onClick={onClose}>
         <div
           className="bottom-sheet create-campaign-sheet create-campaign-success"
@@ -72,11 +75,12 @@ export function CreateCampaignSheet({
             View campaigns
           </button>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
-  return (
+  return createPortal(
     <div className="sheet-layer create-campaign-layer" onClick={onClose}>
       <div className="bottom-sheet create-campaign-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
@@ -235,6 +239,7 @@ export function CreateCampaignSheet({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

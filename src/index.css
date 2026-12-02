@@ -1394,7 +1394,7 @@ button {
 }
 .sheet-layer {
   position: fixed;
-  z-index: 60;
+  z-index: 210;
   inset: 0;
   background: rgba(15, 18, 16, 0.48);
   display: flex;
@@ -14464,7 +14464,7 @@ button {
 /* Collaboration request, acceptance, chat gate and safety UI */
 .request-status-layer {
   position: fixed;
-  z-index: 140;
+  z-index: 220;
   inset: 0;
   display: flex;
   align-items: flex-end;
@@ -14475,6 +14475,8 @@ button {
 }
 .request-status-popup {
   width: 430px;
+  max-height: min(92vh, 760px);
+  overflow-y: auto;
   padding: 13px 22px max(23px, env(safe-area-inset-bottom));
   position: relative;
   border-radius: 30px 30px 0 0;
@@ -14768,6 +14770,103 @@ button {
 .ibp-secondary:focus-visible {
   color: #171a17;
   text-decoration: underline;
+}
+.ibp-icon-success {
+  background: var(--brand-blue, #5cbcf0) !important;
+  color: #10232d !important;
+}
+.ibp-accepted-copy {
+  max-width: var(--ibp-stack, 320px);
+  margin: 8px auto 0 !important;
+  color: #6d7c86 !important;
+  font: 500 13px/1.45 "DM Sans", sans-serif !important;
+}
+.ibp-otp-card,
+.incoming-otp-card {
+  width: 100%;
+  max-width: var(--ibp-stack, 320px);
+  margin: 16px auto 0;
+  padding: 12px;
+  border: 1px solid #e3eaf0;
+  border-radius: 14px;
+  background: #f7fafc;
+  text-align: left;
+  box-sizing: border-box;
+}
+.ibp-otp-card > label,
+.incoming-otp-card > label {
+  display: block;
+  margin-bottom: 8px;
+  font: 700 11px/1 Manrope, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6d7c86;
+}
+.ibp-otp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.ibp-otp-row > input {
+  height: 44px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid #d8e7ef;
+  border-radius: 12px;
+  background: #fff;
+  color: #10232d;
+  font: 800 16px/1 Manrope, sans-serif;
+  letter-spacing: 0.28em;
+  text-align: center;
+}
+.ibp-otp-row > input:focus {
+  outline: none;
+  border-color: var(--brand-blue, #5cbcf0);
+  box-shadow: 0 0 0 3px rgba(92, 188, 240, 0.2);
+}
+.ibp-otp-row > .incoming-accept {
+  height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.brand-otp-display {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px dashed #b7d7e8;
+  text-align: center;
+}
+.brand-otp-display > strong {
+  font: 800 28px/1 Manrope, sans-serif;
+  letter-spacing: 0.34em;
+  color: #10232d;
+}
+.brand-otp-display > small {
+  color: #6d7c86;
+  font: 500 12px/1.35 "DM Sans", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.brand-otp-generate {
+  width: 100%;
+  height: 44px;
+}
+.brand-otp-regen {
+  margin-top: 8px !important;
+  width: 100%;
+}
+.incoming-accepted-panel {
+  display: grid;
+  gap: 10px;
+}
+.request-status-popup.accepted .request-progress {
+  width: 100%;
+  max-width: var(--ibp-stack, 320px);
+  margin-left: auto;
+  margin-right: auto;
 }
 .request-demo-note {
   display: block;
@@ -19896,7 +19995,7 @@ textarea {
   width: min(430px, 100%);
   max-height: min(88vh, 760px);
   overflow: auto;
-  padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 18px calc(28px + env(safe-area-inset-bottom, 0px));
   background: #f7f8f4;
   border-radius: 28px 28px 0 0;
   box-shadow: 0 -18px 40px rgba(23, 26, 23, 0.18);
@@ -20051,7 +20150,9 @@ textarea {
   position: sticky;
   bottom: 0;
   padding-top: 8px;
+  padding-bottom: 4px;
   background: linear-gradient(180deg, transparent, #f7f8f4 28%);
+  z-index: 2;
 }
 .brief-actions-stack {
   grid-template-columns: 96px 1fr;
@@ -20335,7 +20436,7 @@ textarea {
   font: 700 12px "Manrope", sans-serif;
 }
 .work-detail-layer {
-  z-index: 70;
+  z-index: 210;
 }
 .work-detail-sheet {
   width: min(430px, 100%);
@@ -28728,13 +28829,18 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   color: #93a1aa;
 }
 
-.creator-market-banner .brand-market-mode-actions > button:not(.instant-avail-btn) {
+.creator-market-banner .brand-market-mode-actions > button {
   border-color: #d8e7ef;
   background: #f2f8fb;
   color: #273a44;
 }
-.creator-market-banner .brand-market-mode-actions > button:not(.instant-avail-btn) svg {
-  stroke: #273a44;
+.creator-market-banner .brand-market-mode-actions > button svg {
+  stroke: currentColor;
+}
+.creator-market-banner .brand-market-mode-actions > button.active {
+  border-color: var(--brand-blue, #5cbcf0);
+  background: var(--brand-blue, #5cbcf0);
+  color: #10232d;
 }
 .creator-brand-home .brand-market-banner {
   margin-bottom: 12px;
@@ -29415,11 +29521,31 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   box-shadow: 0 0 60px rgba(16, 35, 45, 0.28);
 }
 
+/* Bottom sheets / sliders always sit above the floating tab bar */
+.sheet-layer,
+.match-loader-layer,
+.swipe-details-layer,
+.report-brand-layer,
+.prototype-flow-layer,
+.brand-home-sheet-layer,
+.explore-filter-layer,
+.create-campaign-layer,
+.voice-search-layer,
+.creator-brief-layer,
+.work-detail-layer,
+.detail-layer,
+.request-status-layer {
+  z-index: 210 !important;
+}
+.detail-action {
+  z-index: 211 !important;
+}
+
 /* Instant + Preferences: cover navbar fully, app-aligned sheet chrome */
 .instant-deck-layer,
 .preference-layer {
   position: fixed !important;
-  z-index: 200 !important;
+  z-index: 210 !important;
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
@@ -31059,4 +31185,74 @@ html[data-theme="dark"] .bs-actionbar {
   font: 600 11px/1.45 "Manrope", sans-serif;
   color: #5b665c;
   text-align: center;
+}
+
+/* ==========================================================================
+   Global overlay stack — every bottom slider / sheet sits ABOVE the tab bar
+   ========================================================================== */
+:root {
+  --orbit-nav-z: 140;
+  --orbit-overlay-z: 500;
+}
+
+.mobile-app .bottom-nav,
+.mobile-app .creator-bottom-nav,
+.bottom-nav,
+.creator-bottom-nav {
+  z-index: var(--orbit-nav-z) !important;
+}
+
+.sheet-layer,
+.bottom-sheet-layer,
+.match-loader-layer,
+.swipe-details-layer,
+.report-brand-layer,
+.prototype-flow-layer,
+.brand-home-sheet-layer,
+.explore-filter-layer,
+.create-campaign-layer,
+.voice-search-layer,
+.creator-brief-layer,
+.work-detail-layer,
+.detail-layer,
+.request-status-layer,
+.instant-deck-layer,
+.preference-layer,
+.orbit-chat-layer,
+.creator-chat-layer {
+  position: fixed !important;
+  z-index: var(--orbit-overlay-z) !important;
+}
+.detail-action {
+  z-index: calc(var(--orbit-overlay-z) + 1) !important;
+}
+
+/* Hide floating tab bar whenever any overlay/slider is open */
+body:has(.sheet-layer) .bottom-nav,
+body:has(.sheet-layer) .creator-bottom-nav,
+body:has(.match-loader-layer) .bottom-nav,
+body:has(.match-loader-layer) .creator-bottom-nav,
+body:has(.swipe-details-layer) .bottom-nav,
+body:has(.swipe-details-layer) .creator-bottom-nav,
+body:has(.report-brand-layer) .bottom-nav,
+body:has(.report-brand-layer) .creator-bottom-nav,
+body:has(.prototype-flow-layer) .bottom-nav,
+body:has(.prototype-flow-layer) .creator-bottom-nav,
+body:has(.detail-layer) .bottom-nav,
+body:has(.detail-layer) .creator-bottom-nav,
+body:has(.request-status-layer) .bottom-nav,
+body:has(.request-status-layer) .creator-bottom-nav,
+body:has(.instant-deck-layer) .bottom-nav,
+body:has(.instant-deck-layer) .creator-bottom-nav,
+body:has(.preference-layer) .bottom-nav,
+body:has(.preference-layer) .creator-bottom-nav,
+body:has(.orbit-chat-layer) .bottom-nav,
+body:has(.orbit-chat-layer) .creator-bottom-nav,
+body:has(.creator-chat-layer) .bottom-nav,
+body:has(.creator-chat-layer) .creator-bottom-nav,
+body.orbit-overlay-open .bottom-nav,
+body.orbit-overlay-open .creator-bottom-nav {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }

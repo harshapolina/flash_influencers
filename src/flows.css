@@ -1,7 +1,7 @@
 /* Connected Brand and Creator prototype destinations */
 .prototype-flow-layer {
   position: fixed;
-  z-index: 180;
+  z-index: 500;
   inset: 0;
   display: flex;
   justify-content: center;

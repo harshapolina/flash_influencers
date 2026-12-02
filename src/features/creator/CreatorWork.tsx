@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
@@ -10,6 +11,7 @@ import {
   toIsoDate,
 } from "../../lib/availability";
 import { formatIstLong } from "../../lib/istDate";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import type { WorkItem } from "../../types";
 
 type WorkTab = "active" | "applications" | "completed";
@@ -65,6 +67,7 @@ export function CreatorWorkScreen({
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  useOrbitOverlay(Boolean(openId));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [monthCursor, setMonthCursor] = useState(() => startOfDay(new Date()));
   const [selectedDay, setSelectedDay] = useState<Date>(() => startOfDay(new Date()));
@@ -562,7 +565,8 @@ export function CreatorWorkScreen({
         )}
       </div>
 
-      {openItem && (
+      {openItem &&
+        createPortal(
         <div className="sheet-layer work-detail-layer" onClick={() => setOpenId(null)}>
           <div
             className="bottom-sheet work-detail-sheet"
@@ -674,7 +678,8 @@ export function CreatorWorkScreen({
               </button>
             </footer>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { PLATFORM_FEE_RATE, formatInr } from "../../data";
 import { Icon } from "../../lib/icons";
 import { addIstDays, formatIstLabel, startOfIstDay, toIstIsoDate } from "../../lib/istDate";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import type { BookingType, Creator } from "../../types";
 
 function scheduledDateChoices() {
@@ -32,6 +34,7 @@ export function BookingSheet({
   }) => void | Promise<void>;
   onClose: () => void;
 }) {
+  useOrbitOverlay();
   const dateChoices = useMemo(() => scheduledDateChoices(), []);
   const todayIso = useMemo(() => toIstIsoDate(), []);
   const [deliverable, setDeliverable] = useState<"reel" | "bundle">("reel");
@@ -53,7 +56,7 @@ export function BookingSheet({
       : dateChoices.find((choice) => choice.iso === dateIso)?.label || formatIstLabel(startOfIstDay());
 
   if (successId) {
-    return (
+    return createPortal(
       <div className="sheet-layer">
         <div className="bottom-sheet booking-success">
           <div className="success-check">
@@ -72,11 +75,12 @@ export function BookingSheet({
             View booking
           </button>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
-  return (
+  return createPortal(
     <div className="sheet-layer" onClick={onClose}>
       <div className="bottom-sheet booking-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
@@ -197,6 +201,7 @@ export function BookingSheet({
           <Icon name="shield" size={13} /> No charge until {creator.name.split(" ")[0]} accepts
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

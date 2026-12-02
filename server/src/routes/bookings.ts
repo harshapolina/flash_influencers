@@ -152,6 +152,52 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
   }
 });
 
+/** Ensure the booking has a shared thread and both inboxes, then return threadId. */
+bookingsRouter.post("/:id/open-chat", async (req: AuthedRequest, res) => {
+  try {
+    const booking = await store.findBooking(req.params.id);
+    if (!booking) return fail(res, new Error("Booking not found"), 404);
+
+    const role = req.user!.role;
+    if (role === "brand") {
+      if (booking.brandUserId !== req.user!.id) {
+        return fail(res, new Error("Not your booking"), 403);
+      }
+    } else if (role === "creator") {
+      const linked = await store.findCreatorByUserId(req.user!.id);
+      if (!linked || linked.id !== booking.creatorId) {
+        return fail(res, new Error("Not your booking"), 403);
+      }
+    } else {
+      return fail(res, new Error("Unauthorized"), 403);
+    }
+
+    if (!["pending", "accepted", "in_progress", "completed"].includes(booking.status)) {
+      return fail(res, new Error("Chat unavailable for this booking"), 400);
+    }
+
+    const { threadId } = await ensurePairThread({
+      brandUserId: booking.brandUserId,
+      brandName: booking.brandName || "Brand",
+      creatorId: booking.creatorId,
+      creatorUserId: role === "creator" ? req.user!.id : booking.creatorUserId,
+      campaign: booking.deliverable,
+      bookingId: booking.id,
+      seedPreview: `${booking.bookingType === "instant" ? "Instant" : "Scheduled"} booking · ${booking.deliverable}`,
+    });
+
+    const updated =
+      (await store.updateBooking(booking.id, {
+        threadId,
+        ...(role === "creator" ? { creatorUserId: req.user!.id } : {}),
+      })) || { ...booking, threadId };
+
+    return ok(res, { threadId, booking: updated });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
 bookingsRouter.post("/:id/start-otp", async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
@@ -285,11 +331,15 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
 
     const typeLabel = booking.bookingType === "instant" ? "Instant" : "Scheduled";
 
+    let responseBooking = updated;
+
     if (body.status === "accepted" || body.status === "rejected") {
       const { threadId } = await ensurePairThread({
         brandUserId: booking.brandUserId,
         brandName: booking.brandName || "Brand",
         creatorId: booking.creatorId,
+        creatorUserId:
+          req.user!.role === "creator" ? req.user!.id : booking.creatorUserId,
         campaign: booking.deliverable,
         bookingId: booking.id,
         seedPreview:
@@ -298,9 +348,14 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
             : `${booking.creatorName || "Creator"} declined your ${typeLabel.toLowerCase()} booking for ${booking.deliverable}.`,
       });
 
-      if (!updated.threadId) {
-        await store.updateBooking(booking.id, { threadId });
-      }
+      responseBooking =
+        (await store.updateBooking(booking.id, {
+          threadId,
+          ...(req.user!.role === "creator" ? { creatorUserId: req.user!.id } : {}),
+        })) || {
+          ...updated,
+          threadId,
+        };
 
       const brandInbox = await store.findMessageByThread(booking.brandUserId, threadId);
       if (brandInbox) {
@@ -419,7 +474,7 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
       });
     }
 
-    return ok(res, { booking: updated });
+    return ok(res, { booking: responseBooking });
   } catch (error) {
     return fail(res, error);
   }

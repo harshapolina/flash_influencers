@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
 import { StatusBar } from "../../components/ui/StatusBar";
 import type { Booking, Campaign } from "../../types";
@@ -129,6 +131,7 @@ export function CreatorOpportunitiesScreen({
   const [reportReason, setReportReason] = useState("Spam or repeated requests");
   const [reportSent, setReportSent] = useState(false);
   const [reportNotes, setReportNotes] = useState("");
+  useOrbitOverlay(reportOpen);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const sortRef = useRef<HTMLDivElement | null>(null);
 
@@ -379,12 +382,23 @@ export function CreatorOpportunitiesScreen({
                   setRequestBusy(true);
                   void api
                     .acceptBooking(brandRequest.bookingId)
-                    .then((data) => {
+                    .then(async (data) => {
+                      let threadId = data.booking.threadId;
+                      if (!threadId) {
+                        try {
+                          const refreshed = await api.listBookings();
+                          threadId = (refreshed.bookings || []).find(
+                            (b) => b.id === brandRequest.bookingId,
+                          )?.threadId;
+                        } catch {
+                          /* keep empty */
+                        }
+                      }
                       setBrandRequest((prev) =>
                         prev
                           ? {
                               ...prev,
-                              threadId: data.booking.threadId || prev.threadId,
+                              threadId: threadId || prev.threadId,
                             }
                           : prev,
                       );
@@ -400,79 +414,88 @@ export function CreatorOpportunitiesScreen({
             </footer>
           )}
           {requestStatus === "accepted" && (
-            <div className="incoming-accepted" style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div className="incoming-accepted-panel">
+              <div className="incoming-accepted">
                 <span>
                   <Icon name="check" size={14} />
                 </span>
-                <div style={{ flex: 1 }}>
+                <div>
                   <strong>Request accepted</strong>
                   <small>Ask the brand for the start OTP, then enter it below to begin.</small>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    if (brandRequest.threadId && onChat) {
-                      onChat(brandRequest.threadId);
-                      return;
-                    }
-                    showToast("Open Work to message the brand");
+                    void (async () => {
+                      if (!onChat) return;
+                      if (!brandRequest.bookingId || brandRequest.isDemo) {
+                        showToast("Chat opens on real brand bookings");
+                        return;
+                      }
+                      try {
+                        const data = await api.openBookingChat(brandRequest.bookingId);
+                        setBrandRequest((prev) =>
+                          prev
+                            ? { ...prev, threadId: data.threadId || prev.threadId }
+                            : prev,
+                        );
+                        if (data.threadId) {
+                          onChat(data.threadId);
+                          return;
+                        }
+                        showToast("Could not open chat");
+                      } catch (err) {
+                        showToast(
+                          err instanceof Error ? err.message : "Could not open chat",
+                        );
+                      }
+                    })();
                   }}
                 >
                   <Icon name="message" size={14} /> Chat
                 </button>
               </div>
               {brandRequest.bookingId && !brandRequest.isDemo ? (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="Start OTP"
-                    value={startOtp}
-                    onChange={(e) => {
-                      setStartOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-                      setOtpError("");
-                    }}
-                    style={{
-                      flex: 1,
-                      minWidth: 120,
-                      height: 40,
-                      borderRadius: 10,
-                      border: "1px solid #cfd5cb",
-                      padding: "0 12px",
-                      letterSpacing: 3,
-                      fontWeight: 700,
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="incoming-accept"
-                    disabled={otpBusy || startOtp.length < 4}
-                    onClick={() => {
-                      if (!brandRequest.bookingId) return;
-                      setOtpBusy(true);
-                      setOtpError("");
-                      void api
-                        .verifyBookingStart(brandRequest.bookingId, startOtp)
-                        .then(() => {
-                          showToast("Shoot started");
-                          setRequestStatus("hidden");
-                          setStartOtp("");
-                        })
-                        .catch((err) => {
-                          setOtpError(err instanceof Error ? err.message : "Invalid OTP");
-                        })
-                        .finally(() => setOtpBusy(false));
-                    }}
-                  >
-                    {otpBusy ? "Verifying…" : "Start shoot"}
-                  </button>
-                  {otpError ? (
-                    <p className="booking-error" style={{ width: "100%", margin: 0 }}>
-                      {otpError}
-                    </p>
-                  ) : null}
+                <div className="ibp-otp-card incoming-otp-card">
+                  <label htmlFor="incoming-start-otp">Start OTP from brand</label>
+                  <div className="ibp-otp-row">
+                    <input
+                      id="incoming-start-otp"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="••••••"
+                      value={startOtp}
+                      onChange={(e) => {
+                        setStartOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
+                        setOtpError("");
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="incoming-accept"
+                      disabled={otpBusy || startOtp.length < 4}
+                      onClick={() => {
+                        if (!brandRequest.bookingId) return;
+                        setOtpBusy(true);
+                        setOtpError("");
+                        void api
+                          .verifyBookingStart(brandRequest.bookingId, startOtp)
+                          .then(() => {
+                            showToast("Shoot started");
+                            setRequestStatus("hidden");
+                            setStartOtp("");
+                          })
+                          .catch((err) => {
+                            setOtpError(err instanceof Error ? err.message : "Invalid OTP");
+                          })
+                          .finally(() => setOtpBusy(false));
+                      }}
+                    >
+                      {otpBusy ? "Verifying…" : "Start shoot"}
+                    </button>
+                  </div>
+                  {otpError ? <p className="booking-error ibp-error">{otpError}</p> : null}
                 </div>
               ) : null}
             </div>
@@ -640,7 +663,8 @@ export function CreatorOpportunitiesScreen({
           onClose={() => setFilterOpen(false)}
         />
       )}
-      {reportOpen && brandRequest && (
+      {reportOpen && brandRequest &&
+        createPortal(
         <div
           className="report-brand-layer"
           onClick={() => {
@@ -730,7 +754,8 @@ export function CreatorOpportunitiesScreen({
               </div>
             )}
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
       {toast && (
         <div className="opp-toast" role="status">

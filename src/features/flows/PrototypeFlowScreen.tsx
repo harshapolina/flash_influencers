@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { campaigns, creators } from "../../data";
 import { Icon } from "../../lib/icons";
 import type { ThemePreference } from "../../lib/preferences";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, FlowName, IconName, OnboardingRole } from "../../types";
@@ -70,12 +72,13 @@ export function PrototypeFlowScreen({
   };
   const kicker = flow.role === "creator" ? "CREATOR WORKSPACE" : "BRAND WORKSPACE";
 
+  useOrbitOverlay();
   const finish = (callback?: () => void) => {
     callback?.();
     setComplete(true);
   };
 
-  return (
+  return createPortal(
     <div className="prototype-flow-layer" role="dialog" aria-modal="true">
       <section className="prototype-flow-screen">
         <StatusBar />
@@ -918,7 +921,8 @@ export function PrototypeFlowScreen({
           )}
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

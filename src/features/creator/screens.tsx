@@ -61,7 +61,8 @@ export function CreatorHomeScreen({
   onProfile?: () => void;
   onAvailability?: () => void;
 }) {
-  const { state, refreshSession, refreshLocation } = useAppStore();
+  const { state, refreshSession, refreshLocation, refreshCreatorInstant, setCreatorInstant } =
+    useAppStore();
   const [campaigns, setCampaigns] = useState<
     Array<Campaign & { icon?: string; type?: string; pay?: string; match?: number }>
   >([]);
@@ -69,38 +70,25 @@ export function CreatorHomeScreen({
   const [earnings, setEarnings] = useState<{ available: number; earnedThisMonth: number } | null>(
     null,
   );
-  const [instantOn, setInstantOn] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [instantError, setInstantError] = useState("");
-
-  const refreshAvailability = async () => {
-    try {
-      const { creator } = await api.myCreatorProfile();
-      setInstantOn(Boolean(creator.available && creator.availability?.sameDay));
-    } catch {
-      /* keep last known */
-    }
-  };
+  const instantOn = state.creatorInstantOn;
 
   useEffect(() => {
     api.listCampaigns({}).then((data) => setCampaigns(data.campaigns || [])).catch(() => {});
     api.myWork().then((data) => setWork(data.items || [])).catch(() => {});
     api.earnings().then((data) => setEarnings(data)).catch(() => {});
-    void refreshAvailability();
+    void refreshCreatorInstant();
     refreshSession().catch(() => {});
-  }, [refreshSession]);
+  }, [refreshSession, refreshCreatorInstant]);
 
   const toggleInstant = async () => {
     if (availabilityBusy) return;
-    const next = !instantOn;
-    setInstantOn(next);
     setAvailabilityBusy(true);
     setInstantError("");
     try {
-      await api.updateMyAvailability({ available: next, sameDay: next });
-      await refreshAvailability();
+      await setCreatorInstant(!instantOn);
     } catch (error) {
-      setInstantOn(!next);
       setInstantError(error instanceof Error ? error.message : "Couldn’t update availability");
     } finally {
       setAvailabilityBusy(false);
@@ -191,29 +179,23 @@ export function CreatorHomeScreen({
             {istGreeting()} · Available balance · <b>₹{available.toLocaleString("en-IN")}</b>
             {month > 0 ? ` · +₹${month.toLocaleString("en-IN")} this month` : ""}
           </p>
-          <button
-            type="button"
-            className="brand-online-status"
-            onClick={() => void toggleInstant()}
-            disabled={availabilityBusy}
-          >
-            <span>
-              <i />
-              <strong>{instantOn ? "Available for brand requests" : "Hidden from Available now"}</strong>
-            </span>
-            <small>Average response · 12 min</small>
-          </button>
-          {instantError ? <p>{instantError}</p> : null}
           <div className="brand-market-mode-actions">
-            <button type="button" onClick={onEarnings}>
-              <Icon name="wallet" size={14} />
-              {available > 0 ? "Withdraw" : "Earnings"}
+            <button type="button" onClick={onAvailability}>
+              <Icon name="calendar" size={14} />
+              Availability
             </button>
-            <button type="button" className="active" onClick={onEarnings}>
+            <button
+              type="button"
+              className={instantOn ? "active" : ""}
+              onClick={() => void toggleInstant()}
+              disabled={availabilityBusy}
+              aria-pressed={instantOn}
+            >
               <Icon name="trending" size={14} />
-              Transactions
+              Instant{instantOn ? " · On" : ""}
             </button>
           </div>
+          {instantError ? <p className="instant-avail-error">{instantError}</p> : null}
         </div>
       </section>
 

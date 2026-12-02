@@ -53,6 +53,7 @@ export function InstantCreatorDeck({
   const [requestProfile, setRequestProfile] = useState<(typeof allProfiles)[number] | null>(null);
   const [requestStatus, setRequestStatus] = useState<"pending" | "accepted">("pending");
   const [requestPopupOpen, setRequestPopupOpen] = useState(false);
+  const [demoOtp, setDemoOtp] = useState("");
   const profiles = allProfiles.filter(
     (profile) => profile.distanceKm === null || profile.distanceKm <= radius,
   );
@@ -76,10 +77,14 @@ export function InstantCreatorDeck({
         setRequestsSent((count) => count + 1);
         setRequestProfile(current);
         setRequestStatus("pending");
+        setDemoOtp("");
         setRequestPopupOpen(true);
         setToast(`Request sent to ${current.name.split(" ")[0]}`);
         window.setTimeout(() => setToast(""), 1800);
-        window.setTimeout(() => setRequestStatus("accepted"), 3200);
+        window.setTimeout(() => {
+          setRequestStatus("accepted");
+          setDemoOtp(String(Math.floor(100000 + Math.random() * 900000)));
+        }, 3200);
       }
     }
     window.setTimeout(() => {
@@ -462,74 +467,116 @@ export function InstantCreatorDeck({
           </div>
         )}
 
-        {requestProfile && requestPopupOpen && (
-          <div className="request-status-layer">
-            <section className={`request-status-popup ${requestStatus}`}>
-              <button className="request-popup-close" onClick={() => setRequestPopupOpen(false)}>
-                <Icon name="close" size={15} />
-              </button>
-              <div className="request-popup-person">
-                <img src={requestProfile.image} alt={requestProfile.name} />
-                <span>
-                  <Icon name={requestStatus === "accepted" ? "check" : "clock"} size={18} />
-                </span>
-              </div>
-              <small>{requestStatus === "accepted" ? "REQUEST ACCEPTED" : "REQUEST SENT"}</small>
-              <h2>
-                {requestStatus === "accepted"
-                  ? `${requestProfile.name.split(" ")[0]} accepted your request.`
-                  : `Your request is with ${requestProfile.name.split(" ")[0]}.`}
-              </h2>
-              <p>
-                {requestStatus === "accepted"
-                  ? "You can now chat, share the brief, and align on campaign details."
-                  : "We’ll notify you when they respond. Chat stays private and locked until they accept."}
-              </p>
-              <div className="request-progress">
-                <div className="done">
-                  <span>
-                    <Icon name="check" size={10} />
-                  </span>
-                  <small>Sent</small>
-                </div>
-                <i className={requestStatus === "accepted" ? "done" : ""} />
-                <div className={requestStatus === "accepted" ? "done" : "waiting"}>
-                  <span>
-                    <Icon name={requestStatus === "accepted" ? "check" : "clock"} size={10} />
-                  </span>
-                  <small>{requestStatus === "accepted" ? "Accepted" : "Waiting"}</small>
-                </div>
-                <i className={requestStatus === "accepted" ? "done" : ""} />
-                <div className={requestStatus === "accepted" ? "done" : "locked"}>
-                  <span>
-                    <Icon name="message" size={10} />
-                  </span>
-                  <small>Chat</small>
-                </div>
-              </div>
-              <button
-                className="request-chat-button"
-                disabled={requestStatus !== "accepted"}
-                onClick={() => onOpenChat(requestProfile || undefined)}
-              >
-                <Icon name={requestStatus === "accepted" ? "message" : "shield"} size={15} />
-                {requestStatus === "accepted" ? "Start chatting" : "Chat unlocks after acceptance"}
-              </button>
-              <button className="request-keep-swiping" onClick={() => setRequestPopupOpen(false)}>
-                Keep swiping
-              </button>
-              {requestStatus === "pending" && (
-                <small className="request-demo-note">
-                  Creator response preview updates shortly
-                </small>
-              )}
-            </section>
-          </div>
-        )}
       </div>
     </div>
   );
 
-  return createPortal(deck, document.body);
+  const requestSheet =
+    requestProfile && requestPopupOpen ? (
+      <div className="request-status-layer">
+        <section className={`request-status-popup ${requestStatus}`}>
+          <button className="request-popup-close" onClick={() => setRequestPopupOpen(false)}>
+            <Icon name="close" size={15} />
+          </button>
+          <div className="request-popup-person">
+            <img src={requestProfile.image} alt={requestProfile.name} />
+            <span>
+              <Icon name={requestStatus === "accepted" ? "check" : "clock"} size={18} />
+            </span>
+          </div>
+          <small>{requestStatus === "accepted" ? "REQUEST ACCEPTED" : "REQUEST SENT"}</small>
+          <h2>
+            {requestStatus === "accepted"
+              ? `${requestProfile.name.split(" ")[0]} accepted your request.`
+              : `Your request is with ${requestProfile.name.split(" ")[0]}.`}
+          </h2>
+          <p>
+            {requestStatus === "accepted"
+              ? "Generate a start OTP for the shoot, then chat to align on the brief."
+              : "We’ll notify you when they respond. Chat stays private and locked until they accept."}
+          </p>
+          <div className="request-progress">
+            <div className="done">
+              <span>
+                <Icon name="check" size={10} />
+              </span>
+              <small>Sent</small>
+            </div>
+            <i className={requestStatus === "accepted" ? "done" : ""} />
+            <div className={requestStatus === "accepted" ? "done" : "waiting"}>
+              <span>
+                <Icon name={requestStatus === "accepted" ? "check" : "clock"} size={10} />
+              </span>
+              <small>{requestStatus === "accepted" ? "Accepted" : "Waiting"}</small>
+            </div>
+            <i className={requestStatus === "accepted" ? "done" : ""} />
+            <div className={requestStatus === "accepted" ? "done" : "locked"}>
+              <span>
+                <Icon name="message" size={10} />
+              </span>
+              <small>Chat</small>
+            </div>
+          </div>
+          {requestStatus === "accepted" ? (
+            <div className="ibp-otp-card">
+              <label>Start OTP for creator</label>
+              {demoOtp ? (
+                <div className="brand-otp-display">
+                  <strong>{demoOtp}</strong>
+                  <small>Share this code with {requestProfile.name.split(" ")[0]} on-site</small>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="incoming-accept brand-otp-generate"
+                  onClick={() =>
+                    setDemoOtp(String(Math.floor(100000 + Math.random() * 900000)))
+                  }
+                >
+                  Generate start OTP
+                </button>
+              )}
+              {demoOtp ? (
+                <button
+                  type="button"
+                  className="request-keep-swiping brand-otp-regen"
+                  onClick={() =>
+                    setDemoOtp(String(Math.floor(100000 + Math.random() * 900000)))
+                  }
+                >
+                  Generate new OTP
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="request-chat-button"
+            disabled={requestStatus !== "accepted"}
+            onClick={() => {
+              if (requestStatus !== "accepted") return;
+              onOpenChat(requestProfile || undefined);
+              setRequestPopupOpen(false);
+            }}
+          >
+            <Icon name={requestStatus === "accepted" ? "message" : "shield"} size={15} />
+            {requestStatus === "accepted" ? "Start chatting" : "Chat unlocks after acceptance"}
+          </button>
+          <button className="request-keep-swiping" onClick={() => setRequestPopupOpen(false)}>
+            Keep swiping
+          </button>
+          {requestStatus === "pending" && (
+            <small className="request-demo-note">Creator response preview updates shortly</small>
+          )}
+        </section>
+      </div>
+    ) : null;
+
+  return (
+    <>
+      {createPortal(deck, document.body)}
+      {requestSheet ? createPortal(requestSheet, document.body) : null}
+    </>
+  );
 }
 

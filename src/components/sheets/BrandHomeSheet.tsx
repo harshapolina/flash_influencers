@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   buildBrandHomeMetrics,
   creators,
@@ -6,6 +7,7 @@ import {
   formatInr,
 } from "../../data";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 
 export type BrandHomeSheetKind =
   | "approvals"
@@ -29,6 +31,7 @@ export function BrandHomeSheet({
   onClose: () => void;
   onPaid?: () => void;
 }) {
+  useOrbitOverlay();
   const [checks, setChecks] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [toast, setToast] = useState("");
@@ -81,7 +84,7 @@ export function BrandHomeSheet({
     }, 900);
   };
 
-  return (
+  return createPortal(
     <div className="sheet-layer brand-home-sheet-layer" onClick={onClose}>
       <div
         className="bottom-sheet brand-home-sheet"
@@ -322,6 +325,7 @@ export function BrandHomeSheet({
 
         {toast ? <div className="brand-home-sheet-toast">{toast}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

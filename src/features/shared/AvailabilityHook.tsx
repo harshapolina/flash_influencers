@@ -1,25 +1,12 @@
 import { Icon } from "../../lib/icons";
+import {
+  loadBookingSearchMode,
+  saveBookingSearchMode,
+  type BookingSearchMode,
+} from "../../lib/sessionPrefs";
 
-export type BookingSearchMode = "instant" | "schedule";
-
-const MODE_KEY = "orbit.bookingSearchMode";
-
-export function loadBookingSearchMode(fallback: BookingSearchMode = "instant"): BookingSearchMode {
-  try {
-    const value = sessionStorage.getItem(MODE_KEY);
-    return value === "schedule" || value === "instant" ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function saveBookingSearchMode(mode: BookingSearchMode) {
-  try {
-    sessionStorage.setItem(MODE_KEY, mode);
-  } catch {
-    /* ignore */
-  }
-}
+export type { BookingSearchMode };
+export { loadBookingSearchMode, saveBookingSearchMode };
 
 /** Brand home: Available now ↔ Schedule */
 export function BrandAvailabilityHook({

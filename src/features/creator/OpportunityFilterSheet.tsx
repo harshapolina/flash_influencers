@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 
 export type OpportunityFilters = {
   location: string;
@@ -22,9 +24,10 @@ export function OpportunityFilterSheet({
   onApply: (next: OpportunityFilters) => void;
   onClose: () => void;
 }) {
+  useOrbitOverlay();
   const [draft, setDraft] = useState(filters);
 
-  return (
+  return createPortal(
     <div className="sheet-layer" onClick={onClose}>
       <div className="bottom-sheet opportunity-filter-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
@@ -98,14 +101,14 @@ export function OpportunityFilterSheet({
               className={draft.minPay === pay ? "active" : ""}
               onClick={() => setDraft((d) => ({ ...d, minPay: pay }))}
             >
-              {pay === 0 ? "Any" : `₹${pay / 1000}K+`}
+              {pay === 0 ? "Any" : `₹${Math.round(pay / 1000)}K+`}
             </button>
           ))}
         </div>
 
         <button
-          className="apply-button"
           type="button"
+          className="apply-button"
           onClick={() => {
             onApply(draft);
             onClose();
@@ -124,6 +127,7 @@ export function OpportunityFilterSheet({
           Reset filters
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

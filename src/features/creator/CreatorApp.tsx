@@ -154,7 +154,10 @@ export function CreatorApp() {
           )}
         </div>
         <CreatorBottomNav active={tab} onChange={setTab} />
-        <InstantBookingPopup onOpenWork={() => setTab("Work")} />
+        <InstantBookingPopup
+          onOpenWork={() => setTab("Work")}
+          onOpenChat={(threadId) => openThread(threadId)}
+        />
       </div>
     </div>
   );

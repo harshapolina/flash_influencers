@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../../../lib/icons";
 import { api, type MatchResult } from "../../../lib/api";
+import { useOrbitOverlay } from "../../../lib/useOrbitOverlay";
 import type { SearchPrefs } from "./CreatorSearchPreferences";
 
 type ScheduleDay = { iso: string; label: string; dayNumber: string; fullLabel: string };
@@ -47,6 +49,7 @@ export function CreatorMatchLoader({
   scheduleDays?: ScheduleDay[];
   onSchedule?: (iso: string) => void;
 }) {
+  useOrbitOverlay();
   const { state } = useAppStore();
   // Device location first so the scan doesn't restart when results arrive.
   const center = state.location
@@ -150,7 +153,7 @@ export function CreatorMatchLoader({
   const progress = ((stage + 1) / steps.length) * 100;
 
 
-  return (
+  return createPortal(
     <div className="match-loader-layer" role="dialog" aria-modal="true" aria-live="polite">
       <div className={`match-loader-card stage-${stage}`}>
         <header>
@@ -366,7 +369,8 @@ export function CreatorMatchLoader({
           </small>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

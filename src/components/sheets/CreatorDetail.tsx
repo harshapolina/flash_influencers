@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { creators } from "../../data";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { StatusBar } from "../ui/StatusBar";
 import type { Creator } from "../../types";
 
@@ -21,8 +23,9 @@ export function CreatorDetail({
   onClose: () => void;
   onBook: () => void;
 }) {
+  useOrbitOverlay();
   const [showAllWork, setShowAllWork] = useState(false);
-  return (
+  return createPortal(
     <div className="detail-layer">
       <div className="detail-screen">
         <div className="detail-photo">
@@ -162,6 +165,7 @@ export function CreatorDetail({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

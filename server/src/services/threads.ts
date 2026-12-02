@@ -7,12 +7,19 @@ export async function ensurePairThread(input: {
   brandName: string;
   brandImage?: string;
   creatorId: number;
+  /** Prefer this when the logged-in creator may not be linked on the profile yet. */
+  creatorUserId?: string;
   campaign?: string;
   bookingId?: string;
   seedPreview?: string;
 }) {
   const creator = await store.findCreator(input.creatorId);
   if (!creator) throw new Error("Creator not found");
+
+  const creatorUserId = input.creatorUserId || creator.userId;
+  if (creatorUserId && creator.userId !== creatorUserId) {
+    await store.linkCreatorUser(creator.id, creatorUserId);
+  }
 
   const campaign = input.campaign || "Direct message";
   const preview = input.seedPreview || "Say hello to start the chat";
@@ -21,12 +28,12 @@ export async function ensurePairThread(input: {
     (m) => m.peerCreatorId === input.creatorId && m.threadId,
   );
   if (brandInbox?.threadId) {
-    if (creator.userId) {
-      const creatorInbox = await store.findMessageByThread(creator.userId, brandInbox.threadId);
+    if (creatorUserId) {
+      const creatorInbox = await store.findMessageByThread(creatorUserId, brandInbox.threadId);
       if (!creatorInbox) {
         await store.createMessage({
           id: nanoid(),
-          userId: creator.userId,
+          userId: creatorUserId,
           peerCreatorId: input.creatorId,
           peerUserId: input.brandUserId,
           peerName: input.brandName,
@@ -39,7 +46,12 @@ export async function ensurePairThread(input: {
           threadId: brandInbox.threadId,
           bookingId: input.bookingId || brandInbox.bookingId,
         });
+      } else if (input.bookingId && !creatorInbox.bookingId) {
+        await store.updateMessage(creatorInbox.id, { bookingId: input.bookingId });
       }
+    }
+    if (input.bookingId && brandInbox.bookingId !== input.bookingId) {
+      await store.updateMessage(brandInbox.id, { bookingId: input.bookingId });
     }
     return {
       threadId: brandInbox.threadId,
@@ -47,8 +59,8 @@ export async function ensurePairThread(input: {
     };
   }
 
-  if (creator.userId) {
-    const creatorInbox = (await store.listMessages(creator.userId)).find(
+  if (creatorUserId) {
+    const creatorInbox = (await store.listMessages(creatorUserId)).find(
       (m) =>
         (m.peerUserId === input.brandUserId || m.campaign?.includes(input.brandName)) &&
         m.threadId,
@@ -58,7 +70,7 @@ export async function ensurePairThread(input: {
         id: nanoid(),
         userId: input.brandUserId,
         peerCreatorId: input.creatorId,
-        peerUserId: creator.userId,
+        peerUserId: creatorUserId,
         peerName: creator.name,
         peerImage: creator.image || "",
         preview: creatorInbox.preview || preview,
@@ -78,7 +90,7 @@ export async function ensurePairThread(input: {
     id: nanoid(),
     userId: input.brandUserId,
     peerCreatorId: input.creatorId,
-    peerUserId: creator.userId,
+    peerUserId: creatorUserId,
     peerName: creator.name,
     peerImage: creator.image || "",
     preview,
@@ -90,10 +102,10 @@ export async function ensurePairThread(input: {
     bookingId: input.bookingId,
   });
 
-  if (creator.userId) {
+  if (creatorUserId) {
     await store.createMessage({
       id: nanoid(),
-      userId: creator.userId,
+      userId: creatorUserId,
       peerCreatorId: input.creatorId,
       peerUserId: input.brandUserId,
       peerName: input.brandName,

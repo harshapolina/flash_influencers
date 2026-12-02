@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../../lib/icons";
+import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
 import type { Campaign } from "../../types";
 
@@ -12,6 +14,7 @@ export function CreatorBriefSheet({
   onClose: () => void;
   onChat?: (threadId: string) => void;
 }) {
+  useOrbitOverlay();
   const { state, applyCampaign, toggleSaveCampaign } = useAppStore();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,7 +65,7 @@ export function CreatorBriefSheet({
     campaign.brief ||
     `${campaign.brand} is looking for creators to deliver ${campaign.type.toLowerCase()}. Share an authentic take that fits your audience, keep brand mentions natural, and submit drafts before the apply-by date.`;
 
-  return (
+  return createPortal(
     <div className="sheet-layer creator-brief-layer" onClick={onClose}>
       <div className="bottom-sheet creator-brief-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
@@ -166,6 +169,7 @@ export function CreatorBriefSheet({
           )}
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -64,6 +64,25 @@ async function promoteCreatorProfile(
     existing?.image ||
     "https://images.unsplash.com/photo-1747264464985-2bc2e20c739e?crop=faces&fit=crop&w=800&h=1040&q=90";
 
+  // Never wipe Instant / availability toggles on re-onboarding or profile sync.
+  const nextAvailability: CreatorAvailability = {
+    workingDays:
+      availability?.workingDays ||
+      existing?.availability?.workingDays || [1, 2, 3, 4, 5],
+    startTime: availability?.startTime || existing?.availability?.startTime || "09:00",
+    endTime: availability?.endTime || existing?.availability?.endTime || "18:00",
+    leadTime: availability?.leadTime || existing?.availability?.leadTime || "3 days",
+    sameDay:
+      typeof availability?.sameDay === "boolean"
+        ? availability.sameDay
+        : typeof existing?.availability?.sameDay === "boolean"
+          ? existing.availability.sameDay
+          : false,
+    dayOverrides: existing?.availability?.dayOverrides,
+    personalBlocks: existing?.availability?.personalBlocks,
+    googleCalendar: existing?.availability?.googleCalendar,
+  };
+
   const creator: CreatorProfile = {
     id: existing?.id || (await store.nextCreatorId()),
     userId,
@@ -79,17 +98,10 @@ async function promoteCreatorProfile(
     priceValue,
     match: existing?.match || 86,
     image,
-    available: true,
+    available: typeof existing?.available === "boolean" ? existing.available : true,
     category: existing?.category || "influencer",
     tags: existing?.tags?.length ? existing.tags : niche.split(/[·,]/).map((t) => t.trim()).filter(Boolean).slice(0, 4),
-    availability: availability ||
-      existing?.availability || {
-        workingDays: [1, 2, 3, 4, 5],
-        startTime: "09:00",
-        endTime: "18:00",
-        leadTime: "3 days",
-        sameDay: false,
-      },
+    availability: nextAvailability,
   };
 
   await store.upsertCreatorProfile(creator);
