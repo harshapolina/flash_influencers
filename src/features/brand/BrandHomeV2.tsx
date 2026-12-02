@@ -204,6 +204,26 @@ export function BrandHomeV2({
     return allCreators;
   }, [allCreators, searchMode]);
 
+  // Live Instant creators with real coords → map person icons while matching runs.
+  const liveMapCreators = useMemo(
+    () =>
+      creators
+        .filter((c) => Boolean(c.userId) && c.socialVerified)
+        .filter((c) => typeof c.lat === "number" && typeof c.lon === "number")
+        .map((c) => ({
+          ...c,
+          lat: c.lat,
+          lon: c.lon,
+          distanceKm: null as number | null,
+          replyMinutes: null,
+          reliability: null,
+          verified: Boolean(c.socialVerified),
+          matchReasons: [] as string[],
+          platforms: c.platforms ?? [],
+        })),
+    [creators],
+  );
+
   const metrics = useMemo(() => buildBrandHomeMetrics(allCreators), [allCreators]);
   const {
     featured: featuredCampaign,
@@ -999,6 +1019,7 @@ export function BrandHomeV2({
           result={matchResult}
           error={matchError}
           radiusKm={matchRadius}
+          liveMapCreators={liveMapCreators}
           onScanDone={() => setScanDone(true)}
           mode={searchMode}
           scheduledDay={scheduledLabel}
@@ -1023,11 +1044,7 @@ export function BrandHomeV2({
       )}
       {instantDeckOpen && (
         <InstantCreatorDeck
-          creators={
-            matchResult?.creators?.length
-              ? matchResult.creators
-              : creators.filter((c) => Boolean(c.available) && c.availability?.sameDay !== false)
-          }
+          creators={matchResult?.creators ?? []}
           radiusKm={matchResult?.radiusKm}
           onClose={() => setInstantDeckOpen(false)}
           onOpenChat={(creator) => {

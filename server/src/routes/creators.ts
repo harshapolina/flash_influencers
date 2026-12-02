@@ -162,7 +162,10 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
     const targetDate = (q.date && parseIsoDate(q.date)) || startOfDay(new Date());
     const bookings = await store.listBookings();
     const all = (await store.listCreators()) as (CreatorProfile & { lat?: number; lon?: number })[];
-    const free = all.filter((c) =>
+    // Instant map / deck: only real creator accounts (skip seed-only demo rows).
+    const candidates =
+      mode === "instant" ? all.filter((c) => Boolean(c.userId)) : all;
+    const free = candidates.filter((c) =>
       isCreatorFreeOnDate(
         c,
         targetDate,
@@ -170,7 +173,7 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
         { mode },
       ),
     );
-    const scored = await scoreCreators(free, {
+    let scored = await scoreCreators(free, {
       center,
       radiusKm: q.radiusKm,
       budget: q.budget,
@@ -178,6 +181,10 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
       niches: list(q.niches),
       platforms: list(q.platforms),
     });
+    // Instant discovery is live-only: skip seed/demo profiles without connected socials.
+    if (mode === "instant") {
+      scored = scored.filter((c) => c.socialVerified);
+    }
     const byMatchThenDistance = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
       b.match - a.match || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9);
     let matched = scored

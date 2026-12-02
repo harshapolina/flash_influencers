@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { creators } from "../../../data";
 import { Icon } from "../../../lib/icons";
 import type { Creator } from "../../../types";
 import type { MatchedCreator } from "../../../lib/api";
@@ -11,21 +10,18 @@ export function InstantCreatorDeck({
   onBrowseAll,
   onOpenChat,
   onBook,
-  creators: liveCreators,
+  creators: liveCreators = [],
   radiusKm,
 }: {
   onClose: () => void;
   onBrowseAll: () => void;
   onOpenChat: (creator?: Creator) => void;
   onBook?: (creator: Creator) => void;
+  /** Live Instant match results only — never seed/demo profiles. */
   creators?: (Creator & Partial<MatchedCreator>)[];
   radiusKm?: number;
 }) {
-  // Real match results are shown as-is (including Instant creators outside the preferred radius).
-  // Demo seed data is only used when the parent didn't pass a live list.
-  const usingLiveMatch = Array.isArray(liveCreators);
-  const source = usingLiveMatch ? liveCreators : creators;
-  const allProfiles = source.map((creator) => {
+  const allProfiles = liveCreators.map((creator) => {
     const live = creator as Creator & Partial<MatchedCreator>;
     const distanceKm = typeof live.distanceKm === "number" ? live.distanceKm : null;
     const reply = typeof live.replyMinutes === "number" ? live.replyMinutes : null;
@@ -54,11 +50,7 @@ export function InstantCreatorDeck({
   const [requestStatus, setRequestStatus] = useState<"pending" | "accepted">("pending");
   const [requestPopupOpen, setRequestPopupOpen] = useState(false);
   const [demoOtp, setDemoOtp] = useState("");
-  const profiles = usingLiveMatch
-    ? allProfiles
-    : allProfiles.filter(
-        (profile) => profile.distanceKm === null || profile.distanceKm <= radius,
-      );
+  const profiles = allProfiles;
   const current = profiles[index];
   const completed = index >= profiles.length;
 
@@ -116,7 +108,7 @@ export function InstantCreatorDeck({
     const distance = width * 1.5 * direction;
     const duration = reduceMotion ? 0 : Math.max(220, 380 - Math.min(160, Math.abs(velocity) * 120));
     if (direction === 1) {
-      const base = source.find((creator) => creator.id === current.id) || current;
+      const base = liveCreators.find((creator) => creator.id === current.id) || current;
       if (onBook) {
         window.setTimeout(() => onBook(base), duration);
       } else {

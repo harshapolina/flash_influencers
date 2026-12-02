@@ -74,6 +74,9 @@ export type CreatorProfile = {
   category: "influencer" | "ugc" | "affiliate";
   tags: string[];
   availability?: CreatorAvailability;
+  /** Shared live location for Instant / map matching. */
+  lat?: number;
+  lon?: number;
 };
 
 export type BookingType = "instant" | "scheduled";

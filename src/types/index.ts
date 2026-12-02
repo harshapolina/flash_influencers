@@ -91,6 +91,7 @@ export type CreatorAvailability = {
 
 export type Creator = {
   id: number;
+  userId?: string;
   name: string;
   handle: string;
   city: string;
@@ -107,6 +108,12 @@ export type Creator = {
   category: "influencer" | "ugc" | "affiliate";
   tags: string[];
   availability?: CreatorAvailability;
+  /** Live map pin — set when the creator has shared a real location. */
+  lat?: number;
+  lon?: number;
+  /** True when Instagram/YouTube (or similar) is connected on their account. */
+  socialVerified?: boolean;
+  platforms?: string[];
 };
 
 export type BookingType = "instant" | "scheduled";

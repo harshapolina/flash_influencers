@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../lib/icons";
-import { api, type MatchResult } from "../../../lib/api";
+import { api, type MatchResult, type MatchedCreator } from "../../../lib/api";
 import { useOrbitOverlay } from "../../../lib/useOrbitOverlay";
 import type { SearchPrefs } from "./CreatorSearchPreferences";
 
 type ScheduleDay = { iso: string; label: string; dayNumber: string; fullLabel: string };
 import { useAppStore } from "../../../store/AppStore";
 import { RealMatchMap } from "./RealMatchMap";
+
+/** Cap how far the scan/map zooms when Instant expands past the preferred radius. */
+const MAX_MAP_EXPAND_KM = 100;
 
 function formatKm(km: number) {
   if (km < 0.05) return "< 50 m";
@@ -20,6 +23,19 @@ function formatReply(minutes: number | null) {
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.round(minutes / 60);
   return hours < 24 ? `${hours} h` : `${Math.round(hours / 24)} d`;
+}
+
+function haversineKm(
+  a: { lat: number; lon: number },
+  b: { lat: number; lon: number },
+) {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 export function CreatorMatchLoader({
@@ -35,6 +51,7 @@ export function CreatorMatchLoader({
   prefs,
   scheduleDays = [],
   onSchedule,
+  liveMapCreators = [],
 }: {
   stage: number;
   mode: "instant" | "schedule";
@@ -48,6 +65,8 @@ export function CreatorMatchLoader({
   prefs?: SearchPrefs | null;
   scheduleDays?: ScheduleDay[];
   onSchedule?: (iso: string) => void;
+  /** Live Instant creators with coords — shown as map icons while match is in flight. */
+  liveMapCreators?: MatchedCreator[];
 }) {
   useOrbitOverlay();
   const { state } = useAppStore();
@@ -55,23 +74,60 @@ export function CreatorMatchLoader({
   const center = state.location
     ? { lat: state.location.lat, lon: state.location.lon, label: state.location.label }
     : result?.center || null;
-  const radius = result?.radiusKm ?? radiusKm;
+  const preferredRadius = result?.radiusKm ?? radiusKm;
   const found = result?.creators ?? [];
   const total = result?.total ?? 0;
 
-  // Scan outward from street level: the search ring grows 1 km → 2 km → … → radius
-  // while the real map zooms out with it.
-  const startKm = Math.min(1, radius);
+  // Live match pins once results arrive; until then, Instant-on creators already on the map.
+  const mapCreators = useMemo(() => {
+    const source = result ? found : liveMapCreators;
+    if (!center) {
+      return source.filter(
+        (c) => typeof c.lat === "number" && typeof c.lon === "number",
+      ) as (MatchedCreator & { lat: number; lon: number; distanceKm: number | null })[];
+    }
+    return source
+      .filter((c) => typeof c.lat === "number" && typeof c.lon === "number")
+      .map((c) => {
+        const distanceKm =
+          typeof c.distanceKm === "number"
+            ? c.distanceKm
+            : Math.round(haversineKm(center, { lat: c.lat!, lon: c.lon! }) * 10) / 10;
+        return { ...c, lat: c.lat!, lon: c.lon!, distanceKm };
+      });
+  }, [result, found, liveMapCreators, center]);
+
+  // Zoom far enough to reveal live pins (including Instant radius-expanded matches).
+  const farthestOnMap = mapCreators.reduce((max, c) => {
+    if (c.distanceKm === null) return max;
+    if (c.distanceKm > MAX_MAP_EXPAND_KM) return max;
+    return Math.max(max, c.distanceKm);
+  }, 0);
+  const radius = Math.max(
+    preferredRadius,
+    result?.radiusExpanded ? Math.min(MAX_MAP_EXPAND_KM, Math.max(farthestOnMap * 1.15, preferredRadius)) : preferredRadius,
+  );
+
+  // Scan outward from street level: the search ring grows while the real map zooms with it.
+  // Target can grow if Instant expands to include nearby live creators — extend, don't restart.
+  const startKm = Math.min(1, preferredRadius);
   const [scanKm, setScanKm] = useState(startKm);
   const [scanning, setScanning] = useState(true);
   const doneRef = useRef(onScanDone);
   doneRef.current = onScanDone;
   const hasCenter = Boolean(center);
   const centerKey = center ? `${center.lat.toFixed(4)},${center.lon.toFixed(4)}` : "";
+  const targetRef = useRef(radius);
+  targetRef.current = radius;
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    startedRef.current = false;
+  }, [centerKey, preferredRadius]);
 
   useEffect(() => {
     const finish = () => {
-      setScanKm(radius);
+      setScanKm(targetRef.current);
       setScanning(false);
       doneRef.current?.();
     };
@@ -79,23 +135,35 @@ export function CreatorMatchLoader({
       finish();
       return;
     }
-    setScanning(true);
-    setScanKm(startKm);
-    const levels = Math.log2(Math.max(1, radius / startKm));
-    const hold = 900; // a moment at ground level (tiles for the zoom-out preload meanwhile)
-    const duration = Math.min(7000, Math.max(2400, levels * 950));
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const p = Math.min(1, Math.max(0, (now - t0 - hold) / duration));
-      const eased = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
-      setScanKm(startKm * (radius / startKm) ** eased);
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else finish();
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [radius, startKm, hasCenter, centerKey]);
+
+    // First run for this search: animate 1km → preferred/expanded target.
+    if (!startedRef.current) {
+      startedRef.current = true;
+      setScanning(true);
+      setScanKm(startKm);
+      const target = targetRef.current;
+      const levels = Math.log2(Math.max(1, target / startKm));
+      const hold = 900;
+      const duration = Math.min(7000, Math.max(2400, levels * 950));
+      const t0 = performance.now();
+      let raf = 0;
+      const tick = (now: number) => {
+        const end = targetRef.current;
+        const p = Math.min(1, Math.max(0, (now - t0 - hold) / duration));
+        const eased = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+        setScanKm(startKm * (end / startKm) ** eased);
+        if (p < 1) raf = requestAnimationFrame(tick);
+        else finish();
+      };
+      raf = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(raf);
+    }
+
+    // Match came back with a wider Instant radius — jump the ring out to cover live pins.
+    setScanKm((current) => Math.max(current, radius));
+    setScanning(false);
+    doneRef.current?.();
+  }, [radius, startKm, hasCenter, centerKey, preferredRadius]);
 
   // Nobody free now: check real availability for the coming days, same area and filters.
   const [dayCounts, setDayCounts] = useState<Record<string, number | null>>({});
@@ -130,10 +198,9 @@ export function CreatorMatchLoader({
   const countsLoaded = scheduleDays.every((d) => d.iso in dayCounts);
 
   const scanLabel =
-    scanKm < 1 ? `${Math.round(scanKm * 1000)} m` : scanning ? `${Math.floor(scanKm)} km` : formatKm(radius);
-  const revealed = found.filter(
-    (c) => typeof c.lat === "number" && typeof c.lon === "number" && (c.distanceKm ?? 0) <= scanKm,
-  );
+    scanKm < 1 ? `${Math.round(scanKm * 1000)} m` : scanning ? `${Math.floor(scanKm)} km` : formatKm(preferredRadius);
+  // Person icons appear on the live map as the scan ring reaches each creator.
+  const revealed = mapCreators.filter((c) => (c.distanceKm ?? 0) <= scanKm);
 
   const steps = [
     ["Understanding your request", "Reading your brand, audience, location and budget"],
