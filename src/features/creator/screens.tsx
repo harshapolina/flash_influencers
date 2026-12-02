@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../lib/icons";
 import type { Campaign, CreatorTab, IconName, WorkItem } from "../../types";
 import { api, type SocialAccount } from "../../lib/api";
@@ -7,6 +7,7 @@ import { SectionTitle } from "../../components/ui/SectionTitle";
 import { istGreeting } from "../../lib/istDate";
 import { creators as portraitCreators } from "../../data";
 import { useAppStore } from "../../store/AppStore";
+import { ensureMotionPermission, useGyroWater } from "../../lib/useGyroWater";
 
 function socialAccounts(profile?: Record<string, unknown>) {
   const social = profile?.social;
@@ -73,6 +74,8 @@ export function CreatorHomeScreen({
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [instantError, setInstantError] = useState("");
   const instantOn = state.creatorInstantOn;
+  const instantFillRef = useRef<HTMLSpanElement>(null);
+  useGyroWater(instantOn, instantFillRef);
 
   useEffect(() => {
     api.listCampaigns({}).then((data) => setCampaigns(data.campaigns || [])).catch(() => {});
@@ -87,6 +90,10 @@ export function CreatorHomeScreen({
     setAvailabilityBusy(true);
     setInstantError("");
     try {
+      if (!instantOn) {
+        // Must run in the tap gesture so iOS allows gyro / motion access.
+        await ensureMotionPermission();
+      }
       await setCreatorInstant(!instantOn);
     } catch (error) {
       setInstantError(error instanceof Error ? error.message : "Couldn’t update availability");
@@ -186,13 +193,24 @@ export function CreatorHomeScreen({
             </button>
             <button
               type="button"
-              className={instantOn ? "active" : ""}
+              className={`instant-avail-btn${instantOn ? " on" : ""}${availabilityBusy ? " busy" : ""}`}
               onClick={() => void toggleInstant()}
               disabled={availabilityBusy}
               aria-pressed={instantOn}
+              aria-label={instantOn ? "Turn Instant off" : "Turn Instant on"}
             >
-              <Icon name="trending" size={14} />
-              Instant{instantOn ? " · On" : ""}
+              <span className="instant-fill" aria-hidden="true">
+                <span className="instant-water" ref={instantFillRef}>
+                  <i />
+                </span>
+              </span>
+              <span className="instant-avail-label">
+                <Icon name="trending" size={14} />
+                Instant
+              </span>
+              <i className={`avail-switch${instantOn ? " on" : ""}`} aria-hidden="true">
+                <b />
+              </i>
             </button>
           </div>
           {instantError ? <p className="instant-avail-error">{instantError}</p> : null}

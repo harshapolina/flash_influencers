@@ -4,12 +4,12 @@ import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, Creator, ExploreFilters } from "../../types";
 
-const PILLS = ["For you", "Fashion", "UGC", "Nearby", "Available now"] as const;
+const PILLS = ["For you", "Fashion", "UGC", "Nearby", "Available"] as const;
 
 const SORT_OPTIONS: Array<{ id: ExploreFilters["sort"]; label: string }> = [
   { id: "match", label: "Best match" },
-  { id: "followers", label: "Most followers" },
-  { id: "price", label: "Price low–high" },
+  { id: "followers", label: "Followers" },
+  { id: "price", label: "Price" },
 ];
 
 function activeFilterCount(filters: ExploreFilters) {
@@ -27,11 +27,10 @@ export function ExploreScreen({
   setQuery,
   liked,
   saved,
-  onLike,
+  onLike: _onLike,
   onSave,
   onCreator,
   onFilter,
-  onOpen,
 }: {
   creators: Creator[];
   query: string;
@@ -48,11 +47,12 @@ export function ExploreScreen({
   const { state, setFilters, refreshCreators } = useAppStore();
   const likedIds = liked || state.likedIds;
   const savedIds = saved || state.savedIds;
-  const like = onLike || (() => {});
   const save = onSave || (() => {});
   const [sortOpen, setSortOpen] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [localPill, setLocalPill] = useState<string>(state.filters.niche || "For you");
+  const [localPill, setLocalPill] = useState<string>(
+    state.filters.niche === "Available now" ? "Available" : state.filters.niche || "For you",
+  );
   const [collection, setCollection] = useState<"all" | "liked" | "saved">(
     state.filters.savedOnly ? "saved" : "all",
   );
@@ -61,18 +61,17 @@ export function ExploreScreen({
   const sortLabel = SORT_OPTIONS.find((item) => item.id === sort)?.label || "Best match";
   const filterCount = activeFilterCount(state.filters);
 
-  // Reload full catalog when opening Explore so Instant filters from Home don't stick.
   useEffect(() => {
+    const niche = localPill === "Available" ? "Available now" : localPill || "For you";
     const patch: Partial<ExploreFilters> = {
-      availableOnly: localPill === "Available now",
-      niche: localPill || "For you",
-      bookingMode: localPill === "Available now" ? "instant" : undefined,
+      availableOnly: localPill === "Available",
+      niche,
+      bookingMode: localPill === "Available" ? "instant" : undefined,
       freeOnDate: undefined,
       savedOnly: collection === "saved",
     };
     setFilters(patch);
     void refreshCreators(query, patch);
-    // intentionally on mount / pill collection changes handled elsewhere
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -85,10 +84,12 @@ export function ExploreScreen({
   const applyPill = (next: string) => {
     setLocalPill(next);
     setCollection("all");
+    const niche = next === "Available" ? "Available now" : next;
     const patch: Partial<ExploreFilters> = {
-      niche: next,
-      availableOnly: next === "Available now",
+      niche,
+      availableOnly: next === "Available",
       savedOnly: false,
+      bookingMode: next === "Available" ? "instant" : undefined,
     };
     if (next === "UGC") patch.category = "ugc";
     else if (state.filters.category === "ugc") patch.category = "all";
@@ -102,91 +103,59 @@ export function ExploreScreen({
     void refreshCreators(query, { sort: next });
   };
 
-  const showLiked = () => {
-    const next = collection === "liked" ? "all" : "liked";
-    setCollection(next);
-    if (state.filters.savedOnly) {
-      setFilters({ savedOnly: false });
-      void refreshCreators(query, { savedOnly: false });
-    }
-  };
-
-  const showSaved = () => {
+  const toggleSaved = () => {
     const next = collection === "saved" ? "all" : "saved";
     setCollection(next);
     setFilters({ savedOnly: next === "saved" });
     void refreshCreators(query, { savedOnly: next === "saved" });
   };
 
-  const resultLabel = useMemo(() => {
-    if (!visibleList.length) {
-      if (collection === "liked") return "No liked creators";
-      if (collection === "saved") return "No saved creators";
-      return "No creators";
-    }
-    if (collection === "liked") return `${visibleList.length} liked`;
-    if (collection === "saved") return `${visibleList.length} saved`;
-    return `${visibleList.length} creator${visibleList.length === 1 ? "" : "s"}`;
-  }, [visibleList.length, collection]);
-
   return (
-    <div className="screen explore-screen">
+    <div className="screen explore-screen explore-screen-v2 sky-page">
       <StatusBar />
       <header className="explore-head">
         <div>
-          <small>CREATOR MARKETPLACE</small>
-          <h1>
-            Discover <em>talent.</em>
-          </h1>
+          <small>FIND CREATORS</small>
+          <h1>Explore</h1>
+          <p>{visibleList.length ? `${visibleList.length} creators` : "Find creators to book"}</p>
         </div>
-        <div className="explore-head-actions">
-          <button
-            type="button"
-            className={`round-button ${collection === "liked" ? "active like" : ""}`}
-            onClick={showLiked}
-            aria-label={collection === "liked" ? "Show all creators" : "Show liked creators"}
-          >
-            <Icon name="heart" size={18} fill={collection === "liked"} />
-          </button>
-          <button
-            type="button"
-            className={`round-button ${collection === "saved" ? "active" : ""}`}
-            onClick={showSaved}
-            aria-label={collection === "saved" ? "Show all creators" : "Show saved creators"}
-          >
-            <Icon name="bookmark" size={19} fill={collection === "saved"} />
-          </button>
-        </div>
+        <button
+          type="button"
+          className={`round-button ${collection === "saved" ? "active" : ""}`}
+          onClick={toggleSaved}
+          aria-label={collection === "saved" ? "Show all creators" : "Show saved creators"}
+        >
+          <Icon name="bookmark" size={18} fill={collection === "saved"} />
+        </button>
       </header>
 
       <div className="mobile-search explore-search">
-        <Icon name="search" size={19} />
+        <Icon name="search" size={18} />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search creators or niches"
+          placeholder="Search name, city, or niche"
+          enterKeyHint="search"
         />
         <button type="button" onClick={onFilter} aria-label="Open filters">
-          <Icon name="filter" size={18} />
+          <Icon name="filter" size={17} />
           {filterCount > 0 && <i>{filterCount}</i>}
         </button>
       </div>
 
-      <div className="pills explore-pills">
-        {PILLS.map((item) => (
-          <button
-            type="button"
-            className={localPill === item ? "active" : ""}
-            onClick={() => applyPill(item)}
-            key={item}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-
-      <div className="result-line explore-result-line">
-        <span>{resultLabel}</span>
+      <div className="explore-toolbar">
+        <div className="pills explore-pills">
+          {PILLS.map((item) => (
+            <button
+              type="button"
+              className={localPill === item ? "active" : ""}
+              onClick={() => applyPill(item)}
+              key={item}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
         <div className={`sort-dropdown ${sortOpen ? "is-open" : ""}`}>
           <button
             type="button"
@@ -217,82 +186,48 @@ export function ExploreScreen({
         </div>
       </div>
 
-      <div className="explore-grid">
+      <div className="explore-grid explore-grid-vertical">
         {visibleList.map((c) => {
-          const isLiked = likedIds.includes(c.id);
           const isSaved = savedIds.includes(c.id);
+          const nicheLabel = c.niche ? c.niche.split(" · ")[0] : "";
           return (
-            <article className="explore-card" key={c.id}>
-              <div className="explore-image" onClick={() => onCreator(c)}>
-                <img src={c.image} alt={c.name} />
-                <span className="match-pill">
-                  <Icon name="sparkles" size={10} />
-                  {c.match}%
-                </span>
-                <div className="explore-card-actions">
-                  <button
-                    type="button"
-                    className={isLiked ? "active like" : "like"}
-                    disabled={busyId === c.id}
-                    aria-label={isLiked ? "Unlike creator" : "Like creator"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setBusyId(c.id);
-                      Promise.resolve(like(c.id)).finally(() => setBusyId(null));
-                    }}
-                  >
-                    <Icon name="heart" size={15} fill={isLiked} />
-                  </button>
-                  <button
-                    type="button"
-                    className={isSaved ? "active save" : "save"}
-                    disabled={busyId === c.id}
-                    aria-label={isSaved ? "Unsave creator" : "Save creator"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setBusyId(c.id);
-                      Promise.resolve(save(c.id)).finally(() => setBusyId(null));
-                    }}
-                  >
-                    <Icon name="bookmark" size={15} fill={isSaved} />
-                  </button>
+            <article
+              className="explore-card explore-card-vertical"
+              key={c.id}
+              onClick={() => onCreator(c)}
+            >
+              <div className="explore-image">
+                <img src={c.image} alt="" loading="lazy" />
+                <div className="explore-shade" />
+                <button
+                  type="button"
+                  className={`explore-save ${isSaved ? "active" : ""}`}
+                  disabled={busyId === c.id}
+                  aria-label={isSaved ? "Unsave creator" : "Save creator"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setBusyId(c.id);
+                    Promise.resolve(save(c.id)).finally(() => setBusyId(null));
+                  }}
+                >
+                  <Icon name="bookmark" size={15} fill={isSaved} />
+                </button>
+                <div className="explore-caption">
+                  <div>
+                    <h3>
+                      {c.name}
+                      <b aria-hidden>
+                        <Icon name="check" size={8} />
+                      </b>
+                    </h3>
+                    <p>
+                      {c.city}
+                      {nicheLabel ? ` · ${nicheLabel}` : ""}
+                      {c.followers ? ` · ${c.followers}` : ""}
+                    </p>
+                  </div>
+                  <strong>{c.price}</strong>
                 </div>
-                {c.available && (
-                  <small>
-                    <i />
-                    Available now
-                  </small>
-                )}
-              </div>
-              <div className="explore-info" onClick={() => onCreator(c)}>
-                <h3>
-                  <span>{c.name}</span>
-                  <b>
-                    <Icon name="check" size={8} />
-                  </b>
-                </h3>
-                <p>
-                  <Icon name="pin" size={11} />
-                  <span>
-                    {c.city} · {c.niche}
-                  </span>
-                </p>
-                <div className="explore-info-stats">
-                  <span>
-                    <strong>{c.followers}</strong> followers
-                  </span>
-                  <span>
-                    <strong>{c.engagement}</strong> engagement
-                  </span>
-                </div>
-                <footer>
-                  <span>
-                    From <b>{c.price}</b>
-                  </span>
-                  <i>
-                    <Icon name="arrow" size={14} />
-                  </i>
-                </footer>
               </div>
             </article>
           );
@@ -302,24 +237,13 @@ export function ExploreScreen({
       {!visibleList.length && (
         <div className="empty explore-empty">
           <span>
-            <Icon
-              name={collection === "liked" ? "heart" : collection === "saved" ? "bookmark" : "search"}
-              size={26}
-            />
+            <Icon name={collection === "saved" ? "bookmark" : "search"} size={24} />
           </span>
-          <h3>
-            {collection === "liked"
-              ? "No liked creators yet"
-              : collection === "saved"
-                ? "No saved creators yet"
-                : "No creators found"}
-          </h3>
+          <h3>{collection === "saved" ? "No saved creators" : "No creators found"}</h3>
           <p>
-            {collection === "liked"
-              ? "Tap the heart on a creator card to keep them here."
-              : collection === "saved"
-                ? "Tap the bookmark on a creator card to save them here."
-                : "Try another name, niche, or clear filters."}
+            {collection === "saved"
+              ? "Save creators you like to find them here later."
+              : "Try a different search or clear filters."}
           </p>
           <button
             type="button"
@@ -341,12 +265,13 @@ export function ExploreScreen({
                 minFollowers: 0,
                 maxFollowers: 10_000_000,
                 sort: "match" as const,
+                bookingMode: undefined,
               };
               setFilters(reset);
               void refreshCreators("", reset);
             }}
           >
-            {collection !== "all" ? "Browse creators" : "Reset filters"}
+            {collection !== "all" ? "Browse creators" : "Clear filters"}
           </button>
         </div>
       )}

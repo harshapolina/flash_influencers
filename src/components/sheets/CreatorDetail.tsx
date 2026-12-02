@@ -34,6 +34,7 @@ export function CreatorDetail({
           <StatusBar />
           <button className="detail-back" type="button" onClick={onClose} aria-label="Back">
             <Icon name="chevron" size={18} />
+            <span>Back</span>
           </button>
           <div className="detail-top-actions">
             <button

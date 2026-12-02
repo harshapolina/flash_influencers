@@ -24,6 +24,7 @@ import { InstantCreatorDeck } from "./discovery/InstantCreatorDeck";
 import { api, type MatchResult } from "../../lib/api";
 import { CreatorSearchPreferences, type SearchPrefs } from "./discovery/CreatorSearchPreferences";
 import { CreatorMatchLoader } from "./discovery/CreatorMatchLoader";
+import { ensureMotionPermission, useGyroWater } from "../../lib/useGyroWater";
 
 function enableDragScroll(node: HTMLElement) {
   let active = false;
@@ -143,6 +144,7 @@ export function BrandHomeV2({
   const { state, setFilters, refreshCreators, refreshLocation, toggleSaveCreator, toggleSaveCampaign } =
     useAppStore();
   const pageRef = useRef<HTMLDivElement>(null);
+  const instantFillRef = useRef<HTMLSpanElement>(null);
 
   const [prompt, setPrompt] = useState("");
   const [searchMode, setSearchMode] = useState<BookingSearchMode>(() => loadBookingSearchMode("instant"));
@@ -162,6 +164,8 @@ export function BrandHomeV2({
   const [sheet, setSheet] = useState<BrandHomeSheetKind | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const instantOn = searchMode === "instant";
+  useGyroWater(instantOn, instantFillRef);
 
   const setBookingMode = (mode: BookingSearchMode) => {
     saveBookingSearchMode(mode);
@@ -172,6 +176,13 @@ export function BrandHomeV2({
         ? { availableOnly: true, niche: "available now" as const, freeOnDate: undefined }
         : { availableOnly: true, niche: "For you" as const }),
     });
+  };
+
+  const openInstantMode = async () => {
+    // Motion permission must stay inside the tap gesture (iOS / WebView).
+    if (!instantOn) await ensureMotionPermission();
+    setBookingMode("instant");
+    setPreferencesOpen(true);
   };
 
   // Prefer live API cache so creator Instant toggles are reflected for brands.
@@ -366,14 +377,23 @@ export function BrandHomeV2({
           <div className="brand-market-mode-actions">
             <button
               type="button"
-              className={searchMode === "instant" ? "active" : ""}
-              onClick={() => {
-                setBookingMode("instant");
-                setPreferencesOpen(true);
-              }}
+              className={`instant-avail-btn${instantOn ? " on active" : ""}`}
+              onClick={() => void openInstantMode()}
+              aria-pressed={instantOn}
+              aria-label={instantOn ? "Instant mode on" : "Turn Instant mode on"}
             >
-              <Icon name="trending" size={14} />
-              Instant
+              <span className="instant-fill" aria-hidden="true">
+                <span className="instant-water" ref={instantFillRef}>
+                  <i />
+                </span>
+              </span>
+              <span className="instant-avail-label">
+                <Icon name="trending" size={14} />
+                Instant
+              </span>
+              <i className={`avail-switch${instantOn ? " on" : ""}`} aria-hidden="true">
+                <b />
+              </i>
             </button>
             <button
               type="button"

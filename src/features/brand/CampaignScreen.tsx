@@ -88,7 +88,7 @@ export function CampaignScreen({
   };
 
   return (
-    <div className="screen simple-screen brand-campaigns-screen">
+    <div className="screen simple-screen brand-campaigns-screen sky-page">
       <StatusBar />
       <header className="simple-head brand-campaigns-head">
         <div>
@@ -97,7 +97,7 @@ export function CampaignScreen({
         </div>
         <button
           type="button"
-          className="round-button dark"
+          className="round-button"
           onClick={() => setCreateOpen(true)}
           aria-label="Create campaign"
         >
