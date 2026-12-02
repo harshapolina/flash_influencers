@@ -38,6 +38,70 @@ function haversineKm(
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+function bearingRad(
+  a: { lat: number; lon: number },
+  b: { lat: number; lon: number },
+) {
+  const φ1 = (a.lat * Math.PI) / 180;
+  const φ2 = (b.lat * Math.PI) / 180;
+  const Δλ = ((b.lon - a.lon) * Math.PI) / 180;
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  return Math.atan2(y, x);
+}
+
+/** Point `distanceKm` from `start` along `bearing` (radians). */
+function destinationPoint(
+  start: { lat: number; lon: number },
+  distanceKm: number,
+  bearing: number,
+) {
+  const R = 6371;
+  const δ = distanceKm / R;
+  const φ1 = (start.lat * Math.PI) / 180;
+  const λ1 = (start.lon * Math.PI) / 180;
+  const φ2 = Math.asin(
+    Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(bearing),
+  );
+  const λ2 =
+    λ1 +
+    Math.atan2(
+      Math.sin(bearing) * Math.sin(δ) * Math.cos(φ1),
+      Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2),
+    );
+  return {
+    lat: (φ2 * 180) / Math.PI,
+    lon: (((λ2 * 180) / Math.PI + 540) % 360) - 180,
+  };
+}
+
+/**
+ * Keep person pins on the visible scan map: real lat/lon when inside the ring,
+ * otherwise the same bearing clamped to the ring edge so far Instant creators
+ * still show as pointers while ranking.
+ */
+function visiblePinCoords(
+  center: { lat: number; lon: number },
+  creator: { lat: number; lon: number; distanceKm: number | null },
+  scanKm: number,
+  index: number,
+) {
+  const actual =
+    typeof creator.distanceKm === "number"
+      ? creator.distanceKm
+      : haversineKm(center, creator);
+  const ringKm = Math.max(0.12, scanKm * 0.82);
+  if (actual <= ringKm) {
+    return { lat: creator.lat, lon: creator.lon, actualKm: actual };
+  }
+  const bearing =
+    actual > 0.001
+      ? bearingRad(center, creator)
+      : -Math.PI / 4 + index * 1.15;
+  const point = destinationPoint(center, ringKm, bearing);
+  return { lat: point.lat, lon: point.lon, actualKm: actual };
+}
+
 export function CreatorMatchLoader({
   stage,
   mode,
@@ -199,8 +263,16 @@ export function CreatorMatchLoader({
 
   const scanLabel =
     scanKm < 1 ? `${Math.round(scanKm * 1000)} m` : scanning ? `${Math.floor(scanKm)} km` : formatKm(preferredRadius);
-  // Person icons appear on the live map as the scan ring reaches each creator.
-  const revealed = mapCreators.filter((c) => (c.distanceKm ?? 0) <= scanKm);
+  // Show live people pointers while searching/ranking — nearby at real coords,
+  // farther Instant matches as directional pins on the scan ring.
+  const revealGateKm = Math.min(2.5, preferredRadius * 0.15);
+  const revealed = mapCreators.filter((c) => {
+    const distance = c.distanceKm ?? 0;
+    if (distance <= scanKm) return true;
+    if (scanKm < revealGateKm) return false;
+    // After the ring opens a bit, keep Instant/live faces on the map for ranking.
+    return Boolean(result) || stage >= 2;
+  });
 
   const steps = [
     ["Understanding your request", "Reading your brand, audience, location and budget"],
@@ -246,23 +318,24 @@ export function CreatorMatchLoader({
                   center={center}
                   radiusKm={scanKm}
                   prefetchKm={radius}
-                  pins={revealed
-                    .slice(0, 8)
-                    .map((creator) => ({
+                  pins={revealed.slice(0, 8).map((creator, index) => {
+                    const pin = visiblePinCoords(center, creator, scanKm, index);
+                    return {
                       id: creator.id,
-                      lat: creator.lat!,
-                      lon: creator.lon!,
+                      lat: pin.lat,
+                      lon: pin.lon,
                       node: (
                         <div className="matching-face map-person real-person">
                           <img src={creator.image} alt={creator.name} />
                           <span>
                             <i />
                             <b>{creator.name.split(" ")[0]}</b>
-                            <small>{creator.distanceKm !== null ? formatKm(creator.distanceKm) : ""}</small>
+                            <small>{pin.actualKm !== null ? formatKm(pin.actualKm) : ""}</small>
                           </span>
                         </div>
                       ),
-                    }))}
+                    };
+                  })}
                 >
                   <div className="real-radius-outline" aria-hidden="true" />
                   <div className="you-dot" role="img" aria-label="Your location">
