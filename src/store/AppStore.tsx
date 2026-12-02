@@ -19,6 +19,12 @@ import {
   type ThemePreference,
 } from "../lib/preferences";
 import type { Booking, Creator, ExploreFilters, OnboardingRole } from "../types";
+import {
+  loadCachedLocation,
+  resolveDeviceLocation,
+  type AppLocation,
+  type LocationStatus,
+} from "../lib/location";
 
 const defaultFilters: ExploreFilters = {
   category: "all",
@@ -47,6 +53,8 @@ type AppState = {
   creatorsCache: Creator[];
   apiOnline: boolean;
   preferences: AppPreferences;
+  location: AppLocation | null;
+  locationStatus: LocationStatus;
 };
 
 type AppStoreValue = {
@@ -57,6 +65,7 @@ type AppStoreValue = {
   googleLogin: (idToken: string, role?: OnboardingRole) => Promise<ApiUser | { needsRole: true; email: string; name: string }>;
   resetSession: () => void;
   setUser: (user: ApiUser | null, token?: string | null) => void;
+  refreshLocation: (force?: boolean) => Promise<AppLocation | null>;
   toggleLike: (id: number) => Promise<void>;
   toggleSaveCreator: (id: number) => Promise<void>;
   toggleSaveCampaign: (id: string) => Promise<void>;
@@ -121,6 +130,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       creatorsCache: [],
       apiOnline: false,
       preferences,
+      location: loadCachedLocation(),
+      locationStatus: loadCachedLocation() ? "ready" : "idle",
     };
   });
 
@@ -270,9 +281,55 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const refreshLocation = useCallback(async (force = false) => {
+    setState((s) => ({ ...s, locationStatus: "loading" }));
+    try {
+      const location = await resolveDeviceLocation({ force, allowCache: !force });
+      setState((s) => ({
+        ...s,
+        location,
+        locationStatus: "ready",
+        // Keep explore "Nearby" / city filters aligned with live position.
+        filters: {
+          ...s.filters,
+          city: location.city || s.filters.city,
+        },
+      }));
+      void api
+        .updateMyLocation({
+          city: location.city,
+          label: location.label,
+          lat: location.lat,
+          lon: location.lon,
+        })
+        .then(({ user }) => {
+          if (user) setState((s) => ({ ...s, user }));
+        })
+        .catch(() => {});
+      return location;
+    } catch (error) {
+      const denied =
+        typeof error === "object" &&
+        error &&
+        "code" in error &&
+        (error as GeolocationPositionError).code === 1;
+      setState((s) => ({
+        ...s,
+        locationStatus: denied ? "denied" : "error",
+        location: s.location || loadCachedLocation(),
+      }));
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     refreshSession();
   }, [refreshSession]);
+
+  useEffect(() => {
+    if (state.bootstrapping || !state.user) return;
+    void refreshLocation(false);
+  }, [state.bootstrapping, state.user?.id, refreshLocation]);
 
   useEffect(() => {
     applyDocumentTheme(state.preferences.theme, state.preferences.reduceMotion);
@@ -364,8 +421,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           creatorsCache: [],
           apiOnline: s.apiOnline,
           preferences: s.preferences,
+          location: s.location,
+          locationStatus: s.locationStatus,
         }));
       },
+      refreshLocation,
       setTheme: (theme) => updatePreferences({ theme }),
       setReduceMotion: (reduceMotion) => updatePreferences({ reduceMotion }),
       setNotificationPref: (key, enabled) => updatePreferences({ notifications: { [key]: enabled } }),
@@ -477,7 +537,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (filters.niche && filters.niche !== "For you") {
           const niche = filters.niche.toLowerCase();
           list = list.filter((c) => {
-            if (niche === "nearby") return ["Mumbai", "Pune"].includes(c.city);
+            if (niche === "nearby") {
+              const here = (state.location?.city || "").toLowerCase();
+              if (here) return (c.city || "").toLowerCase() === here;
+              return ["Mumbai", "Pune"].includes(c.city);
+            }
             if (niche === "available now") {
               const creatorBookings = bookings.filter((b) => b.creatorId === c.id);
               return isCreatorFreeOnDate(c, startOfDay(new Date()), creatorBookings, "instant");
@@ -495,7 +559,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return list;
       },
     };
-  }, [state, setUser, refreshSession, refreshCreators, syncCampaignPrefs, updatePreferences]);
+  }, [state, setUser, refreshSession, refreshCreators, refreshLocation, syncCampaignPrefs, updatePreferences]);
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 }

@@ -81,7 +81,18 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
 
       if (q.niche && q.niche !== "For you") {
         const niche = q.niche.toLowerCase();
-        if (niche === "nearby") return ["Mumbai", "Pune"].includes(c.city || "");
+        if (niche === "nearby") {
+          const here = String(
+            (req.user?.profile as { location?: { city?: string }; fields?: Record<string, string> } | undefined)
+              ?.location?.city ||
+              (req.user?.profile as { fields?: Record<string, string> } | undefined)?.fields?.[
+                "Location Details:CITY"
+              ] ||
+              "",
+          ).toLowerCase();
+          if (here) return (c.city || "").toLowerCase() === here;
+          return ["Mumbai", "Pune"].includes(c.city || "");
+        }
         if (niche === "available now") {
           return isCreatorFreeOnDate(c, startOfDay(new Date()), creatorBookings, { mode: "instant" });
         }
@@ -118,6 +129,42 @@ creatorsRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const creator = await store.findCreatorByUserId(req.user!.id);
     if (!creator) return fail(res, new Error("Creator profile not found"), 404);
+    return ok(res, { creator });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+creatorsRouter.patch("/me/location", requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z
+      .object({
+        city: z.string().min(1).max(120),
+        label: z.string().min(1).max(240).optional(),
+        lat: z.number().finite().optional(),
+        lon: z.number().finite().optional(),
+      })
+      .parse(req.body);
+    const creator = await store.updateCreatorLocation(req.user!.id, {
+      city: body.city,
+      lat: body.lat,
+      lon: body.lon,
+    });
+    if (!creator) return fail(res, new Error("Creator profile not found"), 404);
+
+    const user = await store.findUserById(req.user!.id);
+    if (user) {
+      const fields = {
+        ...((user.profile?.fields as Record<string, string>) || {}),
+        "Location Details:LOCATION": body.label || body.city,
+      };
+      await store.updateUser(user.id, {
+        profile: { ...user.profile, fields },
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
     return ok(res, { creator });
   } catch (error) {
     return fail(res, error);

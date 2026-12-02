@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "../../lib/icons";
 import type { ThemePreference } from "../../lib/preferences";
 import { useAppStore } from "../../store/AppStore";
@@ -244,7 +244,12 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
   const [businessName, setBusinessName] = useState(company);
   const [category, setCategory] = useState("Fashion & lifestyle");
   const [bio, setBio] = useState("Modern Indian colour, crafted for everyday life.");
-  const [location, setLocation] = useState("Mumbai, India");
+  const [location, setLocation] = useState(
+    () => state.location?.label || "Mumbai, India",
+  );
+  useEffect(() => {
+    if (state.location?.label) setLocation(state.location.label);
+  }, [state.location?.label]);
   const [website, setWebsite] = useState("theloom.in");
   const [contactEmail, setContactEmail] = useState(state.user?.email || "hello@theloom.in");
 

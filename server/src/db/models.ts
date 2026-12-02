@@ -39,6 +39,8 @@ const CreatorSchema = new Schema(
     name: String,
     handle: String,
     city: String,
+    lat: Number,
+    lon: Number,
     niche: String,
     followers: String,
     followersCount: Number,

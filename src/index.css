@@ -11235,6 +11235,14 @@ button {
   display: flex;
   flex: 1;
   flex-direction: column;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
 }
 .bv2-location small {
   font-size: 9px;
@@ -25321,8 +25329,8 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #61d270;
-  box-shadow: 0 0 0 4px #61d27020;
+  background: #278fc5;
+  box-shadow: 0 0 0 4px #278fc520;
 }
 .brand-online-status strong {
   font-size: 8px;
@@ -27419,24 +27427,63 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   font-weight: 800;
 }
 .creator-market-banner {
-  height: 242px;
+  height: auto;
+  min-height: 0;
+  padding-bottom: 0;
 }
-.creator-market-banner .brand-online-status {
-  width: 100%;
-}
-.creator-market-banner .brand-online-status > span {
-  min-width: 0;
-  flex: 1;
-}
-.creator-market-banner .brand-online-status strong,
-.creator-market-banner .brand-online-status small {
-  white-space: nowrap;
-}
-.creator-market-banner .brand-online-status small {
-  flex: none;
+.creator-market-banner .brand-market-banner-copy {
+  position: relative;
+  inset: auto;
+  padding: 18px 16px 14px;
 }
 .creator-market-banner .brand-market-mode-actions {
   width: 100%;
+  margin-top: 12px;
+  margin-bottom: 0;
+  gap: 8px;
+}
+.creator-market-banner .instant-avail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #d8e7ef;
+  border-radius: 15px;
+  background: #f2f8fb;
+  color: #273a44;
+  text-align: left;
+}
+.creator-market-banner .instant-avail-btn > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.creator-market-banner .instant-avail-btn b {
+  font: 700 11px/1 Manrope, sans-serif;
+}
+.creator-market-banner .instant-avail-btn small {
+  font: 500 9px/1 DM Sans, sans-serif;
+  color: #71838d;
+}
+.creator-market-banner .instant-avail-btn.on {
+  border-color: var(--brand-blue, #5cbcf0);
+  background: var(--brand-blue, #5cbcf0);
+  color: #10232d;
+}
+.creator-market-banner .instant-avail-btn.on small {
+  color: #23485a;
+}
+.creator-market-banner .instant-avail-btn .avail-switch {
+  background: #d5dee6;
+}
+.creator-market-banner .instant-avail-btn.on .avail-switch {
+  background: var(--brand-blue-deep, #329fd9);
+}
+.creator-market-banner .instant-avail-error {
+  margin: 8px 0 0;
+  font: 500 10px/1.3 DM Sans, sans-serif;
+  color: #c45b5b;
 }
 .creator-brand-home .brand-market-deals,
 .creator-brand-home .brand-market-ready {
@@ -28681,14 +28728,16 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   color: #93a1aa;
 }
 
-.creator-market-banner .brand-market-mode-actions > button,
-.creator-market-banner .brand-market-mode-actions > button.active {
-  border-color: #5cbcf0;
-  background: #5cbcf0;
-  color: #10232d;
+.creator-market-banner .brand-market-mode-actions > button:not(.instant-avail-btn) {
+  border-color: #d8e7ef;
+  background: #f2f8fb;
+  color: #273a44;
 }
-.creator-market-banner .brand-market-mode-actions > button svg {
-  stroke: #10232d;
+.creator-market-banner .brand-market-mode-actions > button:not(.instant-avail-btn) svg {
+  stroke: #273a44;
+}
+.creator-brand-home .brand-market-banner {
+  margin-bottom: 12px;
 }
 .creator-brand-home .brand-market-deals:not(.creator-active-collaborations) b {
   border-color: #fff;
@@ -30534,6 +30583,127 @@ html[data-theme="dark"] .bs-row-icon.mark {
 html[data-theme="dark"] .bs-pill.neutral {
   background: #262c26;
   color: #c4ccc4;
+}
+
+.creator-location-chip,
+.brand-market-top header > div {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.creator-location-chip {
+  cursor: pointer;
+  min-width: 0;
+}
+
+/* Availability hook — simple, outside banner, app cyan */
+.avail-hook {
+  width: auto;
+  margin: 0 var(--app-gutter, 16px) 18px;
+  padding: 12px;
+  border: 1px solid #e3eaf0;
+  border-radius: 16px;
+  background: #fff;
+  box-sizing: border-box;
+}
+.avail-hook-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.avail-hook-title strong {
+  font: 800 14px/1.2 Manrope, sans-serif;
+  color: #10232d;
+  letter-spacing: -0.02em;
+}
+.avail-hook-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #278fc5;
+  font: 700 12px/1 Manrope, sans-serif;
+}
+.avail-hook-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef3f7;
+}
+.avail-hook-switch > button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #6d7c86;
+  font: 700 13px/1 Manrope, sans-serif;
+}
+.avail-hook-switch > button.active {
+  background: #fff;
+  color: #10232d;
+  box-shadow: 0 1px 4px rgba(16, 35, 45, 0.08);
+}
+.avail-hook-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+.avail-hook-note > span {
+  font: 500 12px/1.3 DM Sans, sans-serif;
+  color: #6d7c86;
+}
+.avail-hook-cta {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #278fc5;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 12px/1 Manrope, sans-serif;
+}
+.avail-switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #d5dee6;
+  transition: background 0.18s ease;
+}
+.avail-switch > b {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(16, 35, 45, 0.16);
+  transition: transform 0.18s ease;
+}
+.avail-switch.on {
+  background: var(--brand-blue-deep, #329fd9);
+}
+.avail-switch.on > b {
+  transform: translateX(18px);
+}
+.bv2-search-modes .avail-hook {
+  margin: 0 0 12px;
+  box-shadow: none;
 }
 
 /* Dark mode: shared sub-page header ("‹ BRAND WORKSPACE / title") on every flow screen. */

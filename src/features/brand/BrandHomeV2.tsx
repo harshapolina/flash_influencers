@@ -18,6 +18,12 @@ import type { AppFlow, Creator, IconName } from "../../types";
 import { InstantCreatorDeck } from "./discovery/InstantCreatorDeck";
 import { CreatorSearchPreferences } from "./discovery/CreatorSearchPreferences";
 import { CreatorMatchLoader } from "./discovery/CreatorMatchLoader";
+import {
+  BrandAvailabilityHook,
+  loadBookingSearchMode,
+  saveBookingSearchMode,
+  type BookingSearchMode,
+} from "../shared/AvailabilityHook";
 
 function enableDragScroll(node: HTMLElement) {
   let active = false;
@@ -134,17 +140,22 @@ export function BrandHomeV2({
   onBookInstant?: (creator: Creator) => void;
 }) {
   const openFlow = onOpen;
-  const { state, setFilters, refreshCreators, toggleSaveCreator, toggleSaveCampaign } =
+  const { state, setFilters, refreshCreators, refreshLocation, toggleSaveCreator, toggleSaveCampaign } =
     useAppStore();
   const pageRef = useRef<HTMLDivElement>(null);
 
   const [prompt, setPrompt] = useState("");
-  const [searchMode, setSearchMode] = useState<"instant" | "schedule">("instant");
+  const [searchMode, setSearchMode] = useState<BookingSearchMode>(() => loadBookingSearchMode("instant"));
   const scheduleOptions = useMemo(() => istScheduleOptions(4), []);
   const [scheduledDay, setScheduledDay] = useState(() => istScheduleOptions(4)[1]?.iso || "");
   const [matchStage, setMatchStage] = useState<number | null>(null);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [instantDeckOpen, setInstantDeckOpen] = useState(false);
+
+  const setBookingMode = (mode: BookingSearchMode) => {
+    saveBookingSearchMode(mode);
+    setSearchMode(mode);
+  };
   const [sheet, setSheet] = useState<BrandHomeSheetKind | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -242,14 +253,25 @@ export function BrandHomeV2({
             <button className="brand-market-avatar" type="button" onClick={onProfile} aria-label="Open profile">
               {initials}
             </button>
-            <div>
+            <button
+              type="button"
+              className="creator-location-chip"
+              onClick={() => void refreshLocation(true)}
+              aria-label="Refresh location"
+            >
               <small>
                 <Icon name="pin" size={12} /> BRAND WORKSPACE
               </small>
               <strong>
-                {state.user?.name || "The Loom"} <span>· Mumbai, India</span> <Icon name="chevron" size={13} />
+                {state.user?.name || "The Loom"}{" "}
+                <span>
+                  ·{" "}
+                  {state.location?.label ||
+                    (state.locationStatus === "loading" ? "Detecting…" : "Set location")}
+                </span>{" "}
+                <Icon name="chevron" size={13} />
               </strong>
-            </div>
+            </button>
             <button
               className="brand-market-bell"
               type="button"
@@ -294,32 +316,15 @@ export function BrandHomeV2({
             </span>
             <small>Average response · 15 min</small>
           </div>
-          <div className="brand-market-mode-actions">
-            <button
-              type="button"
-              className={searchMode === "instant" ? "active" : ""}
-              onClick={() => {
-                setSearchMode("instant");
-                setPreferencesOpen(true);
-              }}
-            >
-              <Icon name="trending" size={14} />
-              Instant
-            </button>
-            <button
-              type="button"
-              className={searchMode === "schedule" ? "active" : ""}
-              onClick={() => {
-                setSearchMode("schedule");
-                setPreferencesOpen(true);
-              }}
-            >
-              <Icon name="calendar" size={14} />
-              Schedule
-            </button>
-          </div>
         </div>
       </section>
+
+      <BrandAvailabilityHook
+        mode={searchMode}
+        onChange={setBookingMode}
+        liveCount={creators.length}
+        onPrimary={() => setPreferencesOpen(true)}
+      />
 
       <SectionTitle title="Campaigns for you" action="See all" onClick={onCampaigns} />
       <div className="brand-market-deals">
@@ -368,12 +373,17 @@ export function BrandHomeV2({
       </div>
 
       <header className="bv2-header">
-        <div className="bv2-location">
+        <button
+          type="button"
+          className="bv2-location"
+          onClick={() => void refreshLocation(true)}
+          aria-label="Refresh location"
+        >
           <small>WORKSPACE</small>
           <strong>
-            The Loom <Icon name="chevron" size={13} />
+            {state.location?.city || state.user?.name || "The Loom"} <Icon name="chevron" size={13} />
           </strong>
-        </div>
+        </button>
         <button
           type="button"
           className="bv2-icon-button"
@@ -410,38 +420,6 @@ export function BrandHomeV2({
       </div>
 
       <section className={`bv2-search-modes ${searchMode}`}>
-        <div className="bv2-mode-tabs">
-          <button
-            type="button"
-            className={searchMode === "instant" ? "active" : ""}
-            onClick={() => setSearchMode("instant")}
-          >
-            <span className="mode-icon instant">
-              <Icon name="trending" size={17} />
-              <i />
-            </span>
-            <p>
-              <strong>Available now</strong>
-              <small>Instant influencer search</small>
-            </p>
-            <i className="mode-radio" />
-          </button>
-          <button
-            type="button"
-            className={searchMode === "schedule" ? "active" : ""}
-            onClick={() => setSearchMode("schedule")}
-          >
-            <span className="mode-icon schedule">
-              <Icon name="calendar" size={17} />
-            </span>
-            <p>
-              <strong>Schedule</strong>
-              <small>Find creators for later</small>
-            </p>
-            <i className="mode-radio" />
-          </button>
-        </div>
-
         {searchMode === "instant" ? (
           <div className="bv2-instant-state">
             <div className="instant-avatars">

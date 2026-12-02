@@ -294,3 +294,55 @@ authRouter.post("/demo-login", async (req, res) => {
     return fail(res, error);
   }
 });
+
+authRouter.patch("/me/location", requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    const body = z
+      .object({
+        city: z.string().min(1).max(120),
+        label: z.string().min(1).max(240).optional(),
+        lat: z.number().finite().optional(),
+        lon: z.number().finite().optional(),
+      })
+      .parse(req.body);
+
+    const user = await store.findUserById(req.user!.id);
+    if (!user) return fail(res, new Error("User not found"), 404);
+
+    const label = body.label || body.city;
+    const fields = {
+      ...((user.profile?.fields as Record<string, string>) || {}),
+      "Location Details:LOCATION": label,
+      "Location Details:CITY": body.city,
+      ...(typeof body.lat === "number" ? { "Location Details:LAT": String(body.lat) } : {}),
+      ...(typeof body.lon === "number" ? { "Location Details:LON": String(body.lon) } : {}),
+    };
+
+    const fresh = await store.updateUser(user.id, {
+      profile: {
+        ...user.profile,
+        fields,
+        location: {
+          city: body.city,
+          label,
+          lat: body.lat,
+          lon: body.lon,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      updatedAt: new Date().toISOString(),
+    });
+
+    if (user.role === "creator") {
+      await store.updateCreatorLocation(user.id, {
+        city: body.city,
+        lat: body.lat,
+        lon: body.lon,
+      });
+    }
+
+    return ok(res, { user: publicUser(fresh || user) });
+  } catch (error) {
+    return fail(res, error);
+  }
+});

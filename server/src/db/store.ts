@@ -110,6 +110,26 @@ export const store = {
     return lean<CreatorProfile>(doc);
   },
 
+  async updateCreatorLocation(
+    userId: string,
+    patch: { city: string; lat?: number; lon?: number },
+  ) {
+    const existing = await this.findCreatorByUserId(userId);
+    if (!existing) return null;
+    const doc = await CreatorModel.findOneAndUpdate(
+      { id: existing.id },
+      {
+        $set: {
+          city: patch.city,
+          ...(typeof patch.lat === "number" ? { lat: patch.lat } : {}),
+          ...(typeof patch.lon === "number" ? { lon: patch.lon } : {}),
+        },
+      },
+      { new: true },
+    ).lean();
+    return lean<CreatorProfile | null>(doc);
+  },
+
   async updateCreatorAvailability(
     userId: string,
     patch: {

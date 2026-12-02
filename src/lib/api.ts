@@ -322,6 +322,12 @@ export const api = {
     request<{ places: PlaceResult[] }>(`/places?q=${encodeURIComponent(q)}`),
   reversePlace: (lat: number, lon: number) =>
     request<{ place: PlaceResult }>(`/places/reverse?lat=${lat}&lon=${lon}`),
+  ipPlace: () => request<{ place: PlaceResult & { source?: string; ip?: string } }>("/places/ip"),
+  updateMyLocation: (body: { city: string; label?: string; lat?: number; lon?: number }) =>
+    request<{ user: ApiUser }>("/auth/me/location", {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   instagramAuthUrl: () => request<{ url: string }>("/social/instagram/start"),
   connectSocial: (body: { platform: "instagram" | "youtube"; handle: string }) =>
     request<{ account: SocialAccount; user: ApiUser }>("/social/connect", {

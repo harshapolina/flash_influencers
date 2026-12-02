@@ -72,3 +72,60 @@ placesRouter.get("/reverse", async (req, res) => {
     return fail(res, error, 502);
   }
 });
+
+placesRouter.get("/ip", async (req, res) => {
+  try {
+    const forwarded = String(req.headers["x-forwarded-for"] || "")
+      .split(",")[0]
+      .trim();
+    const rawIp =
+      String(req.query.ip || "").trim() ||
+      forwarded ||
+      req.socket.remoteAddress ||
+      "";
+    const ip = rawIp.replace(/^::ffff:/, "");
+    const lookup =
+      ip && ip !== "::1" && ip !== "127.0.0.1"
+        ? `https://ipapi.co/${encodeURIComponent(ip)}/json/`
+        : "https://ipapi.co/json/";
+    const response = await fetch(lookup, {
+      headers: { Accept: "application/json", "User-Agent": headers["User-Agent"] },
+    });
+    if (!response.ok) return fail(res, new Error("IP location is unavailable"), 502);
+    const data = (await response.json()) as {
+      error?: boolean;
+      reason?: string;
+      city?: string;
+      region?: string;
+      country_name?: string;
+      latitude?: number;
+      longitude?: number;
+      ip?: string;
+    };
+    if (data.error) return fail(res, new Error(data.reason || "IP location failed"), 502);
+    const city = data.city || "";
+    const region = data.region || "";
+    const country = data.country_name || "";
+    const lat = Number(data.latitude);
+    const lon = Number(data.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return fail(res, new Error("Could not resolve IP location"), 502);
+    }
+    const label = [city, region, country].filter(Boolean).join(", ");
+    return ok(res, {
+      place: {
+        id: 0,
+        label: label || `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+        city,
+        region,
+        country,
+        lat,
+        lon,
+        source: "ip",
+        ip: data.ip || ip,
+      },
+    });
+  } catch (error) {
+    return fail(res, error, 502);
+  }
+});

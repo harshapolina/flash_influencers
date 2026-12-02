@@ -4,7 +4,7 @@ import type { Campaign, CreatorTab, IconName, WorkItem } from "../../types";
 import { api, type SocialAccount } from "../../lib/api";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
-import { istGreeting, toIstIsoDate } from "../../lib/istDate";
+import { istGreeting } from "../../lib/istDate";
 import { creators as portraitCreators } from "../../data";
 import { useAppStore } from "../../store/AppStore";
 
@@ -61,7 +61,7 @@ export function CreatorHomeScreen({
   onProfile?: () => void;
   onAvailability?: () => void;
 }) {
-  const { state, refreshSession } = useAppStore();
+  const { state, refreshSession, refreshLocation } = useAppStore();
   const [campaigns, setCampaigns] = useState<
     Array<Campaign & { icon?: string; type?: string; pay?: string; match?: number }>
   >([]);
@@ -71,29 +71,12 @@ export function CreatorHomeScreen({
   );
   const [instantOn, setInstantOn] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
-  const [openDays, setOpenDays] = useState(0);
-  const [busyDays, setBusyDays] = useState(0);
-  const [googleConnected, setGoogleConnected] = useState(false);
-  const [todayBusy, setTodayBusy] = useState(false);
   const [instantError, setInstantError] = useState("");
 
   const refreshAvailability = async () => {
     try {
-      const [{ creator }, calendar] = await Promise.all([
-        api.myCreatorProfile(),
-        api.myAvailabilityCalendar(),
-      ]);
+      const { creator } = await api.myCreatorProfile();
       setInstantOn(Boolean(creator.available && creator.availability?.sameDay));
-      setGoogleConnected(
-        Boolean(
-          creator.availability?.googleCalendar?.connected || calendar.summary.googleConnected,
-        ),
-      );
-      setOpenDays(calendar.summary.openDays);
-      setBusyDays(calendar.summary.busyDays);
-      const key = toIstIsoDate();
-      const today = calendar.days.find((d) => d.date === key);
-      setTodayBusy(Boolean(today && today.status !== "open" && today.status !== "closed"));
     } catch {
       /* keep last known */
     }
@@ -137,8 +120,9 @@ export function CreatorHomeScreen({
   const matched = campaigns.slice(0, 8);
 
   const location =
+    state.location?.label ||
     ((state.user?.profile?.fields || {}) as Record<string, string>)["Location Details:LOCATION"] ||
-    "Mumbai, India";
+    (state.locationStatus === "loading" ? "Detecting location…" : "Set your location");
   const activeItems = work.filter((item) => item.bucket === "active").slice(0, 3);
   const reachLabel = totalViews ? formatSocialCount(totalViews) : "—";
 
@@ -156,14 +140,19 @@ export function CreatorHomeScreen({
             >
               {avatar ? <img src={avatar} alt="" /> : userName.slice(0, 1)}
             </button>
-            <div>
+            <button
+              type="button"
+              className="creator-location-chip"
+              onClick={() => void refreshLocation(true)}
+              aria-label="Refresh location"
+            >
               <small>
                 <Icon name="pin" size={12} /> CREATOR WORKSPACE
               </small>
               <strong>
                 {userName} <span>· {location}</span> <Icon name="chevron" size={13} />
               </strong>
-            </div>
+            </button>
             <button
               className="brand-market-bell"
               type="button"
@@ -202,26 +191,28 @@ export function CreatorHomeScreen({
             {istGreeting()} · Available balance · <b>₹{available.toLocaleString("en-IN")}</b>
             {month > 0 ? ` · +₹${month.toLocaleString("en-IN")} this month` : ""}
           </p>
-          <button type="button" className="brand-online-status" onClick={() => void toggleInstant()} disabled={availabilityBusy}>
-            <span>
-              <i />
-              <strong>{instantOn ? "Available for brand requests" : "Hidden from Available now"}</strong>
-            </span>
-            <small>
-              {googleConnected ? `${openDays} open · ${busyDays} busy` : todayBusy ? "Busy today" : "Average response · 12 min"}
-            </small>
-          </button>
-          {instantError ? <p>{instantError}</p> : null}
           <div className="brand-market-mode-actions">
-            <button type="button" onClick={onEarnings}>
-              <Icon name="wallet" size={14} />
-              {available > 0 ? "Withdraw" : "Earnings"}
+            <button type="button" onClick={onAvailability}>
+              <Icon name="calendar" size={14} />
+              Availability
             </button>
-            <button type="button" className="active" onClick={onEarnings}>
-              <Icon name="trending" size={14} />
-              Transactions
+            <button
+              type="button"
+              className={`instant-avail-btn${instantOn ? " on" : ""}`}
+              onClick={() => void toggleInstant()}
+              disabled={availabilityBusy}
+              aria-pressed={instantOn}
+            >
+              <span>
+                <b>Instant</b>
+                <small>{instantOn ? "On" : "Off"}</small>
+              </span>
+              <i className={`avail-switch${instantOn ? " on" : ""}`} aria-hidden="true">
+                <b />
+              </i>
             </button>
           </div>
+          {instantError ? <p className="instant-avail-error">{instantError}</p> : null}
         </div>
       </section>
 

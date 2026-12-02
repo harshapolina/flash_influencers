@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../../lib/icons";
+import { useAppStore } from "../../../store/AppStore";
 import type { IconName } from "../../../types";
 
 function sheetHeight() {
@@ -29,6 +30,11 @@ export function CreatorSearchPreferences({
   const [count, setCount] = useState(5);
   const [collaboration, setCollaboration] = useState("Paid");
   const [dragging, setDragging] = useState(false);
+  const { state } = useAppStore();
+  const locationLabel =
+    state.location?.city ||
+    state.location?.label ||
+    (state.locationStatus === "loading" ? "Detecting…" : "Near you");
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     pointerId: number;
@@ -200,7 +206,7 @@ export function CreatorSearchPreferences({
                   <span>LOCATION</span>
                   <div>
                     <Icon name="pin" size={15} />
-                    <strong>Mumbai</strong>
+                    <strong>{locationLabel}</strong>
                     <Icon name="chevron" size={12} />
                   </div>
                 </label>

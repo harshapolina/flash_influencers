@@ -2507,22 +2507,17 @@ function AnimatedLocationMap({
     return () => window.clearTimeout(timer);
   }, [query]);
   const useMyLocation = () => {
-    if (!navigator.geolocation) return;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        api
-          .reversePlace(position.coords.latitude, position.coords.longitude)
-          .then(({ place }) => {
-            setChosen(place.label);
-            onSelect(place.label);
-            setQuery("");
-            setResults([]);
-          })
-          .finally(() => setLocating(false));
-      },
-      () => setLocating(false),
-    );
+    void import("../../lib/location")
+      .then(({ resolveDeviceLocation }) => resolveDeviceLocation({ force: true, allowCache: false }))
+      .then((place) => {
+        setChosen(place.label);
+        onSelect(place.label);
+        setQuery("");
+        setResults([]);
+      })
+      .catch(() => {})
+      .finally(() => setLocating(false));
   };
 
   return (
