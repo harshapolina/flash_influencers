@@ -31637,3 +31637,412 @@ body.orbit-overlay-open .creator-bottom-nav {
   min-height: 100%;
   padding: 0 0 calc(120px + env(safe-area-inset-bottom, 0px)) !important;
 }
+
+/* Inbox v2 · scroll: header scrolls away, favorites pin, cards stack ─────── */
+.inbox-v2.has-favs .inbox-v2-hero {
+  z-index: 12; /* keeps the filter menu above the favorites bar */
+  padding-bottom: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    radial-gradient(120% 90% at 0% 0%, #cdeef0 0%, transparent 55%),
+    linear-gradient(175deg, #d9ecf4 0%, #dcdcf6 70%, #e1dcf8 100%);
+}
+.inbox-v2-favs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 22px 0 18px;
+  border-radius: 0 0 30px 30px;
+  background: linear-gradient(175deg, #e1dcf8 0%, #e8e0fa 100%);
+  box-shadow: 0 10px 30px #6b5fa01a;
+  transition: padding 0.25s ease, box-shadow 0.25s ease;
+}
+.inbox-v2-favs .inbox-v2-people {
+  margin-top: 0;
+}
+.inbox-v2-favs.is-pinned {
+  padding: 10px 0 10px;
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 12px 28px #4b3f8a24;
+}
+.inbox-v2-favs .inbox-v2-avatar.lg {
+  transition: width 0.25s ease, height 0.25s ease, padding 0.25s ease;
+}
+.inbox-v2-favs.is-pinned .inbox-v2-avatar.lg {
+  width: 46px;
+  height: 46px;
+  padding: 2px;
+}
+.inbox-v2-favs.is-pinned .inbox-v2-avatar.lg img {
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+}
+.inbox-v2-favs.is-pinned .inbox-v2-avatar.lg i {
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+}
+.inbox-v2-favs.is-pinned .inbox-v2-people {
+  gap: 10px;
+}
+.inbox-v2-favs.is-pinned .inbox-v2-people button {
+  width: 52px;
+  gap: 4px;
+}
+.inbox-v2-favs small {
+  transition: font-size 0.25s ease;
+}
+.inbox-v2-favs.is-pinned small {
+  font-size: 9.5px;
+}
+
+/* Conversation cards scroll normally beneath the pinned favorites. */
+.inbox-v2-list {
+  padding-top: 14px;
+}
+.inbox-v2 .inbox-v2-row {
+  margin-bottom: 10px;
+  padding: 13px 14px;
+  border: 1px solid var(--inbox-line);
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px #14171c0a;
+}
+.inbox-v2 .inbox-v2-row:last-of-type {
+  border-bottom: 1px solid var(--inbox-line);
+}
+.inbox-v2 .inbox-v2-row:active {
+  background: #fafbfd;
+}
+@media (prefers-reduced-motion: reduce) {
+  .inbox-v2-favs,
+  .inbox-v2-favs .inbox-v2-avatar.lg,
+  .inbox-v2-favs small {
+    transition: none;
+  }
+}
+
+/* Inbox v2 · Orbitly sky-blue theme (matches the home screen header) ──────── */
+.inbox-v2 {
+  --inbox-ink: var(--brand-ink, #171817);
+  --inbox-muted: #6f7680;
+  --inbox-line: #e6eaef;
+  --inbox-accent: #2fb36a;
+  --inbox-blue: var(--brand-blue, #5cbcf0);
+  --inbox-blue-deep: #278fc5;
+  --inbox-blue-soft: var(--brand-blue-soft, #ddf3ff);
+  /* Home header gradient; the glow is kept smaller because this header is taller. */
+  --inbox-sky:
+    radial-gradient(circle at 92% 4%, #bceaffcc 0, transparent 30%),
+    linear-gradient(150deg, #3ea3da 0%, #52b6ec 55%, #6fcafb 100%);
+  background: var(--brand-canvas, #f2f4f7);
+}
+.inbox-v2 .inbox-v2-hero,
+.inbox-v2.has-favs .inbox-v2-hero {
+  background: var(--inbox-sky);
+  color: #fff;
+  box-shadow: 0 10px 26px #2586bb2b;
+}
+.inbox-v2.has-favs .inbox-v2-hero,
+.inbox-v2-favs {
+  background: var(--inbox-sky);
+  background-size: 100% calc(var(--hero-h, 0px) + var(--favs-h, 0px));
+  background-repeat: no-repeat;
+}
+.inbox-v2.has-favs .inbox-v2-hero {
+  background-position: 0 0;
+  box-shadow: none;
+}
+.inbox-v2-favs {
+  background-position: 0 calc(-1 * var(--hero-h, 0px));
+  background-color: #6fcafb;
+  box-shadow: 0 10px 26px #2586bb2b;
+}
+.inbox-v2-favs.is-pinned {
+  box-shadow: 0 12px 28px #2586bb38;
+}
+.inbox-v2-hero .status-bar,
+.inbox-v2-hero h1 {
+  color: #fff;
+}
+.inbox-v2-hero h1 {
+  text-shadow: 0 1px 12px #1b6e9c26;
+}
+.inbox-v2 .inbox-v2-icon {
+  color: #fff;
+}
+.inbox-v2 .inbox-v2-icon.chevron-down.open {
+  background: #ffffff33;
+}
+.inbox-v2 .inbox-v2-icon.chevron-down > i {
+  background: #fff;
+  box-shadow: 0 0 0 2px #42a9de;
+}
+.inbox-v2 .inbox-v2-search {
+  border-color: #ffffff59;
+  background: #ffffff2e;
+  color: #ffffffd9;
+}
+.inbox-v2 .inbox-v2-search:focus-within {
+  border-color: #ffffffb3;
+  background: #ffffff47;
+}
+.inbox-v2 .inbox-v2-search input {
+  color: #fff;
+}
+.inbox-v2 .inbox-v2-search input::placeholder {
+  color: #ffffffc2;
+}
+.inbox-v2-favs small {
+  color: #fff;
+}
+.inbox-v2 .inbox-v2-avatar.lg {
+  background: #ffffff5c;
+  box-shadow: 0 6px 16px #1b6e9c33;
+}
+.inbox-v2 .inbox-v2-avatar b {
+  color: var(--inbox-blue-deep);
+}
+.inbox-v2 .inbox-v2-avatar.md {
+  background: var(--inbox-blue-soft);
+}
+
+/* "+ New" chat circle */
+.inbox-v2 .inbox-v2-avatar.add {
+  border: 1.5px dashed #ffffffb3;
+  background: #ffffff26;
+  color: #fff;
+  box-shadow: none;
+}
+.inbox-v2-add:active .inbox-v2-avatar.add {
+  background: #ffffff40;
+}
+
+/* Filter arrow on the pinned favorites bar */
+.inbox-v2-favs {
+  display: flex;
+  align-items: center;
+}
+.inbox-v2-favs .inbox-v2-people {
+  flex: 1;
+  min-width: 0;
+}
+.inbox-v2-filter.at-favs {
+  flex: none;
+  margin: 0 calc(var(--inbox-gutter, 16px) - 8px) 0 4px;
+  animation: inboxFilterIn 0.2s ease-out both;
+}
+.inbox-v2-filter.at-favs .inbox-v2-icon {
+  background: #ffffff2e;
+}
+@keyframes inboxFilterIn {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+}
+
+/* Menu, badges, focus in the app's blue */
+.inbox-v2 .inbox-v2-menu button:hover,
+.inbox-v2 .inbox-v2-menu button.active {
+  background: var(--inbox-blue-soft);
+}
+.inbox-v2 .inbox-v2-menu button span,
+.inbox-v2 .inbox-v2-line b {
+  background: var(--inbox-blue-deep);
+}
+.inbox-v2 .inbox-v2-menu button svg,
+.inbox-v2 .inbox-v2-filter-note button {
+  color: var(--inbox-blue-deep);
+}
+.inbox-v2 .inbox-v2-icon:focus-visible,
+.inbox-v2 .inbox-v2-people button:focus-visible {
+  outline-color: #fff;
+}
+.inbox-v2 .inbox-v2-row:focus-visible {
+  outline: 2px solid var(--inbox-blue-deep);
+  outline-offset: 2px;
+}
+.inbox-v2 .inbox-v2-row {
+  border-color: var(--inbox-line);
+  box-shadow: 0 1px 2px #17181708, 0 6px 18px #1f5f8a0a;
+}
+.inbox-v2 .inbox-v2-row.is-unread {
+  border-color: #cfe9f8;
+}
+
+/* New chat sheet */
+.inbox-v2-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #0f1b2640;
+  animation: inboxFade 0.18s ease-out both;
+}
+@keyframes inboxFade {
+  from {
+    opacity: 0;
+  }
+}
+.inbox-v2-sheet {
+  width: min(100%, 440px);
+  max-height: 78dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 26px 26px 0 0;
+  background: #fff;
+  box-shadow: 0 -10px 40px #0f1b2626;
+  animation: inboxSheetUp 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes inboxSheetUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.inbox-v2-sheet-grab {
+  align-self: center;
+  width: 38px;
+  height: 4px;
+  margin-bottom: 10px;
+  border-radius: 4px;
+  background: #dde2e8;
+}
+.inbox-v2-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.inbox-v2-sheet header strong {
+  display: block;
+  color: #171817;
+  font: 800 18px/1.2 "Manrope", sans-serif;
+}
+.inbox-v2-sheet header small {
+  color: #6f7680;
+  font: 600 12px/1.3 "Manrope", sans-serif;
+}
+.inbox-v2-sheet .inbox-v2-icon {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: #f2f4f7;
+  color: #171817;
+  cursor: pointer;
+}
+.inbox-v2-sheet .inbox-v2-search.wide {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #e6eaef;
+  border-radius: 12px;
+  background: #f5f7fa;
+  color: #6f7680;
+}
+.inbox-v2-sheet .inbox-v2-search.wide:focus-within {
+  border-color: #5cbcf0;
+  background: #fff;
+}
+.inbox-v2-sheet .inbox-v2-search.wide input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #171817;
+  font: 600 14px/1 "Manrope", sans-serif;
+}
+.inbox-v2-sheet-list {
+  margin-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.inbox-v2-sheet-list > button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid #eef1f4;
+  background: transparent;
+  color: #6f7680;
+  text-align: left;
+  cursor: pointer;
+}
+.inbox-v2-sheet-list > button:last-child {
+  border-bottom: 0;
+}
+.inbox-v2-sheet-list > button:active {
+  background: #f7f9fb;
+}
+.inbox-v2-sheet-list > button:focus-visible {
+  outline: 2px solid #278fc5;
+  outline-offset: 2px;
+}
+.inbox-v2-sheet-list .inbox-v2-avatar {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ddf3ff;
+}
+.inbox-v2-sheet-list .inbox-v2-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.inbox-v2-sheet-list .inbox-v2-avatar b {
+  color: #278fc5;
+  font: 800 16px/1 "Manrope", sans-serif;
+}
+.inbox-v2-sheet-list strong {
+  display: block;
+  overflow: hidden;
+  color: #171817;
+  font: 800 15px/1.25 "Manrope", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-v2-sheet-list small {
+  display: block;
+  overflow: hidden;
+  font: 600 12px/1.3 "Manrope", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox-v2-sheet-note {
+  margin: 18px 0;
+  color: #6f7680;
+  font: 600 13px/1.4 "Manrope", sans-serif;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .inbox-v2-sheet-layer,
+  .inbox-v2-sheet,
+  .inbox-v2-filter.at-favs {
+    animation: none;
+  }
+}
