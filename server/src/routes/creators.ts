@@ -178,10 +178,32 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
       niches: list(q.niches),
       platforms: list(q.platforms),
     });
-    const inRadius = scored
-      .filter((c) => (center ? c.distanceKm !== null && c.distanceKm <= q.radiusKm : true))
-      .sort((a, b) => b.match - a.match || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
-    const replies = inRadius.map((c) => c.replyMinutes).filter((v): v is number => typeof v === "number");
+    const byMatchThenDistance = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
+      b.match - a.match || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9);
+    let matched = scored
+      .filter((c) => {
+        if (!center) return true;
+        // Keep Instant creators with unknown coords; only drop known far ones.
+        if (c.distanceKm === null) return mode === "instant";
+        return c.distanceKm <= q.radiusKm;
+      })
+      .sort(byMatchThenDistance);
+
+    let radiusExpanded = false;
+    // Instant: if nobody is inside the preferred radius, still show the nearest live creators.
+    if (mode === "instant" && center && matched.length === 0 && scored.length > 0) {
+      radiusExpanded = true;
+      matched = [...scored]
+        .sort(
+          (a, b) =>
+            (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9) || b.match - a.match,
+        )
+        .slice(0, Math.max(q.count, 5));
+    }
+
+    const replies = matched
+      .map((c) => c.replyMinutes)
+      .filter((v): v is number => typeof v === "number");
     const nearestOutside = scored
       .filter((c) => c.distanceKm !== null && c.distanceKm > q.radiusKm)
       .sort((a, b) => a.distanceKm! - b.distanceKm!)[0];
@@ -189,11 +211,12 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
     return ok(res, {
       center: center ? { ...center, label: saved?.label || saved?.city || "" } : null,
       radiusKm: q.radiusKm,
-      creators: inRadius,
-      total: inRadius.length,
+      radiusExpanded,
+      creators: matched,
+      total: matched.length,
       availableTotal: free.length,
-      verified: inRadius.filter((c) => c.verified).length,
-      topMatch: inRadius[0]?.match ?? null,
+      verified: matched.filter((c) => c.verified).length,
+      topMatch: matched[0]?.match ?? null,
       avgReplyMinutes: replies.length
         ? Math.round(replies.reduce((a, b) => a + b, 0) / replies.length)
         : null,

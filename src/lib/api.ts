@@ -405,6 +405,8 @@ export type MatchedCreator = import("../types").Creator & {
 export type MatchResult = {
   center: { lat: number; lon: number; label: string } | null;
   radiusKm: number;
+  /** Instant only: true when nobody was in-radius so nearest Instant creators were returned. */
+  radiusExpanded?: boolean;
   creators: MatchedCreator[];
   total: number;
   availableTotal: number;

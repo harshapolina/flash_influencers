@@ -1023,7 +1023,11 @@ export function BrandHomeV2({
       )}
       {instantDeckOpen && (
         <InstantCreatorDeck
-          creators={matchResult?.creators ?? creators}
+          creators={
+            matchResult?.creators?.length
+              ? matchResult.creators
+              : creators.filter((c) => Boolean(c.available) && c.availability?.sameDay !== false)
+          }
           radiusKm={matchResult?.radiusKm}
           onClose={() => setInstantDeckOpen(false)}
           onOpenChat={(creator) => {

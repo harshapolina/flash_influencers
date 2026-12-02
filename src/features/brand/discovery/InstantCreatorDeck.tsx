@@ -21,8 +21,10 @@ export function InstantCreatorDeck({
   creators?: (Creator & Partial<MatchedCreator>)[];
   radiusKm?: number;
 }) {
-  // Real results are shown as-is, even when empty; demo data only without any live list.
-  const source = liveCreators ?? creators;
+  // Real match results are shown as-is (including Instant creators outside the preferred radius).
+  // Demo seed data is only used when the parent didn't pass a live list.
+  const usingLiveMatch = Array.isArray(liveCreators);
+  const source = usingLiveMatch ? liveCreators : creators;
   const allProfiles = source.map((creator) => {
     const live = creator as Creator & Partial<MatchedCreator>;
     const distanceKm = typeof live.distanceKm === "number" ? live.distanceKm : null;
@@ -52,9 +54,11 @@ export function InstantCreatorDeck({
   const [requestStatus, setRequestStatus] = useState<"pending" | "accepted">("pending");
   const [requestPopupOpen, setRequestPopupOpen] = useState(false);
   const [demoOtp, setDemoOtp] = useState("");
-  const profiles = allProfiles.filter(
-    (profile) => profile.distanceKm === null || profile.distanceKm <= radius,
-  );
+  const profiles = usingLiveMatch
+    ? allProfiles
+    : allProfiles.filter(
+        (profile) => profile.distanceKm === null || profile.distanceKm <= radius,
+      );
   const current = profiles[index];
   const completed = index >= profiles.length;
 

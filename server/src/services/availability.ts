@@ -135,13 +135,18 @@ export function isCreatorFreeOnDate(
   opts: { mode?: "instant" | "scheduled" } = {},
 ) {
   const availability = creator.availability;
-  const status = resolveDayStatus(date, availability, bookings);
-  if (status !== "open") return false;
 
   if (opts.mode === "instant") {
+    // Instant toggle is an explicit “free right now” signal — still respect
+    // real conflicts (booked / personal / Google), but not weekly hours.
     if (!creator.available) return false;
     if (availability && availability.sameDay === false) return false;
+    const status = resolveDayStatus(date, availability, bookings);
+    return status === "open" || status === "closed";
   }
+
+  const status = resolveDayStatus(date, availability, bookings);
+  if (status !== "open") return false;
 
   if (opts.mode === "scheduled" && availability) {
     const today = startOfDay(new Date());

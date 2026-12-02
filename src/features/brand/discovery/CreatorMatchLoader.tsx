@@ -335,9 +335,9 @@ export function CreatorMatchLoader({
                   {total} {total === 1 ? "creator is" : "creators are"} ready.
                 </h2>
                 <p>
-                  Ranked by niche fit, distance, budget, audience quality and platform, within{" "}
-                  {formatKm(radius)}
-                  {center?.label ? ` of ${center.label}` : " of you"}.
+                  {result?.radiusExpanded
+                    ? `No Instant creators inside ${formatKm(radius)}${center?.label ? ` of ${center.label}` : ""}. Showing the nearest Instant-available creators instead.`
+                    : `Ranked by niche fit, distance, budget, audience quality and platform, within ${formatKm(radius)}${center?.label ? ` of ${center.label}` : " of you"}.`}
                 </p>
                 <div className="ready-result-stats">
                   <div>
