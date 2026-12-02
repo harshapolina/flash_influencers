@@ -1,7 +1,16 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { PLATFORM_FEE_RATE, formatInr } from "../../data";
 import { Icon } from "../../lib/icons";
+import { addIstDays, formatIstLabel, startOfIstDay, toIstIsoDate } from "../../lib/istDate";
 import type { BookingType, Creator } from "../../types";
+
+function scheduledDateChoices() {
+  const today = startOfIstDay();
+  return [1, 3, 7].map((offset) => {
+    const date = addIstDays(today, offset);
+    return { iso: toIstIsoDate(date), label: formatIstLabel(date) };
+  });
+}
 
 export function BookingSheet({
   creator,
@@ -23,8 +32,12 @@ export function BookingSheet({
   }) => void | Promise<void>;
   onClose: () => void;
 }) {
+  const dateChoices = useMemo(() => scheduledDateChoices(), []);
+  const todayIso = useMemo(() => toIstIsoDate(), []);
   const [deliverable, setDeliverable] = useState<"reel" | "bundle">("reel");
-  const [date, setDate] = useState(bookingType === "instant" ? "Today" : "28 Jun");
+  const [dateIso, setDateIso] = useState(
+    bookingType === "instant" ? todayIso : dateChoices[0]?.iso || todayIso,
+  );
   const [location, setLocation] = useState(creator.city || "Mumbai");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -34,6 +47,10 @@ export function BookingSheet({
   const fee = Math.round(subtotal * PLATFORM_FEE_RATE);
   const total = subtotal + fee;
   const deliverableTitle = deliverable === "reel" ? "Instagram Reel" : "Reel + 3 Stories";
+  const dateLabel =
+    bookingType === "instant"
+      ? "Today"
+      : dateChoices.find((choice) => choice.iso === dateIso)?.label || formatIstLabel(startOfIstDay());
 
   if (successId) {
     return (
@@ -114,20 +131,22 @@ export function BookingSheet({
         <div className="date-location">
           <button
             type="button"
-            onClick={() =>
-              setDate((current) =>
-                bookingType === "instant"
-                  ? "Today"
-                  : current === "28 Jun"
-                    ? "2 Jul"
-                    : "28 Jun",
-              )
-            }
+            onClick={() => {
+              if (bookingType === "instant") {
+                setDateIso(todayIso);
+                return;
+              }
+              setDateIso((current) => {
+                const index = dateChoices.findIndex((choice) => choice.iso === current);
+                const next = dateChoices[(index + 1) % dateChoices.length];
+                return next?.iso || current;
+              });
+            }}
           >
             <span>CAMPAIGN DATE</span>
             <strong>
               <Icon name="calendar" size={15} />
-              {date}
+              {dateLabel}
             </strong>
           </button>
           <button
@@ -159,7 +178,7 @@ export function BookingSheet({
               await onSuccess({
                 deliverable: deliverableTitle,
                 price: total,
-                date,
+                date: bookingType === "instant" ? todayIso : dateIso,
                 location,
                 bookingType,
                 multiplier,

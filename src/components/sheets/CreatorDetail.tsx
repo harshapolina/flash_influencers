@@ -7,13 +7,17 @@ import type { Creator } from "../../types";
 export function CreatorDetail({
   creator,
   liked,
+  saved = false,
   onLike,
+  onSave,
   onClose,
   onBook,
 }: {
   creator: Creator;
   liked: boolean;
+  saved?: boolean;
   onLike: () => void;
+  onSave?: () => void;
   onClose: () => void;
   onBook: () => void;
 }) {
@@ -25,12 +29,29 @@ export function CreatorDetail({
           <img src={creator.image} alt={creator.name} />
           <div className="detail-gradient" />
           <StatusBar />
-          <button className="detail-back" onClick={onClose}>
-            ‹
+          <button className="detail-back" type="button" onClick={onClose} aria-label="Back">
+            <Icon name="chevron" size={18} />
           </button>
-          <button className={`detail-like ${liked ? "active" : ""}`} onClick={onLike}>
-            <Icon name="heart" fill={liked} />
-          </button>
+          <div className="detail-top-actions">
+            <button
+              type="button"
+              className={`detail-like ${liked ? "active" : ""}`}
+              onClick={onLike}
+              aria-label={liked ? "Unlike" : "Like"}
+            >
+              <Icon name="heart" fill={liked} />
+            </button>
+            {onSave && (
+              <button
+                type="button"
+                className={`detail-save ${saved ? "active" : ""}`}
+                onClick={onSave}
+                aria-label={saved ? "Unsave" : "Save"}
+              >
+                <Icon name="bookmark" fill={saved} />
+              </button>
+            )}
+          </div>
           <div className="detail-name">
             <span>
               <Icon name="sparkles" size={11} />

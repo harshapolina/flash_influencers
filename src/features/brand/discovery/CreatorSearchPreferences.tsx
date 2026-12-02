@@ -60,6 +60,7 @@ export function CreatorSearchPreferences({
           </button>
         </div>
 
+        <div className="preference-scroll">
         {!advanced ? (
           <div className="quick-preferences">
             <label className="preference-field">
@@ -256,6 +257,7 @@ export function CreatorSearchPreferences({
             </strong>
             <small>You can adjust filters again on the results page.</small>
           </p>
+        </div>
         </div>
 
         <footer className="preference-actions">

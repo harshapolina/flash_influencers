@@ -80,6 +80,7 @@ function formatMoney(value: number) {
 function formatTxDate(value?: string) {
   if (!value) return "";
   return new Date(value).toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -489,6 +490,7 @@ export function CreatorEarningsScreen({
                 {tx.desc}
                 {tx.createdAt
                   ? ` · ${new Date(tx.createdAt).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
                       day: "numeric",
                       month: "short",
                     })}`

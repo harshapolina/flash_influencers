@@ -9,9 +9,12 @@ type InboxTab = "all" | "unread" | "campaigns";
 export function CreatorInbox({
   onBack,
   onOpenThread,
+  embedded = false,
 }: {
   onBack: () => void;
   onOpenThread?: (threadId: string) => void;
+  /** When true, inbox sits in the main tab shell (bottom nav visible). */
+  embedded?: boolean;
 }) {
   const [tab, setTab] = useState<InboxTab>("all");
   const [messages, setMessages] = useState<InboxMessage[]>([]);
@@ -41,17 +44,23 @@ export function CreatorInbox({
   });
 
   return (
-    <div className="screen creator-overlay-screen creator-inbox-screen">
+    <div
+      className={`screen creator-overlay-screen creator-inbox-screen ${embedded ? "creator-inbox-embedded" : ""}`}
+    >
       <StatusBar />
       <header className="creator-overlay-head">
-        <button
-          className="round-button work-back-btn"
-          type="button"
-          onClick={onBack}
-          aria-label="Back"
-        >
-          <Icon name="chevron" size={18} />
-        </button>
+        {!embedded ? (
+          <button
+            className="round-button work-back-btn"
+            type="button"
+            onClick={onBack}
+            aria-label="Back"
+          >
+            <Icon name="chevron" size={18} />
+          </button>
+        ) : (
+          <span className="earnings-ledger-spacer" />
+        )}
         <div>
           <small>CONVERSATIONS</small>
           <h1>Messages</h1>

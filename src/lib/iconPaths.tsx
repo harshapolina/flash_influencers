@@ -127,6 +127,12 @@ const iconPaths: Record<IconName, ReactNode> = {
   ),
   bookmark: <path d="M6 3h12v18l-6-4-6 4V3Z" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  mic: (
+    <>
+      <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
+      <path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8" />
+    </>
+  ),
 };
 
 export { iconPaths };

@@ -171,7 +171,7 @@ export const brandCampaigns: BrandCampaign[] = [
     brand: "The Loom",
     status: "active",
     progress: 72,
-    creatorsConfirmed: "6 of 8 creators confirmed",
+    creatorsConfirmed: "3 of 4 creators confirmed",
     due: "28 Jun",
     deliverables: "12 deliverables",
     needsAttention: "3 submissions to review",
@@ -182,7 +182,7 @@ export const brandCampaigns: BrandCampaign[] = [
     brand: "Nura Beauty",
     status: "applications",
     progress: 35,
-    creatorsConfirmed: "4 applications pending",
+    creatorsConfirmed: "2 applications pending",
     due: "02 Jul",
     deliverables: "8 deliverables",
     needsAttention: "2 responses expiring soon",
@@ -193,7 +193,7 @@ export const brandCampaigns: BrandCampaign[] = [
     brand: "The Loom",
     status: "completed",
     progress: 100,
-    creatorsConfirmed: "10 creators completed",
+    creatorsConfirmed: "4 creators completed",
     due: "12 May",
     deliverables: "20 deliverables",
   },
@@ -360,4 +360,95 @@ export function parseFollowers(label: string): number {
 
 export function formatInr(value: number): string {
   return `₹${value.toLocaleString("en-IN")}`;
+}
+
+export function formatCompactInr(value: number): string {
+  if (value >= 100000) {
+    const lakhs = value / 100000;
+    return `₹${lakhs % 1 === 0 ? lakhs.toFixed(0) : lakhs.toFixed(1)}L`;
+  }
+  if (value >= 1000) return `₹${Math.round(value / 1000)}K`;
+  return formatInr(value);
+}
+
+export function formatCompactCount(value: number): string {
+  if (value >= 1000000) {
+    const m = value / 1000000;
+    return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(2)}M`;
+  }
+  if (value >= 1000) {
+    const k = value / 1000;
+    return `${k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)}K`;
+  }
+  return value.toLocaleString("en-IN");
+}
+
+/** Single source of truth for Brand Home counts / performance mock numbers. */
+export function buildBrandHomeMetrics(creatorList: Creator[]) {
+  const pool = creatorList.length ? creatorList : creators;
+  const featured = brandCampaigns.find((c) => c.status === "active") || brandCampaigns[0];
+  const applicationsCampaign =
+    brandCampaigns.find((c) => c.status === "applications") || brandCampaigns[1];
+
+  const confirmedMatch = featured.creatorsConfirmed.match(/(\d+)\s+of\s+(\d+)/i);
+  const collaboratingCount = Math.min(
+    Number(confirmedMatch?.[1] || pool.length),
+    pool.length,
+  );
+  const assignedCreators = Number(confirmedMatch?.[2] || collaboratingCount);
+  const applicationsPending = Math.min(
+    Number(applicationsCampaign.creatorsConfirmed.match(/(\d+)/)?.[1] || 0),
+    pool.length,
+  );
+  const submissionsPending = Number(featured.needsAttention?.match(/(\d+)/)?.[1] || 0);
+  const activeCampaignCount = brandCampaigns.filter((c) => c.status === "active").length;
+
+  const collaboratingCreators = pool.slice(0, Math.max(collaboratingCount, 0));
+  const applicantCreators = pool.slice(0, Math.max(applicationsPending, 0));
+
+  const audienceReach = collaboratingCreators.reduce(
+    (sum, creator) => sum + (creator.followersCount || 0),
+    0,
+  );
+  const totalSpend = collaboratingCreators.reduce(
+    (sum, creator) => sum + (creator.priceValue || 0),
+    0,
+  );
+
+  const views = Math.round(audienceReach * 0.81);
+  const engagement = Math.round(audienceReach * 0.049);
+  const clicks = Math.round(audienceReach * 0.034);
+  const conversions = Math.max(1, Math.round(clicks * 0.065));
+  const chartHighlight = Math.round(audienceReach * 0.25);
+  const reachGrowth = 18.6;
+
+  const paymentCreator = collaboratingCreators[0] || pool[0] || creators[0];
+  const paymentDue = paymentCreator?.priceValue || 0;
+
+  // Greeting + attention list are always these 3 items.
+  const attentionItems = 3;
+
+  return {
+    featured,
+    applicationsCampaign,
+    activeCampaignCount,
+    applicationsPending,
+    submissionsPending,
+    pendingApprovals: submissionsPending,
+    assignedCreators,
+    collaboratingCount,
+    collaboratingCreators,
+    applicantCreators,
+    audienceReach,
+    totalSpend,
+    views,
+    engagement,
+    clicks,
+    conversions,
+    chartHighlight,
+    reachGrowth,
+    paymentDue,
+    paymentCreator,
+    attentionItems,
+  };
 }

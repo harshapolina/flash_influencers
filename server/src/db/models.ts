@@ -57,6 +57,22 @@ const CreatorSchema = new Schema(
       endTime: String,
       leadTime: String,
       sameDay: Boolean,
+      dayOverrides: { type: Schema.Types.Mixed, default: {} },
+      personalBlocks: [
+        {
+          id: String,
+          date: String,
+          title: String,
+          time: String,
+        },
+      ],
+      googleCalendar: {
+        connected: Boolean,
+        email: String,
+        connectedAt: String,
+        lastSyncedAt: String,
+        busyDates: [String],
+      },
     },
   },
   { versionKey: false },

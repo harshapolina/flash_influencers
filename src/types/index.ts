@@ -25,12 +25,13 @@ export type IconName =
   | "clock"
   | "camera"
   | "bookmark"
-  | "plus";
+  | "plus"
+  | "mic";
 
 export type OnboardingRole = "brand" | "creator";
 
 export type BrandTab = "Home" | "Explore" | "Campaigns" | "Inbox" | "Profile";
-export type CreatorTab = "Home" | "Opportunities" | "Work" | "Earnings" | "Profile";
+export type CreatorTab = "Home" | "Opportunities" | "Work" | "Earnings" | "Inbox";
 
 /** Secondary screens from Figma Make (`PrototypeFlowScreen`). */
 export type FlowName =
@@ -60,12 +61,32 @@ export type AppFlow = {
   role?: OnboardingRole;
 };
 
+export type AvailabilityDayOverride = "available" | "unavailable";
+
+export type PersonalAvailabilityBlock = {
+  id: string;
+  date: string;
+  title: string;
+  time?: string;
+};
+
+export type GoogleCalendarLink = {
+  connected: boolean;
+  email?: string;
+  connectedAt?: string;
+  lastSyncedAt?: string;
+  busyDates?: string[];
+};
+
 export type CreatorAvailability = {
   workingDays: number[];
   startTime: string;
   endTime: string;
   leadTime: string;
   sameDay: boolean;
+  dayOverrides?: Record<string, AvailabilityDayOverride>;
+  personalBlocks?: PersonalAvailabilityBlock[];
+  googleCalendar?: GoogleCalendarLink;
 };
 
 export type Creator = {
@@ -180,6 +201,9 @@ export type ExploreFilters = {
   niche: string;
   sort: "match" | "followers" | "price";
   savedOnly: boolean;
+  /** ISO date YYYY-MM-DD used for schedule-aware discovery */
+  freeOnDate?: string;
+  bookingMode?: "instant" | "scheduled";
 };
 
 export type WorkItem = {

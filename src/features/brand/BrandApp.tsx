@@ -13,7 +13,7 @@ import { InboxScreen } from "./InboxScreen";
 import { BottomNav, ProfileScreen } from "./screens";
 
 export function BrandApp() {
-  const { state, toggleLike, filterCreators, addBooking } = useAppStore();
+  const { state, toggleLike, toggleSaveCreator, filterCreators, addBooking } = useAppStore();
   const [tab, setTab] = useState<BrandTab>("Home");
   const [selected, setSelected] = useState<Creator | null>(null);
   const [query, setQuery] = useState("");
@@ -44,7 +44,7 @@ export function BrandApp() {
 
   return (
     <div className="stage">
-      <div className="mobile-app">
+      <div className="mobile-app brand-app">
         {tab === "Home" && (
           <BrandHomeV2
             onExplore={() => go("Explore")}
@@ -68,8 +68,12 @@ export function BrandApp() {
             query={query}
             setQuery={setQuery}
             liked={state.likedIds}
+            saved={state.savedIds}
             onLike={(id) => {
               void toggleLike(id);
+            }}
+            onSave={(id) => {
+              void toggleSaveCreator(id);
             }}
             onCreator={setSelected}
             onFilter={() => setFilterOpen(true)}
@@ -83,6 +87,19 @@ export function BrandApp() {
             onOpenFlow={openFlow}
             campaignPublished={campaignPublished}
             paymentComplete={paymentComplete}
+            onPublishCampaign={async (payload) => {
+              try {
+                await api.createCampaign({
+                  title: payload.title || "Untitled campaign",
+                  deliverables: payload.deliverables,
+                  type: "Instagram Reel",
+                  pay: payload.pay || "₹80,000",
+                });
+              } catch {
+                /* still mark published for prototype UX */
+              }
+              setCampaignPublished(true);
+            }}
           />
         )}
         {tab === "Inbox" && <InboxScreen onOpen={openFlow} />}
@@ -94,8 +111,12 @@ export function BrandApp() {
         <CreatorDetail
           creator={selected}
           liked={state.likedIds.includes(selected.id)}
+          saved={state.savedIds.includes(selected.id)}
           onLike={() => {
             void toggleLike(selected.id);
+          }}
+          onSave={() => {
+            void toggleSaveCreator(selected.id);
           }}
           onClose={() => setSelected(null)}
           onBook={() => {

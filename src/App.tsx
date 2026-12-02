@@ -16,11 +16,11 @@ function AuthGate() {
     );
   }
 
-  if (!state.onboardingDone) {
+  if (!state.user) {
     return (
       <div className="stage">
         <div className="mobile-app">
-          <FullOnboarding onFinish={completeOnboarding} />
+          <FullOnboarding initialPhase="login" onFinish={completeOnboarding} />
         </div>
       </div>
     );

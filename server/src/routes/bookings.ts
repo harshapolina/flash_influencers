@@ -4,7 +4,13 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { config } from "../config.js";
 import { store } from "../db/store.js";
-import type { Booking, CreatorAvailability } from "../db/types.js";
+import type { Booking } from "../db/types.js";
+import {
+  formatBookingLabel,
+  parseBookingDate,
+  toIsoDate,
+  validateAgainstAvailability,
+} from "../services/availability.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { hashOtp } from "../utils/crypto.js";
 import { fail, ok } from "../utils/http.js";
@@ -12,68 +18,6 @@ import { fail, ok } from "../utils/http.js";
 export const bookingsRouter = Router();
 
 bookingsRouter.use(requireAuth);
-
-function parseLeadDays(leadTime?: string) {
-  const match = (leadTime || "3 days").match(/(\d+)/);
-  return match ? Number(match[1]) : 3;
-}
-
-function weekdayNumber(date: Date) {
-  const day = date.getDay();
-  return day === 0 ? 7 : day;
-}
-
-function parseBookingDate(dateLabel: string, bookingType: string) {
-  if (bookingType === "instant") {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return today;
-  }
-  const parsed = new Date(`${dateLabel} ${new Date().getFullYear()}`);
-  if (!Number.isNaN(parsed.getTime())) {
-    parsed.setHours(0, 0, 0, 0);
-    return parsed;
-  }
-  const fallback = new Date();
-  fallback.setHours(0, 0, 0, 0);
-  return fallback;
-}
-
-function validateAgainstAvailability(
-  bookingType: "instant" | "scheduled",
-  dateLabel: string,
-  availability?: CreatorAvailability,
-  creatorAvailable?: boolean,
-) {
-  if (bookingType === "instant") {
-    if (!creatorAvailable) throw new Error("Creator is not available for instant booking");
-    if (availability && !availability.sameDay) {
-      throw new Error("Creator does not accept same-day bookings");
-    }
-    if (availability?.workingDays?.length) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (!availability.workingDays.includes(weekdayNumber(today))) {
-        throw new Error("Creator is not working today — try a scheduled booking");
-      }
-    }
-    return;
-  }
-
-  if (!availability) return;
-  const target = parseBookingDate(dateLabel, bookingType);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const lead = parseLeadDays(availability.leadTime);
-  const minDate = new Date(today);
-  minDate.setDate(minDate.getDate() + lead);
-  if (target < minDate) {
-    throw new Error(`This creator needs at least ${availability.leadTime} notice`);
-  }
-  if (availability.workingDays?.length && !availability.workingDays.includes(weekdayNumber(target))) {
-    throw new Error("Selected date is outside the creator’s working days");
-  }
-}
 
 async function bookingsForUser(userId: string, role: "brand" | "creator") {
   if (role === "brand") {
@@ -112,14 +56,14 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
 
     const creator = await store.findCreator(body.creatorId);
     if (!creator) return fail(res, new Error("Creator not found"), 404);
+    const existingBookings = await store.listBookings({ creatorId: creator.id });
+
+    const bookingDate = parseBookingDate(body.date, body.bookingType);
+    const dateIso = toIsoDate(bookingDate);
+    const dateLabel = formatBookingLabel(bookingDate);
 
     try {
-      validateAgainstAvailability(
-        body.bookingType,
-        body.date,
-        creator.availability,
-        creator.available,
-      );
+      validateAgainstAvailability(body.bookingType, dateIso, creator, existingBookings);
     } catch (error) {
       return fail(res, error, 400);
     }
@@ -134,7 +78,7 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
       creatorId: body.creatorId,
       deliverable: body.deliverable,
       price: total,
-      date: body.date,
+      date: dateIso,
       time: body.time,
       location: body.location,
       bookingType: body.bookingType,
@@ -163,7 +107,7 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
         id: nanoid(),
         userId: creator.userId,
         peerCreatorId: body.creatorId,
-        preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${body.date}${body.time ? ` · ${body.time}` : ""}.`,
+        preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${dateLabel}${body.time ? ` · ${body.time}` : ""}.`,
         campaign: `${req.user!.name} · ${body.deliverable}`,
         time: "now",
         unread: 1,
@@ -178,7 +122,7 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
         status: "Booking request",
         progress: 10,
         color: body.bookingType === "instant" ? "#ffe08a" : "#d7f28f",
-        due: body.date,
+        due: dateIso,
         bucket: "applications",
         campaignId: booking.id,
       });

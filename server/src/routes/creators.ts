@@ -1,6 +1,15 @@
 import { Router } from "express";
+import { nanoid } from "nanoid";
 import { z } from "zod";
 import { store } from "../db/store.js";
+import {
+  buildGoogleBusyDates,
+  buildMonthAgenda,
+  isCreatorFreeOnDate,
+  parseIsoDate,
+  startOfDay,
+  toIsoDate,
+} from "../services/availability.js";
 import { optionalAuth, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok } from "../utils/http.js";
 
@@ -25,12 +34,20 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
           .optional()
           .transform((v) => v === true || v === "true"),
         sort: z.enum(["match", "followers", "price"]).optional().default("match"),
+        date: z.string().optional(),
+        bookingMode: z.enum(["instant", "scheduled"]).optional(),
       })
       .parse(req.query);
 
     const prefs = req.user ? await store.getPrefs(req.user.id) : null;
     let list = await store.listCreators();
     const search = q.query.trim().toLowerCase();
+    const targetDate = q.date ? parseIsoDate(q.date) : startOfDay(new Date());
+    const mode = q.bookingMode || (q.availableOnly || q.niche === "available now" ? "instant" : undefined);
+    const allBookings =
+      q.availableOnly || q.niche === "available now" || q.date || mode
+        ? await store.listBookings()
+        : [];
 
     list = list.filter((c) => {
       if (search && !`${c.name} ${c.city} ${c.niche} ${c.handle}`.toLowerCase().includes(search)) {
@@ -49,15 +66,24 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
       ) {
         return false;
       }
-      if (q.availableOnly && !(c.available && (c.availability?.sameDay ?? true))) return false;
       if ((c.followersCount ?? 0) < q.minFollowers || (c.followersCount ?? 0) > q.maxFollowers) {
         return false;
       }
+
+      const creatorBookings = allBookings.filter((b) => b.creatorId === c.id);
+      const needsFreeCheck = Boolean(q.availableOnly || q.date || q.niche === "available now" || mode);
+      if (needsFreeCheck && targetDate) {
+        const free = isCreatorFreeOnDate(c, targetDate, creatorBookings, {
+          mode: mode === "scheduled" ? "scheduled" : "instant",
+        });
+        if (!free) return false;
+      }
+
       if (q.niche && q.niche !== "For you") {
         const niche = q.niche.toLowerCase();
         if (niche === "nearby") return ["Mumbai", "Pune"].includes(c.city || "");
         if (niche === "available now") {
-          return Boolean(c.available && (c.availability?.sameDay ?? true));
+          return isCreatorFreeOnDate(c, startOfDay(new Date()), creatorBookings, { mode: "instant" });
         }
         const tags = Array.isArray(c.tags) ? c.tags : [];
         if (
@@ -98,6 +124,38 @@ creatorsRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
+creatorsRouter.get("/me/availability-calendar", requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const q = z
+      .object({
+        month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+      })
+      .parse(req.query);
+    const creator = await store.findCreatorByUserId(req.user!.id);
+    if (!creator) return fail(res, new Error("Creator profile not found"), 404);
+    const [year, month] = (q.month || toIsoDate(new Date()).slice(0, 7)).split("-").map(Number);
+    const cursor = startOfDay(new Date(year, month - 1, 1));
+    const bookings = await store.listBookings({ creatorId: creator.id });
+    const days = buildMonthAgenda(cursor, creator.availability, bookings);
+    const openDays = days.filter((d) => d.status === "open").length;
+    const busyDays = days.filter((d) => d.status !== "open" && d.status !== "closed").length;
+    return ok(res, {
+      creator,
+      month: `${year}-${String(month).padStart(2, "0")}`,
+      days,
+      summary: {
+        openDays,
+        busyDays,
+        closedDays: days.filter((d) => d.status === "closed").length,
+        googleConnected: Boolean(creator.availability?.googleCalendar?.connected),
+      },
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
 creatorsRouter.patch("/me/availability", requireAuth, async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
@@ -109,10 +167,121 @@ creatorsRouter.patch("/me/availability", requireAuth, async (req: AuthedRequest,
         workingDays: z.array(z.number().int().min(1).max(7)).optional(),
         startTime: z.string().optional(),
         endTime: z.string().optional(),
+        dayOverrides: z.record(z.enum(["available", "unavailable"])).optional(),
+        toggleDate: z
+          .object({
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            status: z.enum(["available", "unavailable"]).optional(),
+          })
+          .optional(),
+        addPersonalBlock: z
+          .object({
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            title: z.string().min(2).max(80),
+            time: z.string().optional(),
+          })
+          .optional(),
+        removePersonalBlockId: z.string().optional(),
+        googleCalendarAction: z.enum(["connect", "disconnect", "sync"]).optional(),
       })
       .parse(req.body);
-    const creator = await store.updateCreatorAvailability(req.user!.id, body);
+
+    const existing = await store.findCreatorByUserId(req.user!.id);
+    if (!existing) return fail(res, new Error("Creator profile not found"), 404);
+
+    let dayOverrides = {
+      ...(existing.availability?.dayOverrides || {}),
+      ...(body.dayOverrides || {}),
+    };
+    if (body.toggleDate) {
+      const iso = body.toggleDate.date;
+      const date = parseIsoDate(iso);
+      const wd = date ? (date.getDay() === 0 ? 7 : date.getDay()) : 1;
+      const weeklyOpen = (existing.availability?.workingDays || [1, 2, 3, 4, 5]).includes(wd);
+      const currentlyOpen =
+        dayOverrides[iso] === "available"
+          ? true
+          : dayOverrides[iso] === "unavailable"
+            ? false
+            : weeklyOpen;
+      const next =
+        body.toggleDate.status || (currentlyOpen ? "unavailable" : "available");
+      if ((next === "available" && weeklyOpen) || (next === "unavailable" && !weeklyOpen)) {
+        const { [iso]: _removed, ...rest } = dayOverrides;
+        dayOverrides = rest;
+      } else {
+        dayOverrides = { ...dayOverrides, [iso]: next };
+      }
+    }
+
+    let personalBlocks = [...(existing.availability?.personalBlocks || [])];
+    if (body.addPersonalBlock) {
+      personalBlocks.push({
+        id: `blk_${nanoid(8)}`,
+        date: body.addPersonalBlock.date,
+        title: body.addPersonalBlock.title,
+        time: body.addPersonalBlock.time,
+      });
+      dayOverrides = { ...dayOverrides, [body.addPersonalBlock.date]: "unavailable" };
+    }
+    if (body.removePersonalBlockId) {
+      personalBlocks = personalBlocks.filter((b) => b.id !== body.removePersonalBlockId);
+    }
+
+    let googleCalendar = existing.availability?.googleCalendar;
+    if (body.googleCalendarAction === "connect") {
+      googleCalendar = {
+        connected: true,
+        email: req.user!.email,
+        connectedAt: new Date().toISOString(),
+        lastSyncedAt: new Date().toISOString(),
+        busyDates: buildGoogleBusyDates(new Date(), existing.id),
+      };
+    } else if (body.googleCalendarAction === "disconnect") {
+      googleCalendar = undefined;
+    } else if (body.googleCalendarAction === "sync") {
+      if (!googleCalendar?.connected) {
+        return fail(res, new Error("Connect Google Calendar first"), 400);
+      }
+      googleCalendar = {
+        ...googleCalendar,
+        lastSyncedAt: new Date().toISOString(),
+        busyDates: buildGoogleBusyDates(new Date(), existing.id + Math.floor(Date.now() / 60000)),
+      };
+    }
+
+    const creator = await store.updateCreatorAvailability(req.user!.id, {
+      available: body.available,
+      sameDay: body.sameDay,
+      leadTime: body.leadTime,
+      workingDays: body.workingDays,
+      startTime: body.startTime,
+      endTime: body.endTime,
+      dayOverrides,
+      personalBlocks,
+      googleCalendar: body.googleCalendarAction === "disconnect" ? null : googleCalendar,
+    });
     if (!creator) return fail(res, new Error("Creator profile not found"), 404);
+
+    // Keep onboarding schedule field in sync for profile reads.
+    const user = await store.findUserById(req.user!.id);
+    if (user) {
+      const fields = {
+        ...((user.profile?.fields as Record<string, string>) || {}),
+        "Availability:SCHEDULE": JSON.stringify({
+          workingDays: creator.availability?.workingDays,
+          startTime: creator.availability?.startTime,
+          endTime: creator.availability?.endTime,
+          leadTime: creator.availability?.leadTime,
+          sameDay: creator.availability?.sameDay,
+        }),
+      };
+      await store.updateUser(user.id, {
+        profile: { ...user.profile, fields },
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
     return ok(res, { creator });
   } catch (error) {
     return fail(res, error);

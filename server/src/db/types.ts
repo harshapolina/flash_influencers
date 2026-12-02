@@ -26,12 +26,33 @@ export type OtpRecord = {
   attempts: number;
 };
 
+export type AvailabilityDayOverride = "available" | "unavailable";
+
+export type PersonalAvailabilityBlock = {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  time?: string;
+};
+
+export type GoogleCalendarLink = {
+  connected: boolean;
+  email?: string;
+  connectedAt?: string;
+  lastSyncedAt?: string;
+  busyDates?: string[]; // YYYY-MM-DD
+};
+
 export type CreatorAvailability = {
   workingDays: number[];
   startTime: string;
   endTime: string;
   leadTime: string;
   sameDay: boolean;
+  /** Per-day overrides keyed by YYYY-MM-DD */
+  dayOverrides?: Record<string, AvailabilityDayOverride>;
+  personalBlocks?: PersonalAvailabilityBlock[];
+  googleCalendar?: GoogleCalendarLink;
 };
 
 export type CreatorProfile = {

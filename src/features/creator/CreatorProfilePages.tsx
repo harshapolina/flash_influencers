@@ -1,7 +1,11 @@
+import { useEffect, useState } from "react";
+import { api, type SocialAccount } from "../../lib/api";
 import { Icon } from "../../lib/icons";
+import type { ThemePreference } from "../../lib/preferences";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
-import type { SocialAccount } from "../../lib/api";
+import type { Creator } from "../../types";
+import { CreatorAvailabilityStudio } from "./CreatorAvailabilityStudio";
 
 export type CreatorProfilePageId =
   | "Public profile"
@@ -43,10 +47,12 @@ export function CreatorProfilePage({
   onOpenEarnings?: () => void;
   onOpenWork?: () => void;
 }) {
-  const { state, resetSession } = useAppStore();
+  const { state, resetSession, setTheme, setReduceMotion, setLocalePrefs, setTwoStepVerification } =
+    useAppStore();
   const fields = (state.user?.profile?.fields || {}) as Record<string, string>;
   const answers = (state.user?.profile?.answers || {}) as Record<string, string[]>;
   const supportEmail = "support@orbitly.app";
+  const prefs = state.preferences;
   const openSupport = (topic: string) => {
     const subject = encodeURIComponent(`Orbitly creator help · ${topic}`);
     const body = encodeURIComponent(
@@ -54,7 +60,17 @@ export function CreatorProfilePage({
     );
     window.location.href = `mailto:${supportEmail}?subject=${subject}&body=${body}`;
   };
+  const [aboutDoc, setAboutDoc] = useState<"privacy" | "terms" | null>(null);
+  const [creatorProfile, setCreatorProfile] = useState<Creator | null>(null);
+  const [appsBusy, setAppsBusy] = useState(false);
   const accounts = socialAccounts(state.user?.profile);
+  useEffect(() => {
+    if (page !== "Connected apps") return;
+    api
+      .myCreatorProfile()
+      .then((data) => setCreatorProfile(data.creator))
+      .catch(() => {});
+  }, [page]);
   const name =
     fields["Personal Information:DISPLAY NAME"] || state.user?.name || "Creator";
   const handle =
@@ -67,7 +83,6 @@ export function CreatorProfilePage({
     accounts.find((account) => account.avatar)?.avatar || state.user?.avatarUrl || "";
   const price = fields["Pricing Preferences:AMOUNT"];
   const portfolio = fields["Content Portfolio:LINK"];
-  const schedule = fields["Availability:SCHEDULE"];
   const tags = Array.from(
     new Set([...(answers["Creator Category"] || []), ...(answers["Content Categories"] || [])]),
   ).slice(0, 4);
@@ -208,25 +223,7 @@ export function CreatorProfilePage({
         </section>
       )}
 
-      {page === "Availability" && (
-        <section className="creator-page-card">
-          <h2>Booking window</h2>
-          {schedule ? (
-            <>
-              <div className="availability-pill">
-                <Icon name="calendar" size={16} />
-                <strong>Schedule saved</strong>
-              </div>
-              <p className="page-note">{schedule}</p>
-            </>
-          ) : (
-            <div className="empty-inline">
-              <h3>No availability set</h3>
-              <p>Add working days in onboarding so brands know when to book.</p>
-            </div>
-          )}
-        </section>
-      )}
+      {page === "Availability" && <CreatorAvailabilityStudio />}
 
       {page === "Verification" && (
         <section className="creator-page-card">
@@ -347,30 +344,70 @@ export function CreatorProfilePage({
               <strong>{state.user?.emailVerified ? "Yes" : "Pending"}</strong>
             </div>
           </div>
-          <p className="page-note">
-            Use Creator support if you need a password reset or to change your recovery email.
-          </p>
+          <button
+            type="button"
+            className={`creator-motion-toggle ${prefs.twoStepVerification ? "on" : ""}`}
+            onClick={() => setTwoStepVerification(!prefs.twoStepVerification)}
+          >
+            <div>
+              <strong>Two-step verification</strong>
+              <small>Require a mobile code when signing in</small>
+            </div>
+            <i>
+              <b />
+            </i>
+          </button>
+          <div className="support-actions">
+            <button type="button" onClick={() => openSupport("Password reset")}>
+              <Icon name="shield" size={16} />
+              Request password reset
+            </button>
+          </div>
         </section>
       )}
 
       {page === "Language & region" && (
         <section className="creator-page-card">
           <h2>Locale</h2>
-          <div className="settings-rows">
-            <div>
-              <span>Language</span>
-              <strong>English (India)</strong>
-            </div>
-            <div>
-              <span>Region</span>
-              <strong>{city || "India"}</strong>
-            </div>
-            <div>
-              <span>Currency</span>
-              <strong>INR (₹)</strong>
-            </div>
+          <div className="flow-form-card locale-form-card">
+            <label>
+              Language
+              <select
+                value={prefs.locale.language}
+                onChange={(e) => setLocalePrefs({ language: e.target.value })}
+              >
+                <option>English</option>
+                <option>Hindi</option>
+                <option>Marathi</option>
+                <option>Tamil</option>
+                <option>Telugu</option>
+              </select>
+            </label>
+            <label>
+              Region
+              <select
+                value={prefs.locale.region}
+                onChange={(e) => setLocalePrefs({ region: e.target.value })}
+              >
+                <option>India</option>
+                <option>Singapore</option>
+                <option>United Arab Emirates</option>
+              </select>
+            </label>
+            <label>
+              Currency
+              <select
+                value={prefs.locale.currency}
+                onChange={(e) => setLocalePrefs({ currency: e.target.value })}
+              >
+                <option value="INR">INR (₹)</option>
+                <option value="USD">USD ($)</option>
+              </select>
+            </label>
           </div>
-          <p className="page-note">Campaign pay and payouts stay in Indian Rupees for this workspace.</p>
+          <p className="page-note">
+            Location on your public profile: {city}. Locale choices are saved on this device.
+          </p>
         </section>
       )}
 
@@ -395,10 +432,39 @@ export function CreatorProfilePage({
                 <Icon name="chevron" size={15} />
               </a>
             ))}
+            <button
+              type="button"
+              disabled={appsBusy}
+              onClick={async () => {
+                setAppsBusy(true);
+                try {
+                  const connected = creatorProfile?.availability?.googleCalendar?.connected;
+                  const { creator } = await api.updateMyAvailability({
+                    googleCalendarAction: connected ? "disconnect" : "connect",
+                  });
+                  setCreatorProfile(creator);
+                } finally {
+                  setAppsBusy(false);
+                }
+              }}
+            >
+              <span>
+                <Icon name="calendar" size={17} />
+              </span>
+              <div className="profile-social-copy">
+                <strong>Google Calendar</strong>
+                <small>
+                  {creatorProfile?.availability?.googleCalendar?.connected
+                    ? `${creatorProfile.availability.googleCalendar.email || "Connected"} · tap to disconnect`
+                    : "Connect to block busy days automatically"}
+                </small>
+              </div>
+              <b>{creatorProfile?.availability?.googleCalendar?.connected ? "ON" : "ADD"}</b>
+            </button>
             {!accounts.length && (
               <div className="empty-inline">
-                <h3>No apps connected</h3>
-                <p>Connect Instagram or YouTube from Social accounts.</p>
+                <h3>Social apps</h3>
+                <p>Connect Instagram or YouTube from Social accounts. Calendar sync lives here too.</p>
               </div>
             )}
           </div>
@@ -409,20 +475,38 @@ export function CreatorProfilePage({
         <section className="creator-page-card">
           <h2>Display</h2>
           <div className="appearance-options creator-appearance-options">
-            <button type="button" className="active">
-              <strong>System</strong>
-              <small>Match device</small>
-            </button>
-            <button type="button">
-              <strong>Light</strong>
-              <small>Orbitly default</small>
-            </button>
-            <button type="button" disabled>
-              <strong>Dark</strong>
-              <small>Coming soon</small>
-            </button>
+            {(["System", "Light", "Dark"] as ThemePreference[]).map((theme) => (
+              <button
+                key={theme}
+                type="button"
+                className={prefs.theme === theme ? "active" : ""}
+                onClick={() => setTheme(theme)}
+              >
+                <strong>{theme}</strong>
+                <small>
+                  {theme === "System"
+                    ? "Match device"
+                    : theme === "Light"
+                      ? "Orbitly default"
+                      : "Dim for night"}
+                </small>
+              </button>
+            ))}
           </div>
-          <p className="page-note">Creator surfaces currently use the light Orbitly theme.</p>
+          <button
+            type="button"
+            className={`creator-motion-toggle ${prefs.reduceMotion ? "on" : ""}`}
+            onClick={() => setReduceMotion(!prefs.reduceMotion)}
+          >
+            <div>
+              <strong>Reduce motion</strong>
+              <small>Minimize non-essential animation</small>
+            </div>
+            <i>
+              <b />
+            </i>
+          </button>
+          <p className="page-note">Theme applies across Orbitly on this device and is saved locally.</p>
         </section>
       )}
 
@@ -438,16 +522,44 @@ export function CreatorProfilePage({
               <strong>Orbitly Creator</strong>
             </div>
             <div>
+              <span>Version</span>
+              <strong>1.0.0</strong>
+            </div>
+            <div>
               <span>Support</span>
               <strong>{supportEmail}</strong>
             </div>
           </div>
           <div className="support-actions">
+            <button
+              type="button"
+              onClick={() => setAboutDoc(aboutDoc === "privacy" ? null : "privacy")}
+            >
+              <Icon name="shield" size={16} />
+              Privacy policy
+            </button>
+            <button
+              type="button"
+              onClick={() => setAboutDoc(aboutDoc === "terms" ? null : "terms")}
+            >
+              <Icon name="link" size={16} />
+              Terms of service
+            </button>
             <button type="button" onClick={() => openSupport("About Orbitly")}>
               <Icon name="message" size={16} />
               Contact support
             </button>
           </div>
+          {aboutDoc && (
+            <article className="about-policy-panel creator-about-policy">
+              <h3>{aboutDoc === "privacy" ? "Privacy policy" : "Terms of service"}</h3>
+              <p>
+                {aboutDoc === "privacy"
+                  ? "Orbitly stores account, campaign, and messaging data to run collaborations. We do not sell personal data. Request export or deletion via support@orbitly.app."
+                  : "By using Orbitly you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
+              </p>
+            </article>
+          )}
         </section>
       )}
     </div>

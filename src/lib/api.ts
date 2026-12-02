@@ -160,11 +160,36 @@ export const api = {
     workingDays?: number[];
     startTime?: string;
     endTime?: string;
+    dayOverrides?: Record<string, "available" | "unavailable">;
+    toggleDate?: { date: string; status?: "available" | "unavailable" };
+    addPersonalBlock?: { date: string; title: string; time?: string };
+    removePersonalBlockId?: string;
+    googleCalendarAction?: "connect" | "disconnect" | "sync";
   }) =>
     request<{ creator: import("../types").Creator }>("/creators/me/availability", {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  myAvailabilityCalendar: (month?: string) => {
+    const qs = month ? `?month=${encodeURIComponent(month)}` : "";
+    return request<{
+      creator: import("../types").Creator;
+      month: string;
+      days: Array<{
+        date: string;
+        status: "open" | "closed" | "booked" | "google" | "personal";
+        label: string;
+        bookings: Array<{ id: string; title: string; time?: string; brand?: string }>;
+        personal: Array<{ id: string; title: string; time?: string }>;
+      }>;
+      summary: {
+        openDays: number;
+        busyDays: number;
+        closedDays: number;
+        googleConnected: boolean;
+      };
+    }>(`/creators/me/availability-calendar${qs}`);
+  },
   listCampaigns: (params: Record<string, string | number | boolean> = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => qs.set(k, String(v)));

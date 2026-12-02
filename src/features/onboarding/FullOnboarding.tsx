@@ -33,8 +33,10 @@ export function FullOnboarding({
   const [otpHint, setOtpHint] = useState("");
   const [otpSeconds, setOtpSeconds] = useState(300);
   const [agreed, setAgreed] = useState(true);
+  const [rememberLogin, setRememberLogin] = useState(true);
   const [introSlide, setIntroSlide] = useState(0);
   const [verifyChannel, setVerifyChannel] = useState<"email" | "phone">("email");
+  const loginOnly = initialPhase === "login";
   const steps = role === "brand" ? brandSteps : creatorSteps;
   const current = steps[step];
 
@@ -217,7 +219,7 @@ export function FullOnboarding({
         setError("Choose Brand or Creator, then tap Google again.");
         return;
       }
-      if (phase === "login") return;
+      if (phase === "login" || loginOnly) return;
       if (result && "onboardingDone" in result && !result.onboardingDone) {
         setPhase("role");
         setStep(0);
@@ -235,7 +237,7 @@ export function FullOnboarding({
     try {
       const user = await login(email.trim(), password, role);
       if (!user) throw new Error("Login succeeded but no user was returned");
-      if (user.onboardingDone) return;
+      if (user.onboardingDone || loginOnly) return;
       setEmail(user.email || email.trim());
       setFullName(user.name || "");
       setRole(user.role || role);
@@ -263,6 +265,7 @@ export function FullOnboarding({
 
   const back = () => {
     if (phase === "login") {
+      if (loginOnly) return;
       setPhase("common");
       setStep(2);
       return;
@@ -279,93 +282,124 @@ export function FullOnboarding({
 
   if (phase === "login") {
     return (
-      <CommonShell
-        title="Log in"
-        subtitle="Choose Brand or Creator, then continue to your dashboard."
-        step={1}
-        back={back}
-      >
-        <div className="login-role-toggle" role="tablist" aria-label="Account type">
-          <button
-            type="button"
-            className={role === "brand" ? "active" : ""}
-            disabled={busy}
-            onClick={() => setRole("brand")}
-          >
-            Brand
-          </button>
-          <button
-            type="button"
-            className={role === "creator" ? "active" : ""}
-            disabled={busy}
-            onClick={() => setRole("creator")}
-          >
-            Creator
-          </button>
-        </div>
-        <div className="flow-form">
-          <label>
-            EMAIL ADDRESS
-            <div>
-              <Icon name="message" size={17} />
-              <input
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={role === "brand" ? "neha@theloom.in" : "aarohi@orbitly.app"}
-                autoComplete="email"
-                inputMode="email"
-              />
-            </div>
-          </label>
-          <label>
-            PASSWORD
-            <div>
-              <Icon name="shield" size={17} />
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-              <button type="button" onClick={() => setShowPassword(!showPassword)}>
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-          </label>
-        </div>
-        {error && <p className="flow-error">{error}</p>}
-        <button
-          className="flow-primary common-action"
-          disabled={busy || !email || !password}
-          onClick={submitLogin}
-        >
-          {busy ? "Logging in…" : `Log in as ${role === "brand" ? "Brand" : "Creator"}`}{" "}
-          <Icon name="arrow" size={17} />
-        </button>
-        <div className="social-divider">
-          <span>or continue with</span>
-        </div>
-        <div className="social-buttons">
-          <button type="button" disabled={busy} onClick={continueWithGoogle}>
-            <span className="social-google-mark" aria-hidden>
-              G
-            </span>
-            Google
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              setError("Apple Sign-In needs an Apple Developer account. Use Google or email for now.")
+      <div className="flow-screen orbitly-login-screen">
+        <section className="orbitly-login-hero">
+          <StatusBar />
+          <img src="/orbitly-login-hero.webp" alt="Creator preparing content in a studio" />
+          <div className="orbitly-login-hero-copy">
+            <strong>Orbitly.</strong>
+            <p>
+              Partnerships that move.
+              <br />
+              Built around people.
+            </p>
+          </div>
+          {!loginOnly && (
+            <button type="button" onClick={back} aria-label="Return to onboarding">
+              ‹
+            </button>
+          )}
+        </section>
+        <form
+          className="orbitly-login-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!email.trim() || !password.trim()) {
+              setError("Enter your email and password to continue.");
+              return;
             }
-          >
-            <span className="social-apple-mark" aria-hidden>
-              ⌘
-            </span>
-            Apple
+            void submitLogin();
+          }}
+        >
+          <header>
+            <span>WELCOME BACK</span>
+            <h1>Sign in to Orbitly</h1>
+            <p>Continue managing your campaigns, creators, and collaborations.</p>
+          </header>
+          <div className="login-role-toggle" role="tablist" aria-label="Account type">
+            <button
+              type="button"
+              className={role === "brand" ? "active" : ""}
+              disabled={busy}
+              onClick={() => setRole("brand")}
+            >
+              Brand
+            </button>
+            <button
+              type="button"
+              className={role === "creator" ? "active" : ""}
+              disabled={busy}
+              onClick={() => setRole("creator")}
+            >
+              Influencer
+            </button>
+          </div>
+          <label className="orbitly-login-field">
+            <Icon name="message" size={19} />
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Email address"
+              autoComplete="email"
+            />
+          </label>
+          <label className="orbitly-login-field">
+            <Icon name="shield" size={19} />
+            <input
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Password"
+              autoComplete="current-password"
+            />
+            <button type="button" onClick={() => setShowPassword((visible) => !visible)}>
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </label>
+          <div className="orbitly-login-options">
+            <button
+              type="button"
+              className={rememberLogin ? "selected" : ""}
+              onClick={() => setRememberLogin((value) => !value)}
+            >
+              <i>{rememberLogin && <Icon name="check" size={11} />}</i>
+              Keep me signed in
+            </button>
+            <button type="button" onClick={() => setError("Password reset instructions are ready to send.")}>
+              Forgot password?
+            </button>
+          </div>
+          {error && <div className="orbitly-login-notice">{error}</div>}
+          <button className="orbitly-login-submit" type="submit" disabled={busy}>
+            {busy ? "Logging in…" : "Log in"} <Icon name="arrow" size={17} />
           </button>
-        </div>
-      </CommonShell>
+          <div className="orbitly-login-divider">
+            <i />
+            <span>Or continue with</span>
+            <i />
+          </div>
+          <div className="orbitly-login-socials">
+            <button type="button" disabled={busy} onClick={() => void continueWithGoogle()}>
+              <span className="google">G</span> Google
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                setError("Apple Sign-In needs an Apple Developer account. Use Google or email for now.")
+              }
+            >
+              <span className="apple">A</span> Apple
+            </button>
+          </div>
+          {!loginOnly && (
+            <button className="orbitly-login-signup" type="button" onClick={back}>
+              Don’t have an account? <b>Sign up</b>
+            </button>
+          )}
+        </form>
+      </div>
     );
   }
 
@@ -2334,7 +2368,7 @@ function AudienceInformation({
         </header>
         <div>
           <button type="button">
-            <i style={{ background: "#dfff4f" }}>
+            <i style={{ background: "#5cbcf0" }}>
               <Icon name="pin" size={13} />
             </i>
             <span>

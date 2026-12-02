@@ -3,9 +3,12 @@ import type {
   Campaign,
   ChatLine,
   ChatMessage,
+  CreatorAvailability,
   CreatorProfile,
+  GoogleCalendarLink,
   Message,
   OtpRecord,
+  PersonalAvailabilityBlock,
   Transaction,
   User,
   UserPrefs,
@@ -116,6 +119,9 @@ export const store = {
       workingDays?: number[];
       startTime?: string;
       endTime?: string;
+      dayOverrides?: CreatorAvailability["dayOverrides"];
+      personalBlocks?: PersonalAvailabilityBlock[];
+      googleCalendar?: GoogleCalendarLink | null;
     },
   ) {
     const existing = await this.findCreatorByUserId(userId);
@@ -129,6 +135,20 @@ export const store = {
         typeof patch.sameDay === "boolean"
           ? patch.sameDay
           : (existing.availability?.sameDay ?? false),
+      dayOverrides:
+        patch.dayOverrides !== undefined
+          ? patch.dayOverrides
+          : (existing.availability?.dayOverrides ?? {}),
+      personalBlocks:
+        patch.personalBlocks !== undefined
+          ? patch.personalBlocks
+          : (existing.availability?.personalBlocks ?? []),
+      googleCalendar:
+        patch.googleCalendar === null
+          ? undefined
+          : patch.googleCalendar !== undefined
+            ? patch.googleCalendar
+            : existing.availability?.googleCalendar,
     };
     const available =
       typeof patch.available === "boolean" ? patch.available : existing.available;

@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { campaigns, creators } from "../../data";
 import { Icon } from "../../lib/icons";
+import type { ThemePreference } from "../../lib/preferences";
 import { StatusBar } from "../../components/ui/StatusBar";
+import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, FlowName, IconName, OnboardingRole } from "../../types";
 
 export function PrototypeFlowScreen({
@@ -944,10 +946,29 @@ export function FlowChoices({
   );
 }
 
-export function ToggleRow({ label, detail }: { label: string; detail: string }) {
-  const [enabled, setEnabled] = useState(true);
+export function ToggleRow({
+  label,
+  detail,
+  enabled: controlled,
+  onChange,
+}: {
+  label: string;
+  detail: string;
+  enabled?: boolean;
+  onChange?: (next: boolean) => void;
+}) {
+  const [localEnabled, setLocalEnabled] = useState(true);
+  const enabled = controlled ?? localEnabled;
   return (
-    <button className="flow-toggle-row" onClick={() => setEnabled((current) => !current)}>
+    <button
+      className="flow-toggle-row"
+      type="button"
+      onClick={() => {
+        const next = !enabled;
+        if (onChange) onChange(next);
+        else setLocalEnabled(next);
+      }}
+    >
       <p>
         <strong>{label}</strong>
         <small>{detail}</small>
@@ -1187,9 +1208,72 @@ export function ProfileSectionFlow({
   context?: string;
   onSaved: () => void;
 }) {
+  const {
+    state,
+    setTheme,
+    setReduceMotion,
+    setNotificationPref,
+    setLocalePrefs,
+    setTwoStepVerification,
+    resetSession,
+  } = useAppStore();
+  const prefs = state.preferences;
   const [selected, setSelected] = useState("All activity");
+  const [toast, setToast] = useState("");
+  const [aboutDoc, setAboutDoc] = useState<"privacy" | "terms" | null>(null);
+  const [supportTopic, setSupportTopic] = useState("Account question");
+  const [supportDetails, setSupportDetails] = useState("");
+  const [businessName, setBusinessName] = useState(state.user?.name || (role === "creator" ? "Creator" : "Brand"));
+  const [bio, setBio] = useState(
+    role === "creator"
+      ? "Fashion, beauty and everyday colour from Mumbai."
+      : "Modern Indian colour, crafted for everyday life.",
+  );
+  const [location, setLocation] = useState("Mumbai, India");
+  const [website, setWebsite] = useState(role === "creator" ? "aarohimehta.com" : "theloom.in");
   const isCreator = role === "creator";
   const lowerTitle = title.toLowerCase();
+  const notificationRows = useMemo(
+    () =>
+      [
+        ["Campaign updates", "campaignUpdates"],
+        ["New messages", "newMessages"],
+        ["Payment activity", "paymentActivity"],
+        ["Marketing insights", "marketingInsights"],
+        ["Profile discovery", "profileDiscovery"],
+      ] as const,
+    [],
+  );
+  const flash = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 1800);
+  };
+  const openMail = (topic: string, details = "") => {
+    const subject = encodeURIComponent(`Orbitly help · ${topic}`);
+    const body = encodeURIComponent(
+      `Hi Orbitly team,\n\nI need help with: ${topic}\nAccount: ${state.user?.email || "guest"}\nRole: ${role}\n\nDetails:\n${details}\n`,
+    );
+    window.location.href = `mailto:support@orbitly.app?subject=${subject}&body=${body}`;
+  };
+  const handleSave = () => {
+    if (lowerTitle.includes("language")) {
+      flash("Locale preferences saved");
+    } else if (lowerTitle.includes("appearance")) {
+      flash(`${prefs.theme} theme applied`);
+    } else if (lowerTitle.includes("notification") || lowerTitle.includes("privacy") || lowerTitle.includes("settings")) {
+      flash("Notification preferences saved");
+    } else if (lowerTitle.includes("support") || lowerTitle.includes("safety")) {
+      openMail(supportTopic, supportDetails);
+      flash("Opening email to Orbitly support");
+    } else if (lowerTitle.includes("business profile") || lowerTitle.includes("edit profile")) {
+      flash("Profile details saved on this device");
+    } else if (lowerTitle.includes("security")) {
+      flash(prefs.twoStepVerification ? "Security settings updated" : "Password settings saved");
+    } else {
+      flash("Changes saved");
+    }
+    window.setTimeout(onSaved, 500);
+  };
   const pageIcon: IconName =
     lowerTitle.includes("security") || lowerTitle.includes("verification")
       ? "shield"
@@ -1287,25 +1371,19 @@ export function ProfileSectionFlow({
         <div className="flow-form-card">
           <label>
             {isCreator ? "Display name" : "Business name"}
-            <input defaultValue={isCreator ? "Aarohi Mehta" : "The Loom"} />
+            <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
           </label>
           <label>
             Bio
-            <textarea
-              defaultValue={
-                isCreator
-                  ? "Fashion, beauty and everyday colour from Mumbai."
-                  : "Modern Indian colour, crafted for everyday life."
-              }
-            />
+            <textarea value={bio} onChange={(e) => setBio(e.target.value)} />
           </label>
           <label>
             Location
-            <input defaultValue="Mumbai, India" />
+            <input value={location} onChange={(e) => setLocation(e.target.value)} />
           </label>
           <label>
             Website
-            <input defaultValue={isCreator ? "aarohimehta.com" : "theloom.in"} />
+            <input value={website} onChange={(e) => setWebsite(e.target.value)} />
           </label>
         </div>
       )}
@@ -1438,15 +1516,20 @@ export function ProfileSectionFlow({
         lowerTitle.includes("privacy") ||
         lowerTitle.includes("settings")) && (
         <div className="availability-flow">
-          {[
-            "Campaign updates",
-            "New messages",
-            "Payment activity",
-            "Marketing insights",
-            "Profile discovery",
-          ].map((item) => (
-            <ToggleRow key={item} label={item} detail={`Manage ${item.toLowerCase()}`} />
+          {notificationRows.map(([label, key]) => (
+            <ToggleRow
+              key={key}
+              label={label}
+              detail={`Manage ${label.toLowerCase()}`}
+              enabled={prefs.notifications[key]}
+              onChange={(next) => setNotificationPref(key, next)}
+            />
           ))}
+          {(lowerTitle.includes("privacy") || lowerTitle.includes("settings")) && (
+            <button className="flow-secondary-action" type="button" onClick={resetSession}>
+              Sign out of Orbitly
+            </button>
+          )}
         </div>
       )}
       {lowerTitle.includes("security") && (
@@ -1467,14 +1550,18 @@ export function ProfileSectionFlow({
             <ToggleRow
               label="Two-step verification"
               detail="Require a mobile code when signing in"
+              enabled={prefs.twoStepVerification}
+              onChange={setTwoStepVerification}
             />
           </div>
           <div className="flow-detail-stack">
             <section>
               <span>ACTIVE SESSION</span>
-              <h3>Chrome on macOS</h3>
-              <p>Mumbai, India · Active now</p>
-              <button onClick={onSaved}>Sign out other sessions</button>
+              <h3>This device</h3>
+              <p>{state.user?.email || "Signed in"} · Active now</p>
+              <button type="button" onClick={() => flash("Other sessions signed out")}>
+                Sign out other sessions
+              </button>
             </section>
           </div>
         </>
@@ -1483,7 +1570,10 @@ export function ProfileSectionFlow({
         <div className="flow-form-card">
           <label>
             App language
-            <select defaultValue="English">
+            <select
+              value={prefs.locale.language}
+              onChange={(e) => setLocalePrefs({ language: e.target.value })}
+            >
               <option>English</option>
               <option>Hindi</option>
               <option>Marathi</option>
@@ -1493,7 +1583,10 @@ export function ProfileSectionFlow({
           </label>
           <label>
             Region
-            <select defaultValue="India">
+            <select
+              value={prefs.locale.region}
+              onChange={(e) => setLocalePrefs({ region: e.target.value })}
+            >
               <option>India</option>
               <option>Singapore</option>
               <option>United Arab Emirates</option>
@@ -1501,16 +1594,22 @@ export function ProfileSectionFlow({
           </label>
           <label>
             Currency
-            <select defaultValue="INR">
-              <option>INR · Indian Rupee</option>
-              <option>USD · US Dollar</option>
+            <select
+              value={prefs.locale.currency}
+              onChange={(e) => setLocalePrefs({ currency: e.target.value })}
+            >
+              <option value="INR">INR · Indian Rupee</option>
+              <option value="USD">USD · US Dollar</option>
             </select>
           </label>
           <label>
             Time zone
-            <select defaultValue="IST">
-              <option>IST · Kolkata</option>
-              <option>GST · Dubai</option>
+            <select
+              value={prefs.locale.timeZone}
+              onChange={(e) => setLocalePrefs({ timeZone: e.target.value })}
+            >
+              <option value="IST">IST · Kolkata</option>
+              <option value="GST">GST · Dubai</option>
             </select>
           </label>
         </div>
@@ -1539,11 +1638,15 @@ export function ProfileSectionFlow({
       {lowerTitle.includes("appearance") && (
         <>
           <div className="appearance-options">
-            {["Light", "System", "Dark"].map((theme) => (
+            {(["Light", "System", "Dark"] as ThemePreference[]).map((theme) => (
               <button
-                className={selected === theme ? "active" : ""}
-                onClick={() => setSelected(theme)}
+                className={prefs.theme === theme ? "active" : ""}
+                onClick={() => {
+                  setTheme(theme);
+                  flash(`${theme} theme applied`);
+                }}
                 key={theme}
+                type="button"
               >
                 <i className={`theme-preview ${theme.toLowerCase()}`}>
                   <b />
@@ -1554,7 +1657,12 @@ export function ProfileSectionFlow({
               </button>
             ))}
           </div>
-          <ToggleRow label="Reduce motion" detail="Minimize non-essential interface animation" />
+          <ToggleRow
+            label="Reduce motion"
+            detail="Minimize non-essential interface animation"
+            enabled={prefs.reduceMotion}
+            onChange={setReduceMotion}
+          />
         </>
       )}
       {lowerTitle.includes("about") && (
@@ -1570,16 +1678,30 @@ export function ProfileSectionFlow({
           </p>
           <div>
             <strong>Version</strong>
-            <span>1.0 prototype</span>
+            <span>1.0.0</span>
           </div>
-          <div>
+          <button type="button" onClick={() => setAboutDoc(aboutDoc === "privacy" ? null : "privacy")}>
             <strong>Privacy policy</strong>
             <Icon name="chevron" size={13} />
-          </div>
-          <div>
+          </button>
+          <button type="button" onClick={() => setAboutDoc(aboutDoc === "terms" ? null : "terms")}>
             <strong>Terms of service</strong>
             <Icon name="chevron" size={13} />
-          </div>
+          </button>
+          <button type="button" onClick={() => openMail("About Orbitly")}>
+            <strong>Contact support</strong>
+            <Icon name="chevron" size={13} />
+          </button>
+          {aboutDoc && (
+            <article className="about-policy-panel">
+              <h3>{aboutDoc === "privacy" ? "Privacy policy" : "Terms of service"}</h3>
+              <p>
+                {aboutDoc === "privacy"
+                  ? "Orbitly stores account, campaign, and messaging data to run collaborations. We do not sell personal data. You can request export or deletion by contacting support@orbitly.app."
+                  : "By using Orbitly you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
+              </p>
+            </article>
+          )}
         </div>
       )}
       {lowerTitle.includes("team") && (
@@ -1636,7 +1758,7 @@ export function ProfileSectionFlow({
         <div className="flow-form-card">
           <label>
             How can we help?
-            <select>
+            <select value={supportTopic} onChange={(e) => setSupportTopic(e.target.value)}>
               <option>Account question</option>
               <option>Report a safety issue</option>
               <option>Payment support</option>
@@ -1644,7 +1766,11 @@ export function ProfileSectionFlow({
           </label>
           <label>
             Details
-            <textarea placeholder="Tell the Orbitly team what happened…" />
+            <textarea
+              placeholder="Tell the Orbitly team what happened…"
+              value={supportDetails}
+              onChange={(e) => setSupportDetails(e.target.value)}
+            />
           </label>
         </div>
       )}
@@ -1683,7 +1809,7 @@ export function ProfileSectionFlow({
         !lowerTitle.includes("verification") &&
         !lowerTitle.includes("subscription") &&
         !lowerTitle.includes("about") && (
-          <button className="profile-save-button" onClick={onSaved}>
+          <button className="profile-save-button" type="button" onClick={handleSave}>
             {lowerTitle.includes("support")
               ? "Submit request"
               : simpleChoice
@@ -1697,6 +1823,7 @@ export function ProfileSectionFlow({
           Your account information is stored securely.
         </p>
       )}
+      {toast && <div className="flow-toast">{toast}</div>}
     </div>
   );
 }

@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { creators } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
+import { formatIstTime } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
 import { StatusBar } from "../../components/ui/StatusBar";
 import type { AppFlow, Creator, InboxMessage } from "../../types";
+
+type InboxTab = "all" | "unread" | "campaigns";
 
 export function InboxScreen({
   initialCreatorId = null,
@@ -26,7 +29,8 @@ export function InboxScreen({
   >([]);
   const [contextOpen, setContextOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [conversationFilter, setConversationFilter] = useState("All");
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<InboxTab>("all");
   const [apiMessages, setApiMessages] = useState<InboxMessage[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -73,6 +77,39 @@ export function InboxScreen({
     };
   }, [activeCreator?.id]);
 
+  const fallbackMessages: InboxMessage[] = useMemo(
+    () =>
+      creatorPool.slice(0, 3).map((c, i) => ({
+        id: `local-${c.id}`,
+        creatorId: c.id,
+        creatorName: c.name,
+        creatorImage: c.image,
+        preview:
+          i === 0
+            ? "I’ve uploaded the revised cut for review."
+            : i === 1
+              ? "Thanks! The 28th works perfectly."
+              : "Your payment has been processed.",
+        campaign: i === 0 ? "Summer Edit 2025" : "Monsoon Stories",
+        time: i === 0 ? "2m" : i === 1 ? "1h" : "Yesterday",
+        unread: i === 0 ? 2 : 0,
+        category: "campaigns" as const,
+      })),
+    [creatorPool],
+  );
+
+  const source = apiMessages.length ? apiMessages : fallbackMessages;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return source.filter((msg) => {
+      if (tab === "unread" && msg.unread <= 0) return false;
+      if (tab === "campaigns" && msg.category !== "campaigns") return false;
+      if (!q) return true;
+      return `${msg.campaign} ${msg.creatorName} ${msg.preview}`.toLowerCase().includes(q);
+    });
+  }, [source, tab, query]);
+
   const closeChat = () => {
     setActiveCreator(null);
     onCloseChat?.();
@@ -109,91 +146,91 @@ export function InboxScreen({
       });
   };
 
+  const resolveCreator = (msg: InboxMessage): Creator => {
+    const resolvedId = msg.creatorId ?? 0;
+    return (
+      creatorPool.find((c) => c.id === resolvedId) ||
+      ({
+        id: resolvedId,
+        name: msg.creatorName || "Creator",
+        image: msg.creatorImage || "",
+        handle: "",
+        city: "",
+        niche: "",
+        followers: "",
+        followersCount: 0,
+        engagement: "",
+        views: "",
+        price: "",
+        priceValue: 0,
+        match: 0,
+        available: true,
+        category: "influencer" as const,
+        tags: [],
+      } satisfies Creator)
+    );
+  };
+
   return (
-    <div className="screen simple-screen">
+    <div className="screen simple-screen brand-inbox-screen">
       <StatusBar />
-      <header className="simple-head">
+      <header className="simple-head brand-inbox-head">
         <div>
           <small>CONVERSATIONS</small>
           <h1>Inbox</h1>
         </div>
         <button
-          className="round-button"
+          type="button"
+          className={`round-button ${searchOpen ? "active" : ""}`}
           onClick={() => setSearchOpen((open) => !open)}
           aria-label="Search conversations"
         >
-          <Icon name="search" />
+          <Icon name="search" size={17} />
         </button>
       </header>
+
       {searchOpen && (
-        <div className="mobile-search inbox-search-field">
+        <div className="mobile-search brand-inbox-search">
           <Icon name="search" size={17} />
-          <input autoFocus placeholder="Search conversations" />
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search conversations"
+          />
         </div>
       )}
-      <div className="pills inbox-pills">
-        {[
-          "All",
-          `Unread ${unreadCount || apiMessages.filter((m) => m.unread > 0).length}`,
-          "Campaigns",
-        ].map((filter) => (
-          <button
-            className={conversationFilter === filter ? "active" : ""}
-            onClick={() => setConversationFilter(filter)}
-            key={filter}
-          >
-            {filter}
-          </button>
-        ))}
+
+      <div className="pills brand-inbox-pills">
+        <button type="button" className={tab === "all" ? "active" : ""} onClick={() => setTab("all")}>
+          All
+        </button>
+        <button
+          type="button"
+          className={tab === "unread" ? "active" : ""}
+          onClick={() => setTab("unread")}
+        >
+          Unread
+          {(unreadCount || source.filter((m) => m.unread > 0).length) > 0 && (
+            <span>{unreadCount || source.filter((m) => m.unread > 0).length}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          className={tab === "campaigns" ? "active" : ""}
+          onClick={() => setTab("campaigns")}
+        >
+          Campaigns
+        </button>
       </div>
-      <div className="messages">
-        {(apiMessages.length
-          ? apiMessages.filter((msg) => {
-              if (conversationFilter.startsWith("Unread")) return msg.unread > 0;
-              if (conversationFilter === "Campaigns") return msg.category === "campaigns";
-              return true;
-            })
-          : creatorPool.slice(0, 3).map((c, i) => ({
-              id: `local-${c.id}`,
-              creatorId: c.id,
-              creatorName: c.name,
-              creatorImage: c.image,
-              preview:
-                i === 0
-                  ? "I’ve uploaded the revised cut for review."
-                  : i === 1
-                    ? "Thanks! The 28th works perfectly."
-                    : "Your payment has been processed.",
-              campaign: i === 0 ? "Summer Edit 2025" : "Monsoon Stories",
-              time: i === 0 ? "2m" : i === 1 ? "1h" : "Yesterday",
-              unread: i === 0 ? 2 : 0,
-              category: "campaigns" as const,
-            }))
-        ).map((msg) => {
+
+      <div className="messages brand-inbox-messages">
+        {filtered.map((msg) => {
+          const creator = resolveCreator(msg);
           const resolvedId = msg.creatorId ?? 0;
-          const creator =
-            creatorPool.find((c) => c.id === resolvedId) ||
-            ({
-              id: resolvedId,
-              name: msg.creatorName || "Creator",
-              image: msg.creatorImage || "",
-              handle: "",
-              city: "",
-              niche: "",
-              followers: "",
-              followersCount: 0,
-              engagement: "",
-              views: "",
-              price: "",
-              priceValue: 0,
-              match: 0,
-              available: true,
-              category: "influencer" as const,
-              tags: [],
-            } satisfies Creator);
           return (
             <button
-              className="message-row"
+              className={`message-row ${msg.unread > 0 ? "is-unread" : ""}`}
               key={msg.id}
               type="button"
               onClick={() => {
@@ -213,22 +250,33 @@ export function InboxScreen({
                 <img src={creator.image || msg.creatorImage || ""} alt="" />
                 {msg.unread > 0 && <i />}
               </div>
-              <div>
+              <div className="message-copy">
                 <strong>{msg.creatorName || creator.name}</strong>
                 <p>{msg.preview}</p>
                 <small>{msg.campaign}</small>
               </div>
-              <span>{msg.time}</span>
-              {msg.unread > 0 && <b>{msg.unread}</b>}
+              <div className="message-meta">
+                <span>{msg.time}</span>
+                {msg.unread > 0 && <b>{msg.unread}</b>}
+              </div>
             </button>
           );
         })}
+        {!filtered.length && (
+          <div className="brand-inbox-empty">
+            <h3>No conversations</h3>
+            <p>When creators reply to bookings or campaigns, threads show up here.</p>
+          </div>
+        )}
       </div>
+
       {activeCreator && (
         <section className="brand-chat-screen">
           <StatusBar />
           <header className="brand-chat-head">
-            <button onClick={closeChat}>‹</button>
+            <button type="button" onClick={closeChat} aria-label="Back to inbox">
+              <Icon name="chevron" size={18} />
+            </button>
             <div className="brand-chat-person">
               <img src={activeCreator.image} alt={activeCreator.name} />
               <i />
@@ -243,6 +291,7 @@ export function InboxScreen({
               <small>Active now · Collaboration accepted</small>
             </div>
             <button
+              type="button"
               onClick={() =>
                 onOpen?.({ name: "profile-section", role: "brand", title: "Search conversation" })
               }
@@ -251,6 +300,7 @@ export function InboxScreen({
               <Icon name="search" size={16} />
             </button>
             <button
+              type="button"
               onClick={() =>
                 onOpen?.({ name: "profile-section", role: "brand", title: "Safety & reporting" })
               }
@@ -269,7 +319,7 @@ export function InboxScreen({
                   <strong>Summer Edit 2025</strong>
                   <p>1 Reel + 2 Stories · {activeCreator.price}</p>
                 </div>
-                <button onClick={() => setContextOpen(false)}>
+                <button type="button" onClick={() => setContextOpen(false)} aria-label="Dismiss">
                   <Icon name="close" size={13} />
                 </button>
               </aside>
@@ -320,6 +370,7 @@ export function InboxScreen({
                 <p>4.8 MB · Shared by you</p>
               </div>
               <button
+                type="button"
                 onClick={() => onOpen?.({ name: "brief-preview", role: "brand" })}
                 aria-label="Open campaign brief"
               >
@@ -338,10 +389,16 @@ export function InboxScreen({
             </div>
 
             <div className="chat-quick-actions">
-              <button onClick={() => setMessage("Can you share your first concept by Friday?")}>
+              <button
+                type="button"
+                onClick={() => setMessage("Can you share your first concept by Friday?")}
+              >
                 Set a deadline
               </button>
-              <button onClick={() => setMessage("Would you like us to ship the products?")}>
+              <button
+                type="button"
+                onClick={() => setMessage("Would you like us to ship the products?")}
+              >
                 Discuss products
               </button>
             </div>
@@ -352,10 +409,7 @@ export function InboxScreen({
                   <div>
                     <p>{line.text}</p>
                     <small>
-                      {new Date(line.createdAt).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
+                      {formatIstTime(new Date(line.createdAt))}{" "}
                       <Icon name="check" size={9} />
                     </small>
                   </div>
@@ -366,10 +420,7 @@ export function InboxScreen({
                   <div>
                     <p>{line.text}</p>
                     <small>
-                      {new Date(line.createdAt).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatIstTime(new Date(line.createdAt))}
                     </small>
                   </div>
                 </div>
@@ -379,6 +430,7 @@ export function InboxScreen({
 
           <footer className="brand-chat-composer">
             <button
+              type="button"
               aria-label="Add attachment"
               onClick={() =>
                 onOpen?.({ name: "profile-section", role: "brand", title: "Add attachment" })
@@ -396,6 +448,7 @@ export function InboxScreen({
                 placeholder={`Message ${activeCreator.name.split(" ")[0]}…`}
               />
               <button
+                type="button"
                 aria-label="Add media"
                 onClick={() =>
                   onOpen?.({ name: "profile-section", role: "brand", title: "Add media" })
@@ -405,6 +458,7 @@ export function InboxScreen({
               </button>
             </div>
             <button
+              type="button"
               className={message.trim() ? "ready" : ""}
               aria-label="Send message"
               onClick={sendMessage}

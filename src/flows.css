@@ -164,7 +164,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #16a46c;
+  background: #278fc5;
 }
 .notification-feed > button > span,
 .settings-list > button > span,
@@ -266,7 +266,7 @@
   place-items: center;
   border-radius: 15px;
   background: #20251f;
-  color: #dfff4f;
+  color: #5cbcf0;
   font: 800 13px "Manrope";
 }
 .flow-progress {
@@ -280,7 +280,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #16a46c;
+  background: #278fc5;
   transition: width 0.35s ease;
 }
 .flow-form-card {
@@ -327,8 +327,8 @@
 .flow-form-card input:focus,
 .flow-form-card textarea:focus,
 .flow-form-card select:focus {
-  border-color: #16a46c;
-  box-shadow: 0 0 0 3px #16a46c12;
+  border-color: #278fc5;
+  box-shadow: 0 0 0 3px #278fc512;
 }
 .form-error {
   display: block;
@@ -377,8 +377,8 @@
 }
 .flow-choice-grid button.active i,
 .choice-list button.active i {
-  border-color: #16a46c;
-  background: #16a46c;
+  border-color: #278fc5;
+  background: #278fc5;
 }
 .flow-toggle-row {
   width: 100%;
@@ -425,7 +425,7 @@
   transition: transform 0.2s ease;
 }
 .flow-toggle-row > i.on {
-  background: #16a46c;
+  background: #278fc5;
 }
 .flow-toggle-row > i.on b {
   transform: translateX(15px);
@@ -437,7 +437,7 @@
   color: #fff;
 }
 .flow-review-card > span {
-  color: #dfff4f;
+  color: #5cbcf0;
   font-size: 7px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -510,7 +510,7 @@
 }
 .opportunity-flow-hero {
   background:
-    radial-gradient(circle at 88% 12%, #dfff4f70, transparent 28%),
+    radial-gradient(circle at 88% 12%, #5cbcf070, transparent 28%),
     linear-gradient(145deg, #dfe7d0, #f7f5ed);
 }
 .opportunity-flow-hero > small,
@@ -607,7 +607,7 @@
 }
 .withdraw-hero,
 .campaign-workspace-hero {
-  background: radial-gradient(circle at 85% 15%, #dfff4f, transparent 30%), #1f241f;
+  background: radial-gradient(circle at 85% 15%, #5cbcf0, transparent 30%), #1f241f;
   color: #fff;
 }
 .withdraw-hero span {
@@ -661,7 +661,7 @@
   place-items: center;
   border-radius: 12px;
   background: #20251f;
-  color: #dfff4f;
+  color: #5cbcf0;
 }
 .payout-method p {
   flex: 1;
@@ -679,7 +679,7 @@
 }
 .campaign-workspace-hero > span {
   margin: 0;
-  color: #dfff4f;
+  color: #5cbcf0;
 }
 .campaign-workspace-hero > div {
   display: flex;
@@ -699,7 +699,7 @@
   width: 72%;
   height: 100%;
   border-radius: inherit;
-  background: #dfff4f;
+  background: #5cbcf0;
 }
 .milestone-list,
 .review-checklist {
@@ -735,7 +735,7 @@
 }
 .milestone-list > div.current > i {
   background: #20251f;
-  color: #dfff4f;
+  color: #5cbcf0;
 }
 .milestone-list p {
   display: flex;
@@ -842,8 +842,8 @@
   border-radius: 7px;
 }
 .review-checklist button.active i {
-  border-color: #16a46c;
-  background: #16a46c;
+  border-color: #278fc5;
+  background: #278fc5;
   color: #fff;
 }
 .flow-note {
@@ -992,7 +992,7 @@
   gap: 4px;
   padding: 6px 8px;
   border-radius: 9px;
-  background: #dfff4f;
+  background: #5cbcf0;
   color: #263020;
   font-size: 7px;
   font-weight: 800;
@@ -1008,7 +1008,7 @@
   flex: 1;
   min-height: 8px;
   border-radius: 5px 5px 2px 2px;
-  background: linear-gradient(#dfff4f, #688339);
+  background: linear-gradient(#5cbcf0, #688339);
 }
 .analytics-main-chart footer {
   display: flex;
@@ -1059,7 +1059,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #16a46c;
+  background: #278fc5;
 }
 .invite-list img {
   width: 44px;
@@ -1081,8 +1081,8 @@
   background: #eff6e8;
 }
 .invite-list > button.active > i {
-  border-color: #16a46c;
-  background: #16a46c;
+  border-color: #278fc5;
+  background: #278fc5;
   color: #fff;
 }
 .flow-standalone-label {
@@ -1100,7 +1100,7 @@
   margin: 0 auto 13px;
   border-radius: 21px;
   background: #20251f;
-  color: #dfff4f;
+  color: #5cbcf0;
   box-shadow: 0 12px 30px #20282027;
 }
 .ai-flow-hero small {
@@ -1144,7 +1144,7 @@
   place-items: center;
   border-radius: 10px;
   background: #20251f;
-  color: #dfff4f;
+  color: #5cbcf0;
 }
 .ai-reply > div {
   flex: 1;
@@ -1194,7 +1194,7 @@
   border: 0;
   border-radius: 12px;
   background: #20251f;
-  color: #dfff4f;
+  color: #5cbcf0;
 }
 .transaction-flow-list > button > div {
   display: flex;
@@ -1212,7 +1212,7 @@
   background:
     radial-gradient(circle at 78% 18%, #ffca6b 0 12%, transparent 13%),
     radial-gradient(circle at 30% 35%, #c3acff 0 18%, transparent 19%),
-    linear-gradient(145deg, #dfff4f, #f4eee0);
+    linear-gradient(145deg, #5cbcf0, #f4eee0);
 }
 .brief-cover small,
 .brief-cover span {
@@ -1337,7 +1337,7 @@
   margin: auto;
   border-radius: 20px;
   background: #20251f;
-  color: #dfff4f;
+  color: #5cbcf0;
 }
 .verification-flow > small {
   display: block;
@@ -1374,7 +1374,7 @@
 .subscription-card {
   padding: 23px;
   border-radius: 25px;
-  background: radial-gradient(circle at 88% 12%, #dfff4f, transparent 27%), #20251f;
+  background: radial-gradient(circle at 88% 12%, #5cbcf0, transparent 27%), #20251f;
   color: #fff;
 }
 .subscription-card > span {
@@ -1400,7 +1400,7 @@
   height: 48px;
   border: 0;
   border-radius: 13px;
-  background: #dfff4f;
+  background: #5cbcf0;
   color: #20251f;
   font: 800 14px "Manrope", sans-serif;
 }
@@ -1438,7 +1438,7 @@
   display: grid;
   place-items: center;
   border-radius: 22px;
-  background: #dfff4f;
+  background: #5cbcf0;
 }
 .flow-success-state > small {
   margin-top: 18px;
@@ -1584,8 +1584,8 @@
   text-align: left;
 }
 .appearance-options > button.active {
-  border-color: #16a46c;
-  box-shadow: 0 0 0 3px #16a46c12;
+  border-color: #278fc5;
+  box-shadow: 0 0 0 3px #278fc512;
 }
 .appearance-options strong {
   margin-top: 5px;
@@ -1646,7 +1646,7 @@
 .about-orbitly-card {
   padding: 25px 20px;
   border-radius: 25px;
-  background: radial-gradient(circle at 88% 8%, #dfff4f, transparent 27%), #20251f;
+  background: radial-gradient(circle at 88% 8%, #5cbcf0, transparent 27%), #20251f;
   color: #fff;
 }
 .about-orbitly-card > span {
@@ -1656,7 +1656,7 @@
   place-items: center;
   margin-bottom: 16px;
   border-radius: 19px;
-  background: #dfff4f;
+  background: #5cbcf0;
   color: #20251f;
 }
 .about-orbitly-card > small {
@@ -1677,19 +1677,43 @@
   font-size: 8px;
   line-height: 1.55;
 }
-.about-orbitly-card > div {
+.about-orbitly-card > div,
+.about-orbitly-card > button {
+  width: 100%;
   min-height: 42px;
   display: flex;
   align-items: center;
+  border: 0;
   border-top: 1px solid #ffffff17;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 0;
 }
-.about-orbitly-card > div strong {
+.about-orbitly-card > div strong,
+.about-orbitly-card > button strong {
   flex: 1;
   font-size: 8px;
 }
 .about-orbitly-card > div span {
   color: #aeb7aa;
   font-size: 7px;
+}
+.about-policy-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff12;
+}
+.about-policy-panel h3 {
+  margin: 0 0 6px;
+  font: 700 12px/1.2 "Manrope", sans-serif;
+}
+.about-policy-panel p {
+  margin: 0;
+  color: #d5ddd1;
+  font-size: 11px;
+  line-height: 1.5;
 }
 @keyframes flowScreenIn {
   from {
@@ -1719,4 +1743,12 @@
   .flow-toggle-row > i b {
     transition: none;
   }
+}
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

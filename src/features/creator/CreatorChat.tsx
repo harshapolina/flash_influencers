@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
+import { formatIstTime } from "../../lib/istDate";
 import { StatusBar } from "../../components/ui/StatusBar";
 import type { ChatLine } from "../../types";
 
@@ -85,10 +86,7 @@ export function CreatorChat({
           <div key={msg.id} className={`chat-bubble ${msg.mine ? "mine" : "theirs"}`}>
             <p>{msg.text}</p>
             <small>
-              {new Date(msg.createdAt).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {formatIstTime(new Date(msg.createdAt))}
             </small>
           </div>
         ))}

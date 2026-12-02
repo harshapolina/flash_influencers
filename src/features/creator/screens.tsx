@@ -4,6 +4,8 @@ import type { Campaign, CreatorTab, IconName, WorkItem } from "../../types";
 import { api, type SocialAccount } from "../../lib/api";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
+import { istGreeting, toIstIsoDate } from "../../lib/istDate";
+import { creators as portraitCreators } from "../../data";
 import { useAppStore } from "../../store/AppStore";
 
 function socialAccounts(profile?: Record<string, unknown>) {
@@ -32,13 +34,6 @@ function profileStrength(profile?: Record<string, unknown>) {
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 }
 
-function greetingLabel(date = new Date()) {
-  const hour = date.getHours();
-  if (hour < 12) return "GOOD MORNING";
-  if (hour < 17) return "GOOD AFTERNOON";
-  return "GOOD EVENING";
-}
-
 function brandGlyph(campaign: Campaign & { icon?: string }) {
   if (campaign.icon) return campaign.icon;
   const brand = String(campaign.brand || "OR").trim();
@@ -54,6 +49,7 @@ export function CreatorHomeScreen({
   onInbox,
   onAnalytics,
   onProfile,
+  onAvailability,
 }: {
   onExplore: () => void;
   onOpenCampaign?: (campaignId: string) => void;
@@ -63,6 +59,7 @@ export function CreatorHomeScreen({
   onInbox?: () => void;
   onAnalytics?: () => void;
   onProfile?: () => void;
+  onAvailability?: () => void;
 }) {
   const { state, refreshSession } = useAppStore();
   const [campaigns, setCampaigns] = useState<
@@ -74,17 +71,39 @@ export function CreatorHomeScreen({
   );
   const [instantOn, setInstantOn] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
+  const [openDays, setOpenDays] = useState(0);
+  const [busyDays, setBusyDays] = useState(0);
+  const [googleConnected, setGoogleConnected] = useState(false);
+  const [todayBusy, setTodayBusy] = useState(false);
+  const [instantError, setInstantError] = useState("");
+
+  const refreshAvailability = async () => {
+    try {
+      const [{ creator }, calendar] = await Promise.all([
+        api.myCreatorProfile(),
+        api.myAvailabilityCalendar(),
+      ]);
+      setInstantOn(Boolean(creator.available && creator.availability?.sameDay));
+      setGoogleConnected(
+        Boolean(
+          creator.availability?.googleCalendar?.connected || calendar.summary.googleConnected,
+        ),
+      );
+      setOpenDays(calendar.summary.openDays);
+      setBusyDays(calendar.summary.busyDays);
+      const key = toIstIsoDate();
+      const today = calendar.days.find((d) => d.date === key);
+      setTodayBusy(Boolean(today && today.status !== "open" && today.status !== "closed"));
+    } catch {
+      /* keep last known */
+    }
+  };
 
   useEffect(() => {
     api.listCampaigns({}).then((data) => setCampaigns(data.campaigns || [])).catch(() => {});
     api.myWork().then((data) => setWork(data.items || [])).catch(() => {});
     api.earnings().then((data) => setEarnings(data)).catch(() => {});
-    api
-      .myCreatorProfile()
-      .then(({ creator }) => {
-        setInstantOn(Boolean(creator.available && (creator.availability?.sameDay ?? false)));
-      })
-      .catch(() => {});
+    void refreshAvailability();
     refreshSession().catch(() => {});
   }, [refreshSession]);
 
@@ -93,10 +112,13 @@ export function CreatorHomeScreen({
     const next = !instantOn;
     setInstantOn(next);
     setAvailabilityBusy(true);
+    setInstantError("");
     try {
       await api.updateMyAvailability({ available: next, sameDay: next });
-    } catch {
+      await refreshAvailability();
+    } catch (error) {
       setInstantOn(!next);
+      setInstantError(error instanceof Error ? error.message : "Couldn’t update availability");
     } finally {
       setAvailabilityBusy(false);
     }
@@ -114,267 +136,219 @@ export function CreatorHomeScreen({
   const totalViews = accounts.reduce((sum, account) => sum + (account.views || 0), 0);
   const matched = campaigns.slice(0, 8);
 
-  return (
-    <div className="screen creator-home-screen">
-      <StatusBar />
-      <header className="creator-home-head">
-        <button
-          className="round-button"
-          type="button"
-          onClick={onInbox}
-          aria-label="Messages"
-        >
-          <Icon name="message" size={18} />
-        </button>
-        <div>
-          <small>{greetingLabel()}</small>
-          <strong>
-            {userName}{" "}
-            <span>
-              <Icon name="check" size={8} />
-            </span>
-          </strong>
-        </div>
-        <button
-          className="round-button"
-          type="button"
-          onClick={onNotifications}
-          aria-label="Notifications"
-        >
-          <Icon name="bell" size={19} />
-          {(work.length > 0 || campaigns.length > 0) && <i />}
-        </button>
-        <button
-          type="button"
-          className="creator-head-avatar"
-          onClick={onProfile}
-          aria-label="Open profile"
-        >
-          {avatar ? <img src={avatar} alt={userName} /> : <Icon name="user" size={22} />}
-          <i />
-        </button>
-      </header>
+  const location =
+    ((state.user?.profile?.fields || {}) as Record<string, string>)["Location Details:LOCATION"] ||
+    "Mumbai, India";
+  const activeItems = work.filter((item) => item.bucket === "active").slice(0, 3);
+  const reachLabel = totalViews ? formatSocialCount(totalViews) : "—";
 
-      <section className="creator-wallet-hero">
-        <div className="wallet-copy">
-          <span>
-            <Icon name="wallet" size={14} /> AVAILABLE BALANCE
-          </span>
-          <strong>₹{available.toLocaleString("en-IN")}</strong>
-          <p>
-            <b>+₹{month.toLocaleString("en-IN")}</b> earned this month
-          </p>
-          <button type="button" onClick={onEarnings}>
-            {available > 0 ? "Withdraw earnings" : "View earnings"} <Icon name="arrow" size={14} />
-          </button>
-        </div>
-        <div className="wallet-visual">
-          {avatar ? (
-            <img src={avatar} alt="" />
-          ) : (
-            <div className="wallet-avatar-fallback">
-              <Icon name="user" size={28} />
+  return (
+    <div className="screen brand-v2 creator-home-screen creator-brand-home">
+      <div className="brand-market-sticky">
+        <StatusBar />
+        <section className="brand-market-top">
+          <header>
+            <button
+              className="brand-market-avatar creator-market-avatar"
+              type="button"
+              onClick={onProfile}
+              aria-label="Open profile"
+            >
+              {avatar ? <img src={avatar} alt="" /> : userName.slice(0, 1)}
+            </button>
+            <div>
+              <small>
+                <Icon name="pin" size={12} /> CREATOR WORKSPACE
+              </small>
+              <strong>
+                {userName} <span>· {location}</span> <Icon name="chevron" size={13} />
+              </strong>
             </div>
-          )}
-          <span className="wallet-float wf-one">
-            <Icon name="trending" size={11} /> +18%
-          </span>
-          <span className="wallet-float wf-two">
-            <Icon name="check" size={10} /> Paid
-          </span>
-          <i className="wallet-orbit" />
+            <button
+              className="brand-market-bell"
+              type="button"
+              onClick={onNotifications}
+              aria-label="Open notifications"
+            >
+              <Icon name="bell" size={19} />
+              {(work.length > 0 || campaigns.length > 0) && <i />}
+            </button>
+          </header>
+        </section>
+      </div>
+
+      <div className="brand-market-search">
+        <Icon name="search" size={20} />
+        <input
+          placeholder="Search opportunities, brands or campaigns"
+          onKeyDown={(event) => {
+            if (event.key === "Enter") onExplore();
+          }}
+        />
+        <button type="button" onClick={onExplore} aria-label="Opportunity filters">
+          <Icon name="filter" size={17} />
+        </button>
+      </div>
+
+      <section className="brand-market-banner creator-market-banner">
+        <div className="brand-market-banner-copy">
+          <span>CREATOR COMMAND CENTRE</span>
+          <h1>
+            Turn your next
+            <br />
+            opportunity into impact.
+          </h1>
+          <p>
+            {istGreeting()} · Available balance · <b>₹{available.toLocaleString("en-IN")}</b>
+            {month > 0 ? ` · +₹${month.toLocaleString("en-IN")} this month` : ""}
+          </p>
+          <button type="button" className="brand-online-status" onClick={() => void toggleInstant()} disabled={availabilityBusy}>
+            <span>
+              <i />
+              <strong>{instantOn ? "Available for brand requests" : "Hidden from Available now"}</strong>
+            </span>
+            <small>
+              {googleConnected ? `${openDays} open · ${busyDays} busy` : todayBusy ? "Busy today" : "Average response · 12 min"}
+            </small>
+          </button>
+          {instantError ? <p>{instantError}</p> : null}
+          <div className="brand-market-mode-actions">
+            <button type="button" onClick={onEarnings}>
+              <Icon name="wallet" size={14} />
+              {available > 0 ? "Withdraw" : "Earnings"}
+            </button>
+            <button type="button" className="active" onClick={onEarnings}>
+              <Icon name="trending" size={14} />
+              Transactions
+            </button>
+          </div>
         </div>
       </section>
 
-      <div className="availability-list creator-home-availability">
-        <button type="button" onClick={() => void toggleInstant()} disabled={availabilityBusy}>
-          <span>
-            <strong>Instant availability</strong>
-            <small>{instantOn ? "Brands can book you today" : "Hidden from Available now"}</small>
-          </span>
-          <i className={instantOn ? "on" : ""}>
-            <b />
-          </i>
-        </button>
-      </div>
-
-      <button
-        type="button"
-        className="creator-profile-strength"
-        onClick={onProfile}
-        aria-label="Improve profile"
-      >
-        <div
-          className="strength-ring"
-          style={{
-            background: `conic-gradient(#1b1e1b 0 ${strength}%, #e2e5df ${strength}%)`,
-          }}
-        >
-          <strong>{strength}</strong>
-          <small>%</small>
-        </div>
-        <div className="strength-copy">
-          <span>PROFILE STRENGTH</span>
-          <strong>
-            {strength === 100
-              ? "Profile complete"
-              : strength >= 70
-                ? "Your profile stands out"
-                : "Complete your profile"}
-          </strong>
-          <small>
-            {strength === 100
-              ? "Ready for brand bookings"
-              : strength >= 70
-                ? "One more step to 100%"
-                : "Add socials, pricing & payout"}
-          </small>
-        </div>
-        <span className="strength-chevron">
-          <Icon name="chevron" size={15} />
-        </span>
-      </button>
-
-      <div className="creator-kpis">
-        <button type="button" onClick={onWork}>
-          <span className="kpi-icon lime">
-            <Icon name="briefcase" size={16} />
-          </span>
-          <strong>{activeCount}</strong>
-          <small>Active</small>
-        </button>
-        <button type="button" onClick={onExplore}>
-          <span className="kpi-icon purple">
-            <Icon name="search" size={16} />
-          </span>
-          <strong>{campaigns.length}</strong>
-          <small>Matches</small>
-        </button>
-        <button type="button" onClick={onAnalytics}>
-          <span className="kpi-icon peach">
-            <Icon name="trending" size={16} />
-          </span>
-          <strong>{engagement}</strong>
-          <small>Views</small>
-        </button>
-      </div>
-
-      <SectionTitle title="Matched for you" action="See all" onClick={onExplore} />
-      <div className="opportunity-carousel">
-        {matched.map((campaign, index) => (
+      <SectionTitle title="Opportunities for you" action="See all" onClick={onExplore} />
+      <div className="brand-market-deals">
+        {(matched.length ? matched : []).map((campaign, index) => (
           <button
-            className={`opportunity-tile ot-${index % 3}`}
+            key={campaign.id}
             type="button"
             onClick={() => (onOpenCampaign ? onOpenCampaign(campaign.id) : onExplore())}
-            key={campaign.id || campaign.title}
           >
-            <div className="opportunity-tile-top">
-              <span className="brand-glyph">{brandGlyph(campaign)}</span>
-              <span className="match-score">
-                <Icon name="sparkles" size={10} />
-                {typeof campaign.match === "number"
-                  ? `${campaign.match}% match`
-                  : campaign.type || "Open"}
-              </span>
-            </div>
-            <div className="opportunity-art">
-              {index === 0 ? (
-                <img
-                  src="https://images.unsplash.com/photo-1695408247109-3bf125ad0538?crop=faces&fit=crop&w=500&h=360&q=85"
-                  alt=""
-                />
-              ) : (
-                <>
-                  <i />
-                  <i />
-                  <strong>{brandGlyph(campaign)}</strong>
-                </>
-              )}
-            </div>
-            <div className="opportunity-tile-copy">
-              <small>{campaign.brand}</small>
-              <strong>{campaign.title}</strong>
-              <span>{campaign.type || campaign.bookingMode || "Campaign"}</span>
-              <footer>
-                <b>{campaign.pay || "Paid"}</b>
-                <i>
-                  <Icon name="arrow" size={13} />
-                </i>
-              </footer>
-            </div>
+            <img src={portraitCreators[index % portraitCreators.length].image} alt="" />
+            <div className="brand-market-deal-shade" />
+            <span>{campaign.match ?? 96 - index * 3}% match</span>
+            <strong>{campaign.title}</strong>
+            <small>
+              {campaign.brand} · {campaign.type}
+            </small>
+            <b>{campaign.pay}</b>
           </button>
         ))}
-        {!matched.length && (
-          <button type="button" className="opportunity-tile opportunity-empty-tile" onClick={onExplore}>
-            <div className="opportunity-tile-copy">
-              <small>NO MATCHES YET</small>
-              <strong>Explore open campaigns</strong>
-              <span>We’ll surface better fits as your profile grows.</span>
-              <footer>
-                <b>Browse</b>
-                <i>
-                  <Icon name="arrow" size={13} />
-                </i>
-              </footer>
-            </div>
-          </button>
-        )}
       </div>
 
-      <SectionTitle title="Active campaign" action="View work" onClick={onWork} />
-      <button
-        type="button"
-        className="creator-active-work"
-        onClick={() => (active ? onWork?.() : onExplore())}
-      >
-        <div className="active-work-brand">
-          {(active?.brand || "OR").slice(0, 2).toUpperCase()}
-        </div>
-        <div className="active-work-copy">
-          <span>{active ? `${active.brand} · ${active.title}` : "NO ACTIVE WORK"}</span>
-          <strong>{active ? active.status : "Apply to a campaign"}</strong>
-          <div className="work-progress">
-            <i style={{ width: `${active?.progress ?? 0}%` }} />
-          </div>
-          <small>
-            {active
-              ? active.due
-                ? `Due ${active.due}`
-                : `${active.progress || 0}% complete`
-              : "Your work list is empty"}
-          </small>
-        </div>
-        <span className="active-work-chevron">
-          <Icon name="chevron" size={15} />
-        </span>
-      </button>
+      <SectionTitle title="Creator workspace" action="View work" onClick={onWork} />
+      <div className="brand-market-ready creator-market-tools">
+        <button type="button" onClick={onProfile}>
+          <span className="creator-market-tool-icon">
+            <Icon name="user" size={18} />
+          </span>
+          <p>
+            <strong>Profile strength</strong>
+            <small>{strength}% · Add one portfolio sample</small>
+          </p>
+          <span>{strength}%</span>
+        </button>
+        <button type="button" onClick={onWork}>
+          <span className="creator-market-tool-icon">
+            <Icon name="briefcase" size={18} />
+          </span>
+          <p>
+            <strong>Active work</strong>
+            <small>
+              {activeCount ? `${activeCount} campaign${activeCount === 1 ? "" : "s"} in progress` : "No active campaigns yet"}
+            </small>
+          </p>
+          <span>{activeCount}</span>
+        </button>
+        <button type="button" onClick={onAnalytics}>
+          <span className="creator-market-tool-icon">
+            <Icon name="trending" size={18} />
+          </span>
+          <p>
+            <strong>Performance</strong>
+            <small>{engagement} view rate · {reachLabel} reach</small>
+          </p>
+          <span>{engagement}</span>
+        </button>
+      </div>
+
+      <SectionTitle title="Active collaborations" action="View work" onClick={onWork} />
+      <div className="brand-market-deals creator-active-collaborations">
+        {(activeItems.length
+          ? activeItems
+          : [
+              {
+                id: "empty-work",
+                title: "No active collaboration",
+                brand: "Orbitly",
+                status: "Browse opportunities",
+              },
+            ]
+        ).map((item, index) => (
+          <button key={item.id} type="button" onClick={() => (item.id === "empty-work" ? onExplore() : onWork?.())}>
+            <img src={portraitCreators[index % portraitCreators.length].image} alt="" />
+            <div className="brand-market-deal-shade" />
+            <span>ACTIVE COLLABORATION</span>
+            <strong>{item.title}</strong>
+            <small>{item.brand}</small>
+            <b>{"status" in item ? item.status : "Open"}</b>
+          </button>
+        ))}
+      </div>
 
       <SectionTitle title="This month" action="Analytics" onClick={onAnalytics} />
-      <button type="button" className="creator-performance-card" onClick={onAnalytics}>
-        <div>
-          <span>CONTENT REACH</span>
-          <strong>{formatSocialCount(totalViews)}</strong>
-          <small>
-            {accounts.length ? (
-              <>
-                <b>{engagement}</b> avg view rate across {accounts.length} channel
-                {accounts.length === 1 ? "" : "s"}
-              </>
-            ) : (
-              "Connect Instagram or YouTube to track reach"
-            )}
-          </small>
-        </div>
-        <div className="creator-mini-chart" aria-hidden="true">
-          {[32, 48, 40, 66, 52, 81, 74, 92].map((height, index) => (
-            <i
-              style={{ height: `${height}%` }}
-              className={index === 7 ? "active" : ""}
-              key={index}
-            />
-          ))}
-        </div>
-      </button>
+      <div className="brand-market-ready creator-market-tools creator-market-insights">
+        <button type="button" onClick={onAnalytics}>
+          <span className="creator-market-tool-icon">
+            <Icon name="trending" size={18} />
+          </span>
+          <p>
+            <strong>Content reach</strong>
+            <small>{reachLabel} views across your content</small>
+          </p>
+          <span>{reachLabel}</span>
+        </button>
+        <button type="button" onClick={onEarnings}>
+          <span className="creator-market-tool-icon">
+            <Icon name="wallet" size={18} />
+          </span>
+          <p>
+            <strong>Creator earnings</strong>
+            <small>₹{month.toLocaleString("en-IN")} earned this month</small>
+          </p>
+          <span>{month >= 1000 ? `₹${(month / 1000).toFixed(1).replace(/\.0$/, "")}K` : `₹${month}`}</span>
+        </button>
+        <button type="button" onClick={onInbox}>
+          <span className="creator-market-tool-icon">
+            <Icon name="message" size={18} />
+          </span>
+          <p>
+            <strong>Inbox</strong>
+            <small>{campaigns.length} opportunities · best fit {matched[0]?.match ?? 96}%</small>
+          </p>
+          <span>{campaigns.length}</span>
+        </button>
+      </div>
+
+      <div className="brand-market-mode-actions" style={{ margin: "8px 18px 28px" }}>
+        <button type="button" onClick={onAvailability}>
+          <Icon name="calendar" size={14} />
+          Availability
+        </button>
+        <button type="button" onClick={onInbox}>
+          <Icon name="message" size={14} />
+          Inbox
+        </button>
+      </div>
     </div>
   );
 }
@@ -450,8 +424,10 @@ function nextProfileGap(profile?: Record<string, unknown>) {
 export function CreatorAppProfile({
   onNotifications,
   onOpenPage,
+  onBack,
 }: {
   onNotifications?: () => void;
+  onBack?: () => void;
   onOpenPage?: (
     page:
       | "Public profile"
@@ -495,6 +471,16 @@ export function CreatorAppProfile({
     <div className="screen creator-app-profile">
       <StatusBar />
       <header className="creator-profile-hero">
+        {onBack ? (
+          <button
+            className="round-button profile-back"
+            type="button"
+            aria-label="Back"
+            onClick={onBack}
+          >
+            <Icon name="chevron" size={18} />
+          </button>
+        ) : null}
         <button
           className="round-button profile-bell"
           type="button"
@@ -637,7 +623,7 @@ export function CreatorBottomNav({
     ["Opportunities", "search"],
     ["Work", "briefcase"],
     ["Earnings", "wallet"],
-    ["Profile", "user"],
+    ["Inbox", "message"],
   ];
   return (
     <nav className="bottom-nav creator-bottom-nav" aria-label="Creator navigation">
@@ -654,7 +640,7 @@ export function CreatorBottomNav({
             {label === "Opportunities" && <OpportunityCount />}
             <b className="nav-reflection" />
           </span>
-          <small>{label}</small>
+          <small>{label === "Inbox" ? "Messages" : label}</small>
         </button>
       ))}
     </nav>

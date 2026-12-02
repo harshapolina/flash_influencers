@@ -21,7 +21,8 @@ type Overlay =
   | { kind: "notifications" }
   | { kind: "inbox" }
   | { kind: "chat"; threadId: string }
-  | { kind: "profile-page"; page: CreatorProfilePageId }
+  | { kind: "profile-main" }
+  | { kind: "profile-page"; page: CreatorProfilePageId; from?: "profile" | "home" }
   | null;
 
 export function CreatorApp() {
@@ -77,13 +78,29 @@ export function CreatorApp() {
     );
   }
 
+  if (overlay?.kind === "profile-main") {
+    return (
+      <div className="stage">
+        <div className="mobile-app creator-app">
+          <CreatorAppProfile
+            onBack={() => setOverlay(null)}
+            onNotifications={() => setOverlay({ kind: "notifications" })}
+            onOpenPage={(page) => setOverlay({ kind: "profile-page", page, from: "profile" })}
+          />
+        </div>
+      </div>
+    );
+  }
+
   if (overlay?.kind === "profile-page") {
     return (
       <div className="stage">
         <div className="mobile-app creator-app">
           <CreatorProfilePage
             page={overlay.page}
-            onBack={() => setOverlay(null)}
+            onBack={() =>
+              setOverlay(overlay.from === "home" ? null : { kind: "profile-main" })
+            }
             onOpenEarnings={() => {
               setOverlay(null);
               setTab("Earnings");
@@ -108,9 +125,14 @@ export function CreatorApp() {
             onWork={() => setTab("Work")}
             onEarnings={() => setTab("Earnings")}
             onNotifications={() => setOverlay({ kind: "notifications" })}
-            onInbox={() => setOverlay({ kind: "inbox" })}
-            onAnalytics={() => setOverlay({ kind: "profile-page", page: "Analytics" })}
-            onProfile={() => setTab("Profile")}
+            onInbox={() => setTab("Inbox")}
+            onAnalytics={() =>
+              setOverlay({ kind: "profile-page", page: "Analytics", from: "home" })
+            }
+            onProfile={() => setOverlay({ kind: "profile-main" })}
+            onAvailability={() =>
+              setOverlay({ kind: "profile-page", page: "Availability", from: "home" })
+            }
           />
         )}
         {tab === "Opportunities" && (
@@ -127,11 +149,8 @@ export function CreatorApp() {
           />
         )}
         {tab === "Earnings" && <CreatorEarningsScreen onOpenCampaign={openCampaign} />}
-        {tab === "Profile" && (
-          <CreatorAppProfile
-            onNotifications={() => setOverlay({ kind: "notifications" })}
-            onOpenPage={(page) => setOverlay({ kind: "profile-page", page })}
-          />
+        {tab === "Inbox" && (
+          <CreatorInbox embedded onBack={() => setTab("Home")} onOpenThread={openChat} />
         )}
         <CreatorBottomNav active={tab} onChange={setTab} />
         <InstantBookingPopup onOpenWork={() => setTab("Work")} />

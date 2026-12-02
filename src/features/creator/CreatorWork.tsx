@@ -2,6 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
+import {
+  buildMonthCells,
+  parseBookingDate,
+  parseIsoDate,
+  startOfDay,
+  toIsoDate,
+} from "../../lib/availability";
+import { formatIstLong } from "../../lib/istDate";
 import type { WorkItem } from "../../types";
 
 type WorkTab = "active" | "applications" | "completed";
@@ -21,84 +29,26 @@ const MONTH_NAMES = [
   "November",
   "December",
 ];
-const MONTH_LOOKUP: Record<string, number> = {
-  jan: 0,
-  feb: 1,
-  mar: 2,
-  apr: 3,
-  may: 4,
-  jun: 5,
-  jul: 6,
-  aug: 7,
-  sep: 8,
-  oct: 9,
-  nov: 10,
-  dec: 11,
-};
-
-function startOfDay(value: Date) {
-  return new Date(value.getFullYear(), value.getMonth(), value.getDate());
-}
 
 function sameDay(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
+  return toIsoDate(a) === toIsoDate(b);
 }
 
 function dayKey(value: Date) {
-  return `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
+  return toIsoDate(value);
 }
 
-/** Parse seed-style dues like "28 Jun" into a concrete date. */
-function parseDue(due: string, reference = new Date()): Date | null {
-  const match = String(due || "")
-    .trim()
-    .match(/^(\d{1,2})\s+([A-Za-z]{3})(?:\s+(\d{2,4}))?/);
-  if (!match) return null;
-  const day = Number(match[1]);
-  const month = MONTH_LOOKUP[match[2].toLowerCase()];
-  if (!day || month == null) return null;
-  let year = reference.getFullYear();
-  if (match[3]) {
-    year = Number(match[3].length === 2 ? `20${match[3]}` : match[3]);
-  } else {
-    // Prefer the nearest occurrence to today (current year, else next/prev).
-    const current = startOfDay(new Date(year, month, day));
-    const next = startOfDay(new Date(year + 1, month, day));
-    const prev = startOfDay(new Date(year - 1, month, day));
-    const ref = startOfDay(reference).getTime();
-    const ranked = [current, next, prev].sort(
-      (a, b) => Math.abs(a.getTime() - ref) - Math.abs(b.getTime() - ref),
-    );
-    return ranked[0];
-  }
-  return startOfDay(new Date(year, month, day));
+/** Parse ISO or seed-style dues like "28 Jun" into an IST calendar day. */
+function parseDue(due: string, _reference?: Date): Date | null {
+  const raw = String(due || "").trim();
+  if (!raw) return null;
+  const iso = parseIsoDate(raw);
+  if (iso) return iso;
+  return parseBookingDate(raw, "scheduled");
 }
 
 function formatLongDate(value: Date) {
-  return value.toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
-
-function buildMonthCells(monthCursor: Date) {
-  const year = monthCursor.getFullYear();
-  const month = monthCursor.getMonth();
-  const first = new Date(year, month, 1);
-  const startPad = first.getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cells: Array<Date | null> = [];
-  for (let i = 0; i < startPad; i += 1) cells.push(null);
-  for (let day = 1; day <= daysInMonth; day += 1) {
-    cells.push(new Date(year, month, day));
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
+  return formatIstLong(value);
 }
 
 export function CreatorWorkScreen({
@@ -199,7 +149,7 @@ export function CreatorWorkScreen({
     let count = 0;
     deadlinesByDay.forEach((items, key) => {
       const [y, m] = key.split("-").map(Number);
-      if (y === year && m === month) count += items.length;
+      if (y === year && m === month + 1) count += items.length;
     });
     return count;
   }, [deadlinesByDay, monthCursor]);

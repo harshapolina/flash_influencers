@@ -8,17 +8,29 @@ import {
   type ReactNode,
 } from "react";
 import { api, getToken, setToken, type ApiUser } from "../lib/api";
+import { isCreatorFreeOnDate, parseIsoDate, startOfDay } from "../lib/availability";
+import {
+  applyDocumentTheme,
+  loadPreferences,
+  savePreferences,
+  type AppPreferences,
+  type LocalePrefs,
+  type NotificationPrefs,
+  type ThemePreference,
+} from "../lib/preferences";
 import type { Booking, Creator, ExploreFilters, OnboardingRole } from "../types";
 
 const defaultFilters: ExploreFilters = {
   category: "all",
   city: "All",
-  minFollowers: 10000,
-  maxFollowers: 500000,
+  minFollowers: 0,
+  maxFollowers: 10_000_000,
   availableOnly: false,
   niche: "For you",
   sort: "match",
   savedOnly: false,
+  freeOnDate: undefined,
+  bookingMode: undefined,
 };
 
 type AppState = {
@@ -34,6 +46,7 @@ type AppState = {
   filters: ExploreFilters;
   creatorsCache: Creator[];
   apiOnline: boolean;
+  preferences: AppPreferences;
 };
 
 type AppStoreValue = {
@@ -59,6 +72,11 @@ type AppStoreValue = {
   }) => void;
   setFilters: (filters: Partial<ExploreFilters>) => void;
   clearFilters: () => void;
+  setTheme: (theme: ThemePreference) => void;
+  setReduceMotion: (enabled: boolean) => void;
+  setNotificationPref: (key: keyof NotificationPrefs, enabled: boolean) => void;
+  setLocalePrefs: (locale: Partial<LocalePrefs>) => void;
+  setTwoStepVerification: (enabled: boolean) => void;
   addBooking: (input: {
     creatorId: number;
     deliverable: string;
@@ -86,20 +104,50 @@ type AppStoreValue = {
 const AppStoreContext = createContext<AppStoreValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>({
-    bootstrapping: true,
-    user: null,
-    onboardingDone: false,
-    role: "brand",
-    likedIds: [],
-    savedIds: [],
-    savedCampaignIds: [],
-    appliedCampaignIds: [],
-    bookings: [],
-    filters: defaultFilters,
-    creatorsCache: [],
-    apiOnline: false,
+  const [state, setState] = useState<AppState>(() => {
+    const preferences = loadPreferences();
+    applyDocumentTheme(preferences.theme, preferences.reduceMotion);
+    return {
+      bootstrapping: true,
+      user: null,
+      onboardingDone: false,
+      role: "brand",
+      likedIds: [],
+      savedIds: [],
+      savedCampaignIds: [],
+      appliedCampaignIds: [],
+      bookings: [],
+      filters: defaultFilters,
+      creatorsCache: [],
+      apiOnline: false,
+      preferences,
+    };
   });
+
+  const updatePreferences = useCallback(
+    (patch: {
+      theme?: ThemePreference;
+      reduceMotion?: boolean;
+      notifications?: Partial<NotificationPrefs>;
+      locale?: Partial<LocalePrefs>;
+      twoStepVerification?: boolean;
+    }) => {
+      setState((s) => {
+        const preferences: AppPreferences = {
+          ...s.preferences,
+          ...patch,
+          notifications: patch.notifications
+            ? { ...s.preferences.notifications, ...patch.notifications }
+            : s.preferences.notifications,
+          locale: patch.locale ? { ...s.preferences.locale, ...patch.locale } : s.preferences.locale,
+        };
+        savePreferences(preferences);
+        applyDocumentTheme(preferences.theme, preferences.reduceMotion);
+        return { ...s, preferences };
+      });
+    },
+    [],
+  );
 
   const setUser = useCallback((user: ApiUser | null, token?: string | null) => {
     if (token !== undefined) setToken(token);
@@ -113,22 +161,27 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const refreshCreators = useCallback(
     async (query = "", filterOverride?: Partial<ExploreFilters>) => {
+      let applied: ExploreFilters = defaultFilters;
+      setState((s) => {
+        applied = { ...s.filters, ...filterOverride };
+        return { ...s, filters: applied };
+      });
       try {
-        const filters = { ...state.filters, ...filterOverride };
         const data = await api.listCreators({
           query,
-          category: filters.category,
-          city: filters.city,
-          niche: filters.niche,
-          minFollowers: filters.minFollowers,
-          maxFollowers: filters.maxFollowers,
-          availableOnly: filters.availableOnly,
-          savedOnly: filters.savedOnly,
-          sort: filters.sort,
+          category: applied.category,
+          city: applied.city,
+          niche: applied.niche,
+          minFollowers: applied.minFollowers,
+          maxFollowers: applied.maxFollowers,
+          availableOnly: applied.availableOnly,
+          savedOnly: applied.savedOnly,
+          sort: applied.sort,
+          ...(applied.freeOnDate ? { date: applied.freeOnDate } : {}),
+          ...(applied.bookingMode ? { bookingMode: applied.bookingMode } : {}),
         });
         setState((s) => ({
           ...s,
-          filters: filterOverride ? { ...s.filters, ...filterOverride } : s.filters,
           creatorsCache: data.creators,
           likedIds: data.likedIds,
           savedIds: data.savedIds,
@@ -137,10 +190,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return data.creators;
       } catch {
         setState((s) => ({ ...s, apiOnline: false }));
-        return state.creatorsCache;
+        return [];
       }
     },
-    [state.filters, state.creatorsCache],
+    [],
   );
 
   const refreshSession = useCallback(async () => {
@@ -159,7 +212,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         role: user.role,
         apiOnline: true,
       }));
-      if (user.onboardingDone) {
+      if (user) {
         const [creators, bookings, campaigns] = await Promise.all([
           api.listCreators({
             query: "",
@@ -220,6 +273,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshSession();
   }, [refreshSession]);
+
+  useEffect(() => {
+    applyDocumentTheme(state.preferences.theme, state.preferences.reduceMotion);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      if (state.preferences.theme === "System") {
+        applyDocumentTheme("System", state.preferences.reduceMotion);
+      }
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [state.preferences.theme, state.preferences.reduceMotion]);
 
   const syncCampaignPrefs = useCallback(
     (prefs: { savedCampaignIds?: string[]; appliedCampaignIds?: string[] }) => {
@@ -285,7 +350,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       },
       resetSession: () => {
         setToken(null);
-        setState({
+        setState((s) => ({
           bootstrapping: false,
           user: null,
           onboardingDone: false,
@@ -297,9 +362,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           bookings: [],
           filters: defaultFilters,
           creatorsCache: [],
-          apiOnline: state.apiOnline,
-        });
+          apiOnline: s.apiOnline,
+          preferences: s.preferences,
+        }));
       },
+      setTheme: (theme) => updatePreferences({ theme }),
+      setReduceMotion: (reduceMotion) => updatePreferences({ reduceMotion }),
+      setNotificationPref: (key, enabled) => updatePreferences({ notifications: { [key]: enabled } }),
+      setLocalePrefs: (locale) => updatePreferences({ locale }),
+      setTwoStepVerification: (twoStepVerification) => updatePreferences({ twoStepVerification }),
       toggleLike: async (id) => {
         const data = await api.likeCreator(id);
         setState((s) => ({ ...s, likedIds: data.likedIds }));
@@ -361,30 +432,70 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       },
       filterCreators: (query: string) => {
         const q = query.trim().toLowerCase();
-        const { filters, creatorsCache, likedIds, savedIds } = state;
-        let list = creatorsCache;
+        const { filters, creatorsCache, savedIds, bookings } = state;
+        let list = [...creatorsCache];
+        const targetDate =
+          (filters.freeOnDate && parseIsoDate(filters.freeOnDate)) || startOfDay(new Date());
+        const mode = filters.bookingMode || (filters.availableOnly ? "instant" : "scheduled");
         if (q) {
           list = list.filter((c) =>
             `${c.name} ${c.city} ${c.niche} ${c.handle}`.toLowerCase().includes(q),
           );
         }
         if (filters.savedOnly) {
-          list = list.filter((c) => likedIds.includes(c.id) || savedIds.includes(c.id));
+          list = list.filter((c) => savedIds.includes(c.id));
+        }
+        if (filters.category && filters.category !== "all") {
+          list = list.filter((c) => c.category === filters.category);
+        }
+        if (filters.city && filters.city !== "All" && filters.niche !== "Nearby") {
+          const city = filters.city.toLowerCase();
+          list = list.filter((c) => (c.city || "").toLowerCase() === city);
+        }
+        if (filters.availableOnly || filters.freeOnDate || filters.niche === "available now") {
+          list = list.filter((c) => {
+            const creatorBookings = bookings.filter((b) => b.creatorId === c.id);
+            const instantMode =
+              filters.niche === "available now" ||
+              filters.bookingMode === "instant" ||
+              (filters.availableOnly && !filters.freeOnDate);
+            return isCreatorFreeOnDate(
+              c,
+              targetDate,
+              creatorBookings,
+              instantMode ? "instant" : mode,
+            );
+          });
+        }
+        if (filters.minFollowers > 0 || filters.maxFollowers < 10_000_000) {
+          list = list.filter(
+            (c) =>
+              (c.followersCount ?? 0) >= (filters.minFollowers || 0) &&
+              (c.followersCount ?? 0) <= (filters.maxFollowers || 10_000_000),
+          );
         }
         if (filters.niche && filters.niche !== "For you") {
           const niche = filters.niche.toLowerCase();
           list = list.filter((c) => {
             if (niche === "nearby") return ["Mumbai", "Pune"].includes(c.city);
-            if (niche === "available now") return c.available && (c.availability?.sameDay ?? true);
+            if (niche === "available now") {
+              const creatorBookings = bookings.filter((b) => b.creatorId === c.id);
+              return isCreatorFreeOnDate(c, startOfDay(new Date()), creatorBookings, "instant");
+            }
             return (
               c.tags.some((t) => t.toLowerCase() === niche) || c.niche.toLowerCase().includes(niche)
             );
           });
         }
+        list.sort((a, b) => {
+          if (filters.sort === "followers") return b.followersCount - a.followersCount;
+          if (filters.sort === "price") return a.priceValue - b.priceValue;
+          return b.match - a.match;
+        });
         return list;
       },
     };
-  }, [state, setUser, refreshSession, refreshCreators, syncCampaignPrefs]);
+  }, [state, setUser, refreshSession, refreshCreators, syncCampaignPrefs, updatePreferences]);
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 }
