@@ -32,13 +32,16 @@ export function toIstIsoDate(date = new Date()) {
 }
 
 /** Local Date at noon for a stable IST calendar day (no TZ shift surprises). */
-export function istDateFromIso(iso: string) {
+export function istDateFromIso(iso: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
-  if (!match) return startOfIstDay();
+  if (!match) {
+    const { year, month, day } = istParts(new Date());
+    return new Date(year, month - 1, day, 12, 0, 0, 0);
+  }
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0);
 }
 
-export function startOfIstDay(date = new Date()) {
+export function startOfIstDay(date = new Date()): Date {
   return istDateFromIso(toIstIsoDate(date));
 }
 
