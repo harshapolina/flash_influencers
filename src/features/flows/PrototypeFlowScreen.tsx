@@ -5,6 +5,7 @@ import type { ThemePreference } from "../../lib/preferences";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, FlowName, IconName, OnboardingRole } from "../../types";
+import { BrandSettingsPage, isBrandSettingsPage } from "../brand/BrandSettingsPages";
 
 export function PrototypeFlowScreen({
   flow,
@@ -1336,6 +1337,9 @@ export function ProfileSectionFlow({
     lowerTitle.includes("attachment") ||
     lowerTitle.includes("media") ||
     lowerTitle.includes("quick");
+  if (role === "brand" && isBrandSettingsPage(title)) {
+    return <BrandSettingsPage page={title} />;
+  }
   return (
     <div className={`settings-detail-page ${isCreator ? "creator-settings" : "brand-settings"}`}>
       <div className="settings-detail-hero">

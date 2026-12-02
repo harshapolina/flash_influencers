@@ -18,7 +18,7 @@ export function ProfileScreen({ onOpenFlow }: { onOpenFlow?: (flow: AppFlow) => 
 
   const openSection = (label: string) =>
     onOpenFlow?.({
-      name: label === "Notifications" ? "notifications" : "profile-section",
+      name: "profile-section",
       role: "brand",
       title: label,
     });
