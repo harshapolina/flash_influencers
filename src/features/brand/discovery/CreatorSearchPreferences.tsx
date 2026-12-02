@@ -1,6 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "../../../lib/icons";
 import type { IconName } from "../../../types";
+
+function sheetLimits(sheet: HTMLElement | null) {
+  const layer = sheet?.parentElement;
+  const pad = layer ? Number.parseFloat(getComputedStyle(layer).paddingBottom) || 0 : 0;
+  const available = (layer?.clientHeight ?? window.innerHeight) - pad;
+  const compact = Math.min(520, Math.round(available * 0.64));
+  const expanded = Math.max(compact + 48, available - 12);
+  return { compact, expanded };
+}
 
 export function CreatorSearchPreferences({
   mode,
@@ -23,6 +32,71 @@ export function CreatorSearchPreferences({
   const [budget, setBudget] = useState(50000);
   const [count, setCount] = useState(5);
   const [collaboration, setCollaboration] = useState("Paid");
+  const [dragging, setDragging] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const heightRef = useRef(0);
+  const dragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    inScroll: boolean;
+    active: boolean;
+  } | null>(null);
+
+  const setSheetHeight = (next: number) => {
+    heightRef.current = next;
+    if (sheetRef.current) sheetRef.current.style.height = `${next}px`;
+  };
+
+  const onSheetPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("button, input, select, textarea, a")) return;
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight: sheet.getBoundingClientRect().height,
+      inScroll: Boolean(target.closest(".preference-scroll")),
+      active: false,
+    };
+  };
+
+  const onSheetPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dy = event.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.abs(dy) < 8) return;
+      if (drag.inScroll) {
+        const scroller = scrollRef.current;
+        const atTop = !scroller || scroller.scrollTop <= 1;
+        const { expanded } = sheetLimits(sheetRef.current);
+        const atExpanded = drag.startHeight >= expanded - 8;
+        if ((dy < 0 && atExpanded) || (dy > 0 && !atTop)) {
+          dragRef.current = null;
+          return;
+        }
+      }
+      drag.active = true;
+      setDragging(true);
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    const { compact, expanded } = sheetLimits(sheetRef.current);
+    setSheetHeight(Math.min(expanded, Math.max(compact, drag.startHeight - dy)));
+  };
+
+  const onSheetPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!drag.active) return;
+    setDragging(false);
+  };
   const toggle = (
     value: string,
     list: string[],
@@ -34,7 +108,14 @@ export function CreatorSearchPreferences({
 
   return (
     <div className="preference-layer" role="dialog" aria-modal="true">
-      <div className="preference-sheet">
+      <div
+        className={`preference-sheet${dragging ? " is-dragging" : ""}`}
+        ref={sheetRef}
+        onPointerDown={onSheetPointerDown}
+        onPointerMove={onSheetPointerMove}
+        onPointerUp={onSheetPointerEnd}
+        onPointerCancel={onSheetPointerEnd}
+      >
         <div className="preference-handle" />
         <header>
           <div>
@@ -60,7 +141,7 @@ export function CreatorSearchPreferences({
           </button>
         </div>
 
-        <div className="preference-scroll">
+        <div className="preference-scroll" ref={scrollRef}>
         {!advanced ? (
           <div className="quick-preferences">
             <label className="preference-field">

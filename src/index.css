@@ -27894,20 +27894,41 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   display: flex;
   flex-direction: column;
   width: min(430px, 100%);
-  height: auto;
-  max-height: min(520px, 64dvh);
+  height: min(520px, 64dvh);
+  max-height: calc(100% - 8px);
   min-height: 0;
   overflow: hidden;
   border-radius: 22px 22px 0 0;
   background: #fff;
   padding: 6px 0 12px;
   box-shadow: 0 -10px 32px rgba(16, 35, 45, 0.16);
+  transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: height;
+}
+.preference-sheet.is-dragging {
+  transition: none;
+}
+.preference-handle,
+.preference-sheet > header,
+.preference-sheet > .preference-tabs {
+  touch-action: none;
+  cursor: grab;
 }
 .preference-handle {
-  width: 36px;
+  position: relative;
+  width: 40px;
   height: 4px;
-  margin: 4px auto 10px;
+  margin: 6px auto 10px;
+  border-radius: 99px;
   background: #d5dee6;
+}
+.preference-handle::before {
+  content: "";
+  position: absolute;
+  left: -80px;
+  right: -80px;
+  top: -14px;
+  bottom: -12px;
 }
 .preference-sheet > header,
 .preference-sheet > .preference-tabs,
@@ -28272,6 +28293,55 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Phone viewport: keep the app inside the visible screen so vertical swipes scroll. */
+@media (max-width: 767px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    min-height: 100%;
+    overflow: hidden;
+  }
+  .stage {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .mobile-app {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .mobile-app:not(:has(.brand-v2)):not(:has(.creator-home-screen)) {
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .screen {
+    min-height: 100%;
+  }
+  .brand-app:has(.brand-v2),
+  .creator-app:has(.creator-home-screen) {
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+  }
+  .brand-v2,
+  .creator-home-screen {
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
   }
 }
 

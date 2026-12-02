@@ -89,9 +89,10 @@ function enableDragScroll(node: HTMLElement) {
   };
 
   const onWheel = (event: WheelEvent) => {
-    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    // Vertical wheel and trackpad scrolls the page. Only a sideways wheel moves the row.
+    if (Math.abs(event.deltaY) >= Math.abs(event.deltaX)) return;
     if (!canScrollX()) return;
-    node.scrollLeft += event.deltaY;
+    node.scrollLeft += event.deltaX;
     event.preventDefault();
   };
 
