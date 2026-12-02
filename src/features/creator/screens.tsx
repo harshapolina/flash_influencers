@@ -334,53 +334,6 @@ function formatSocialCount(value?: number) {
   return String(value);
 }
 
-function ConnectedAccounts({
-  social,
-  onManage,
-}: {
-  social: unknown;
-  onManage?: () => void;
-}) {
-  const accounts = social && typeof social === "object" ? (Object.values(social) as SocialAccount[]) : [];
-  if (!accounts.length) return null;
-  return (
-    <section className="brand-profile-section">
-      <header className="brand-profile-section-head">
-        <div>
-          <small>CONNECTED</small>
-          <strong>Social accounts</strong>
-        </div>
-        {onManage ? (
-          <button type="button" className="brand-profile-section-action" onClick={onManage}>
-            Manage
-          </button>
-        ) : null}
-      </header>
-      <div className="profile-menu brand-profile-menu profile-social-list">
-        {accounts.map((account) => (
-          <a key={account.platform} href={account.url} target="_blank" rel="noreferrer">
-            <span>
-              <Icon name={account.platform === "youtube" ? "youtube" : "instagram"} size={17} />
-            </span>
-            <div className="profile-social-copy">
-              <strong>{account.name || account.handle || account.platform}</strong>
-              <small>
-                {account.platform === "youtube" ? "YouTube" : "Instagram"}
-                {account.handle ? ` · ${account.handle}` : ""}
-                {" · "}
-                {formatSocialCount(account.followers)}{" "}
-                {(account.followers || 0) === 1 ? "follower" : "followers"}
-                {account.viewRate ? ` · ${account.viewRate}% views` : ""}
-              </small>
-            </div>
-            <Icon name="chevron" size={15} />
-          </a>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function nextProfileGap(profile?: Record<string, unknown>) {
   const fields = (profile?.fields || {}) as Record<string, string>;
   if (!fields["Personal Information:DISPLAY NAME"] && !fields["Personal Information:LEGAL NAME"]) {
@@ -395,6 +348,57 @@ function nextProfileGap(profile?: Record<string, unknown>) {
   return "Public profile" as const;
 }
 
+const GAP_HINT: Record<ReturnType<typeof nextProfileGap>, string> = {
+  "Public profile": "Add your name and location",
+  "Social accounts": "Connect Instagram or YouTube",
+  Portfolio: "Add a portfolio link",
+  "Pricing & packages": "Set your starting price",
+  Availability: "Set your weekly schedule",
+  "Settings & privacy": "Add your UPI ID for payouts",
+};
+
+type ProfilePage =
+  | "Public profile"
+  | "Portfolio"
+  | "Social accounts"
+  | "Pricing & packages"
+  | "Availability"
+  | "Verification"
+  | "Settings & privacy"
+  | "Security & password"
+  | "Language & region"
+  | "Connected apps"
+  | "Appearance"
+  | "About Orbitly"
+  | "Creator support";
+
+function ProfileRow({
+  icon,
+  tint,
+  label,
+  value,
+  valueTone,
+  onClick,
+}: {
+  icon: IconName;
+  tint: "blue" | "green" | "violet" | "amber" | "pink" | "slate";
+  label: string;
+  value?: string;
+  valueTone?: "ok" | "muted";
+  onClick?: () => void;
+}) {
+  return (
+    <button type="button" className="cprof-row" onClick={onClick}>
+      <span className={`cprof-row-icon tint-${tint}`} aria-hidden="true">
+        <Icon name={icon} size={16} />
+      </span>
+      <span className="cprof-row-label">{label}</span>
+      {value && <span className={`cprof-row-value ${valueTone === "ok" ? "is-ok" : ""}`}>{value}</span>}
+      <Icon name="chevron" size={15} />
+    </button>
+  );
+}
+
 export function CreatorAppProfile({
   onNotifications,
   onOpenPage,
@@ -402,24 +406,10 @@ export function CreatorAppProfile({
 }: {
   onNotifications?: () => void;
   onBack?: () => void;
-  onOpenPage?: (
-    page:
-      | "Public profile"
-      | "Portfolio"
-      | "Social accounts"
-      | "Pricing & packages"
-      | "Availability"
-      | "Verification"
-      | "Settings & privacy"
-      | "Security & password"
-      | "Language & region"
-      | "Connected apps"
-      | "Appearance"
-      | "About Orbitly"
-      | "Creator support",
-  ) => void;
+  onOpenPage?: (page: ProfilePage) => void;
 }) {
   const { state, resetSession, refreshSession } = useAppStore();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   useEffect(() => {
     refreshSession().catch(() => {});
   }, [refreshSession]);
@@ -427,60 +417,56 @@ export function CreatorAppProfile({
   const fields = (state.user?.profile?.fields || {}) as Record<string, string>;
   const name = fields["Personal Information:DISPLAY NAME"] || state.user?.name || "Creator";
   const handle =
-    accounts[0]?.handle ||
-    fields["Personal Information:CREATOR USERNAME"] ||
-    state.user?.email ||
-    "";
-  const city = fields["Location Details:LOCATION"] || "Location not added";
+    accounts[0]?.handle || fields["Personal Information:CREATOR USERNAME"] || state.user?.email || "";
+  const city = fields["Location Details:LOCATION"] || "";
   const avatar = accounts.find((account) => account.avatar)?.avatar || state.user?.avatarUrl || "";
   const followers = accounts.reduce((sum, account) => sum + (account.followers || 0), 0);
   const strength = profileStrength(state.user?.profile);
   const gap = nextProfileGap(state.user?.profile);
+  const verified = Boolean(state.user?.emailVerified);
+  const open = (page: ProfilePage) => onOpenPage?.(page);
 
   return (
-    <div className="screen profile-screen brand-profile-screen creator-app-profile">
-      <StatusBar />
-      <header className="profile-top brand-profile-hero">
-        {onBack ? (
+    <div className="screen cprof">
+      <header className="cprof-hero">
+        <StatusBar />
+        <div className="cprof-bar">
+          {onBack ? (
+            <button className="cprof-icon-btn" type="button" aria-label="Back" onClick={onBack}>
+              <Icon name="chevron" size={19} />
+            </button>
+          ) : (
+            <span />
+          )}
           <button
-            className="round-button profile-back"
+            className="cprof-icon-btn"
             type="button"
-            aria-label="Back"
-            onClick={onBack}
+            aria-label="Notifications"
+            onClick={onNotifications}
           >
-            <Icon name="chevron" size={18} />
+            <Icon name="bell" size={18} />
           </button>
-        ) : null}
-        <button
-          className="round-button"
-          type="button"
-          aria-label="Notifications"
-          onClick={onNotifications}
-        >
-          <Icon name="bell" size={18} />
-        </button>
-        <div className="profile-photo">
-          {avatar ? <img src={avatar} alt={name} /> : <span>{name.slice(0, 1)}</span>}
         </div>
-        <h1>{name}</h1>
-        <p>
-          {handle || "Creator account"}
-          {city ? ` · ${city}` : ""}
-        </p>
-        <span className="verified-account">
-          <Icon name="shield" size={13} />
-          {state.user?.emailVerified ? "Creator verified" : "Complete verification"}
-        </span>
-        <button
-          type="button"
-          className="brand-profile-edit"
-          onClick={() => onOpenPage?.("Public profile")}
-        >
-          Edit public profile
-        </button>
+        <div className="cprof-identity">
+          <div className="cprof-photo">
+            {avatar ? <img src={avatar} alt="" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+          </div>
+          <h1>
+            {name}
+            {verified && (
+              <span className="cprof-verified" role="img" aria-label="Verified creator">
+                <Icon name="check" size={11} />
+              </span>
+            )}
+          </h1>
+          <p>{[handle, city].filter(Boolean).join(" · ") || "Creator account"}</p>
+          <button type="button" className="cprof-edit" onClick={() => open("Public profile")}>
+            Edit profile
+          </button>
+        </div>
       </header>
 
-      <div className="profile-numbers brand-profile-stats">
+      <section className="cprof-stats" aria-label="Audience">
         <div>
           <strong>{formatSocialCount(followers)}</strong>
           <span>Followers</span>
@@ -491,89 +477,155 @@ export function CreatorAppProfile({
         </div>
         <div>
           <strong>{accounts.length}</strong>
-          <span>Connected</span>
+          <span>{accounts.length === 1 ? "Account" : "Accounts"}</span>
         </div>
+      </section>
+
+      {strength < 100 ? (
+        <section className="cprof-complete">
+          <div className="cprof-complete-head">
+            <div>
+              <strong>Profile {strength}% complete</strong>
+              <small>Complete profiles get matched with brands more often.</small>
+            </div>
+            <b>{strength}%</b>
+          </div>
+          <div
+            className="cprof-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={strength}
+            aria-label="Profile completion"
+          >
+            <i style={{ width: `${strength}%` }} />
+          </div>
+          <button type="button" className="cprof-next" onClick={() => open(gap)}>
+            <span>
+              <small>NEXT STEP</small>
+              {GAP_HINT[gap]}
+            </span>
+            <Icon name="arrow" size={15} />
+          </button>
+        </section>
+      ) : (
+        <section className="cprof-complete is-done">
+          <div className="cprof-complete-head">
+            <div>
+              <strong>Profile complete</strong>
+              <small>Brands see everything they need to book you.</small>
+            </div>
+            <b>
+              <Icon name="check" size={13} />
+            </b>
+          </div>
+        </section>
+      )}
+
+      <h2 className="cprof-group-title">Creator profile</h2>
+      <div className="cprof-group">
+        <ProfileRow icon="user" tint="blue" label="Public profile" onClick={() => open("Public profile")} />
+        <ProfileRow icon="camera" tint="violet" label="Portfolio" onClick={() => open("Portfolio")} />
+        <ProfileRow
+          icon="instagram"
+          tint="pink"
+          label="Social accounts"
+          value={accounts.length ? `${accounts.length} connected` : "Not connected"}
+          onClick={() => open("Social accounts")}
+        />
+        <ProfileRow
+          icon="wallet"
+          tint="green"
+          label="Pricing & packages"
+          value={fields["Pricing Preferences:AMOUNT"] ? `₹${fields["Pricing Preferences:AMOUNT"]}` : undefined}
+          onClick={() => open("Pricing & packages")}
+        />
+        <ProfileRow icon="calendar" tint="amber" label="Availability" onClick={() => open("Availability")} />
+        <ProfileRow
+          icon="shield"
+          tint="blue"
+          label="Verification"
+          value={verified ? "Verified" : "Pending"}
+          valueTone={verified ? "ok" : "muted"}
+          onClick={() => open("Verification")}
+        />
       </div>
 
-      <section className="brand-profile-section">
-        <header className="brand-profile-section-head">
-          <div>
-            <small>WORKSPACE</small>
-            <strong>Creator profile</strong>
-          </div>
-        </header>
-        <div className="profile-menu brand-profile-menu">
-          <button type="button" onClick={() => onOpenPage?.(gap)}>
-            <span>
-              <Icon name="trending" size={17} />
-            </span>
-            <strong>Profile completion</strong>
-            <b>{strength}%</b>
-            <Icon name="chevron" size={15} />
-          </button>
-          {(
-            [
-              ["Public profile", "user"],
-              ["Portfolio", "camera"],
-              ["Social accounts", "instagram"],
-              ["Pricing & packages", "wallet"],
-              ["Availability", "calendar"],
-              ["Verification", "shield"],
-            ] as const
-          ).map(([label, icon]) => (
-            <button key={label} type="button" onClick={() => onOpenPage?.(label)}>
-              <span>
-                <Icon name={icon as IconName} size={17} />
-              </span>
-              <strong>{label}</strong>
-              {label === "Verification" && state.user?.emailVerified && <b>VERIFIED</b>}
-              <Icon name="chevron" size={15} />
+      {accounts.length > 0 && (
+        <>
+          <div className="cprof-group-head">
+            <h2 className="cprof-group-title">Connected accounts</h2>
+            <button type="button" onClick={() => open("Social accounts")}>
+              Manage
             </button>
-          ))}
-        </div>
-      </section>
-
-      <ConnectedAccounts
-        social={state.user?.profile?.social}
-        onManage={() => onOpenPage?.("Social accounts")}
-      />
-
-      <section className="brand-profile-section">
-        <header className="brand-profile-section-head">
-          <div>
-            <small>ACCOUNT</small>
-            <strong>Preferences</strong>
           </div>
-        </header>
-        <div className="profile-menu brand-profile-menu">
-          {(
-            [
-              ["Settings & privacy", "filter"],
-              ["Security & password", "shield"],
-              ["Language & region", "pin"],
-              ["Connected apps", "link"],
-              ["Appearance", "sparkles"],
-              ["About Orbitly", "user"],
-              ["Creator support", "message"],
-            ] as const
-          ).map(([label, icon]) => (
-            <button key={label} type="button" onClick={() => onOpenPage?.(label)}>
-              <span>
-                <Icon name={icon as IconName} size={17} />
-              </span>
-              <strong>{label}</strong>
-              <Icon name="chevron" size={15} />
+          <div className="cprof-group">
+            {accounts.map((account) => (
+              <a key={account.platform} className="cprof-row" href={account.url} target="_blank" rel="noreferrer">
+                <span
+                  className={`cprof-row-icon ${account.platform === "youtube" ? "tint-red" : "tint-pink"}`}
+                  aria-hidden="true"
+                >
+                  <Icon name={account.platform === "youtube" ? "youtube" : "instagram"} size={16} />
+                </span>
+                <span className="cprof-row-label">
+                  {account.name || account.handle}
+                  <small>
+                    {account.platform === "youtube" ? "YouTube" : "Instagram"}
+                    {account.handle ? ` · ${account.handle}` : ""}
+                  </small>
+                </span>
+                <span className="cprof-row-value">
+                  {formatSocialCount(account.followers)}
+                  <small>{account.platform === "youtube" ? "subscribers" : "followers"}</small>
+                </span>
+                <Icon name="chevron" size={15} />
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+
+      <h2 className="cprof-group-title">Preferences</h2>
+      <div className="cprof-group">
+        <ProfileRow icon="filter" tint="slate" label="Settings & privacy" onClick={() => open("Settings & privacy")} />
+        <ProfileRow icon="shield" tint="slate" label="Security & password" onClick={() => open("Security & password")} />
+        <ProfileRow icon="pin" tint="slate" label="Language & region" onClick={() => open("Language & region")} />
+        <ProfileRow icon="link" tint="slate" label="Connected apps" onClick={() => open("Connected apps")} />
+        <ProfileRow icon="sparkles" tint="slate" label="Appearance" onClick={() => open("Appearance")} />
+      </div>
+
+      <h2 className="cprof-group-title">Support</h2>
+      <div className="cprof-group">
+        <ProfileRow icon="message" tint="slate" label="Creator support" onClick={() => open("Creator support")} />
+        <ProfileRow icon="user" tint="slate" label="About Orbitly" onClick={() => open("About Orbitly")} />
+      </div>
+
+      <div className="cprof-group">
+        <button type="button" className="cprof-signout" onClick={() => setConfirmSignOut(true)}>
+          Sign out
+        </button>
+      </div>
+      <p className="cprof-foot">{state.user?.email}</p>
+
+      {confirmSignOut && (
+        <div
+          className="cprof-sheet-layer"
+          onPointerDown={(e) => e.target === e.currentTarget && setConfirmSignOut(false)}
+        >
+          <div className="cprof-sheet" role="alertdialog" aria-modal="true" aria-labelledby="cprof-signout-title">
+            <div className="cprof-sheet-card">
+              <p id="cprof-signout-title">Sign out of Orbitly? You can sign back in any time.</p>
+              <button type="button" className="danger" onClick={resetSession} autoFocus>
+                Sign out
+              </button>
+            </div>
+            <button type="button" className="cprof-sheet-cancel" onClick={() => setConfirmSignOut(false)}>
+              Cancel
             </button>
-          ))}
-          <button type="button" className="brand-profile-signout" onClick={resetSession}>
-            <span>
-              <Icon name="close" size={17} />
-            </span>
-            <strong>Sign out</strong>
-            <Icon name="chevron" size={15} />
-          </button>
+          </div>
         </div>
-      </section>
+      )}
     </div>
   );
 }

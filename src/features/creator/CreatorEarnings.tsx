@@ -334,7 +334,7 @@ export function CreatorEarningsScreen({
   }
 
   return (
-    <div className="screen creator-earnings-screen">
+    <div className="screen creator-earnings-screen sky-page">
       <StatusBar />
       <header className="creator-section-head">
         <div>

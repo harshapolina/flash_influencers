@@ -256,7 +256,7 @@ export function CreatorOpportunitiesScreen({
   };
 
   return (
-    <div className="screen creator-opportunities-screen">
+    <div className="screen creator-opportunities-screen sky-page">
       <StatusBar />
       <header className="creator-section-head">
         <div>

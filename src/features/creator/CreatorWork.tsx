@@ -431,7 +431,7 @@ export function CreatorWorkScreen({
   }
 
   return (
-    <div className="screen creator-work-screen">
+    <div className="screen creator-work-screen sky-page">
       <StatusBar />
       <header className="creator-section-head">
         <div>
