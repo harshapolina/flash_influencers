@@ -34,6 +34,7 @@ export function FullOnboarding({
   const [otpSeconds, setOtpSeconds] = useState(300);
   const [agreed, setAgreed] = useState(true);
   const [rememberLogin, setRememberLogin] = useState(true);
+  const [roleChosen, setRoleChosen] = useState(initialPhase !== "login");
   const [introSlide, setIntroSlide] = useState(0);
   const [verifyChannel, setVerifyChannel] = useState<"email" | "phone">("email");
   const loginOnly = initialPhase === "login";
@@ -260,12 +261,25 @@ export function FullOnboarding({
     setRole(asRole);
     setEmail("");
     setPassword("");
+    setRoleChosen(true);
     setPhase("login");
+  };
+
+  const chooseAccount = (next: OnboardingRole) => {
+    setError("");
+    setEmail("");
+    setPassword("");
+    setRole(next);
+    setRoleChosen(true);
   };
 
   const back = () => {
     if (phase === "login") {
-      if (loginOnly) return;
+      if (loginOnly) {
+        setError("");
+        setRoleChosen(false);
+        return;
+      }
       setPhase("common");
       setStep(2);
       return;
@@ -280,7 +294,41 @@ export function FullOnboarding({
     }
   };
 
+  if (phase === "login" && loginOnly && !roleChosen) {
+    return (
+      <div className="flow-screen account-pick-screen">
+        <StatusBar />
+        <main className="account-pick">
+          <p>Orbitly</p>
+          <h1>Continue as</h1>
+          <span>Choose an account, then sign in.</span>
+          <button type="button" onClick={() => chooseAccount("brand")}>
+            <i>
+              <Icon name="briefcase" size={20} />
+            </i>
+            <span>
+              <strong>Brand</strong>
+              <small>Find creators and run campaigns</small>
+            </span>
+            <Icon name="chevron" size={16} />
+          </button>
+          <button type="button" onClick={() => chooseAccount("creator")}>
+            <i>
+              <Icon name="user" size={20} />
+            </i>
+            <span>
+              <strong>Influencer</strong>
+              <small>Get booked and manage your work</small>
+            </span>
+            <Icon name="chevron" size={16} />
+          </button>
+        </main>
+      </div>
+    );
+  }
+
   if (phase === "login") {
+    const signingInAs = role === "brand" ? "Brand" : "Influencer";
     return (
       <div className="flow-screen orbitly-login-screen">
         <section className="orbitly-login-hero">
@@ -294,11 +342,9 @@ export function FullOnboarding({
               Built around people.
             </p>
           </div>
-          {!loginOnly && (
-            <button type="button" onClick={back} aria-label="Return to onboarding">
-              ‹
-            </button>
-          )}
+          <button type="button" onClick={back} aria-label={loginOnly ? "Choose account type" : "Return to onboarding"}>
+            ‹
+          </button>
         </section>
         <form
           className="orbitly-login-form"
@@ -313,9 +359,14 @@ export function FullOnboarding({
         >
           <header>
             <span>WELCOME BACK</span>
-            <h1>Sign in to Orbitly</h1>
-            <p>Continue managing your campaigns, creators, and collaborations.</p>
+            <h1>{loginOnly ? `${signingInAs} login` : "Sign in to Orbitly"}</h1>
+            <p>
+              {loginOnly
+                ? `Sign in to your ${signingInAs.toLowerCase()} account.`
+                : "Continue managing your campaigns, creators, and collaborations."}
+            </p>
           </header>
+          {!loginOnly && (
           <div className="login-role-toggle" role="tablist" aria-label="Account type">
             <button
               type="button"
@@ -334,6 +385,7 @@ export function FullOnboarding({
               Influencer
             </button>
           </div>
+          )}
           <label className="orbitly-login-field">
             <Icon name="message" size={19} />
             <input
