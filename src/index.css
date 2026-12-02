@@ -30725,3 +30725,95 @@ html[data-theme="dark"] .flow-header > button {
 html[data-theme="dark"] .bs-actionbar {
   background: linear-gradient(180deg, #12151200 0, #121512e6 36%, #121512 100%);
 }
+
+/* Brand settings · real social connections */
+.bs-social-body {
+  padding: 0 14px 14px;
+}
+.bs-social-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.bs-social-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bs-ink) 5%, transparent);
+  min-width: 0;
+}
+.bs-social-stats strong {
+  font: 800 14px/1.1 "Manrope", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.bs-social-stats span {
+  font: 600 10px/1.2 "Manrope", sans-serif;
+  opacity: 0.6;
+}
+.bs-social-posts {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.bs-social-posts a {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  font: 600 12px/1.3 "Manrope", sans-serif;
+}
+.bs-social-posts img,
+.bs-social-posts i {
+  width: 44px;
+  height: 30px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--bs-ink) 8%, transparent);
+}
+.bs-social-posts span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bs-social-posts b {
+  font: 700 11px/1 "Manrope", sans-serif;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+.bs-social-body footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.bs-social-body footer small {
+  font: 600 11px/1 "Manrope", sans-serif;
+  opacity: 0.55;
+}
+.bs-social-body footer button {
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  color: #c0392b;
+  font: 700 11px/1 "Manrope", sans-serif;
+  cursor: pointer;
+}
+.bs-social-form {
+  display: grid;
+  gap: 10px;
+  padding: 0 14px 14px;
+}
+.bs-social-form .bs-connect {
+  justify-self: start;
+}
+.bs-social-error {
+  margin: 10px 4px 0;
+  color: #c0392b;
+  font: 600 12px/1.4 "Manrope", sans-serif;
+}

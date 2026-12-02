@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "../../lib/icons";
 import type { ThemePreference } from "../../lib/preferences";
 import { useAppStore } from "../../store/AppStore";
+import { useSocialAccounts, type SocialPlatform } from "../../lib/useSocialAccounts";
 import type { IconName } from "../../types";
 
 /** Profile → inner pages for the Brand workspace. Every page uses the same blocks:
@@ -76,7 +77,6 @@ const PAGE_META: Record<
     icon: "link",
     kicker: "ACCOUNT",
     description: "Accounts and tools connected to your Orbitly workspace.",
-    action: "Save changes",
   },
   Appearance: {
     icon: "sparkles",
@@ -211,6 +211,174 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
+/* ── Real social connections (Instagram / YouTube) ──────────────────── */
+
+function formatCount(value?: number) {
+  if (value === undefined || value === null) return "—";
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
+  return String(value);
+}
+
+function syncedLabel(iso?: string) {
+  if (!iso) return "";
+  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!Number.isFinite(minutes)) return "";
+  if (minutes < 1) return "Synced just now";
+  if (minutes < 60) return `Synced ${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `Synced ${hours}h ago`;
+  return `Synced ${Math.round(hours / 24)}d ago`;
+}
+
+const SOCIAL_PLATFORMS: { id: SocialPlatform; name: string; icon: IconName; audience: string; content: string }[] = [
+  { id: "instagram", name: "Instagram", icon: "instagram", audience: "Followers", content: "Posts" },
+  { id: "youtube", name: "YouTube", icon: "youtube", audience: "Subscribers", content: "Videos" },
+];
+
+function BrandSocialAccounts({
+  social,
+  flash,
+}: {
+  social: ReturnType<typeof useSocialAccounts>;
+  flash: (message: string) => void;
+}) {
+  const { accounts, loaded, busy, error, setError, connectInstagram, connectYouTube, sync, disconnect } = social;
+  const [youtubeOpen, setYoutubeOpen] = useState(false);
+  const [youtubeHandle, setYoutubeHandle] = useState("");
+
+  return (
+    <Section kicker="SOCIAL" title="Brand social accounts">
+      <div className="bs-rows">
+        {SOCIAL_PLATFORMS.map((platform) => {
+          const account = accounts[platform.id];
+          const isBusy = busy === platform.id;
+          return (
+            <div key={platform.id} className="bs-social">
+              <Row
+                icon={platform.icon}
+                title={account ? account.name || platform.name : platform.name}
+                detail={
+                  !loaded
+                    ? "Checking…"
+                    : account
+                      ? `${platform.name} · ${account.handle}`
+                      : platform.id === "instagram"
+                        ? "Not connected · Log in with Instagram to import stats"
+                        : "Not connected · Add your public channel"
+                }
+                trailing={
+                  <button
+                    type="button"
+                    className={`bs-connect${account ? " on" : ""}`}
+                    disabled={isBusy || !loaded}
+                    onClick={async () => {
+                      setError("");
+                      if (account) {
+                        if (await sync(platform.id)) flash(`${platform.name} stats updated`);
+                        return;
+                      }
+                      if (platform.id === "instagram") return void connectInstagram();
+                      setYoutubeOpen((open) => !open);
+                    }}
+                  >
+                    {isBusy ? (
+                      "Working…"
+                    ) : account ? (
+                      <>
+                        <Icon name="check" size={11} /> Sync
+                      </>
+                    ) : (
+                      "Connect"
+                    )}
+                  </button>
+                }
+              />
+
+              {platform.id === "youtube" && !account && youtubeOpen && (
+                <form
+                  className="bs-social-form"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    if (youtubeHandle.trim().length < 2) return setError("Enter your YouTube handle");
+                    if (await connectYouTube(youtubeHandle)) {
+                      setYoutubeOpen(false);
+                      setYoutubeHandle("");
+                      flash("YouTube connected");
+                    }
+                  }}
+                >
+                  <Field label="YOUTUBE HANDLE" hint="The @name from your channel link, e.g. youtube.com/@yourbrand">
+                    <input
+                      value={youtubeHandle}
+                      placeholder="yourbrand"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      onChange={(event) => setYoutubeHandle(event.target.value)}
+                    />
+                  </Field>
+                  <button type="submit" className="bs-connect" disabled={isBusy}>
+                    {isBusy ? "Checking the channel…" : "Verify and connect"}
+                  </button>
+                </form>
+              )}
+
+              {account && (
+                <div className="bs-social-body">
+                  <div className="bs-social-stats">
+                    <div>
+                      <strong>{formatCount(account.followers)}</strong>
+                      <span>{platform.audience}</span>
+                    </div>
+                    <div>
+                      <strong>{formatCount(account.posts)}</strong>
+                      <span>{platform.content}</span>
+                    </div>
+                    <div>
+                      <strong>{account.views ? formatCount(account.views) : "—"}</strong>
+                      <span>Avg views</span>
+                    </div>
+                    <div>
+                      <strong>{account.viewRate ? `${account.viewRate}%` : "—"}</strong>
+                      <span>View rate</span>
+                    </div>
+                  </div>
+                  {account.topPosts?.length > 0 && (
+                    <ul className="bs-social-posts">
+                      {account.topPosts.slice(0, 3).map((post) => (
+                        <li key={post.url}>
+                          <a href={post.url} target="_blank" rel="noreferrer">
+                            {post.thumbnail ? <img src={post.thumbnail} alt="" loading="lazy" /> : <i />}
+                            <span>{post.title || "Post"}</span>
+                            {post.views ? <b>{formatCount(post.views)} views</b> : null}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <footer>
+                    <small>{syncedLabel(account.syncedAt || account.connectedAt)}</small>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={async () => {
+                        if (await disconnect(platform.id)) flash(`${platform.name} disconnected`);
+                      }}
+                    >
+                      Disconnect
+                    </button>
+                  </footer>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {error && <p className="bs-social-error">{error}</p>}
+    </Section>
+  );
+}
+
 /* ── Page ───────────────────────────────────────────────────────────── */
 
 export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
@@ -268,11 +436,11 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
 
   // Integrations
   const [connected, setConnected] = useState<Record<string, boolean>>({
-    Instagram: true,
-    YouTube: true,
     "Google Calendar": false,
     Shopify: false,
   });
+  const social = useSocialAccounts(page === "Connected integrations");
+  const socialCount = Object.values(social.accounts).filter(Boolean).length;
 
   // Support
   const [supportTopic, setSupportTopic] = useState("Account question");
@@ -334,8 +502,8 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
             ]
           : page === "Connected integrations"
             ? [
-                [`${Object.values(connected).filter(Boolean).length}`, "Connected"],
-                [`${Object.values(connected).filter((v) => !v).length}`, "Available"],
+                [`${socialCount + Object.values(connected).filter(Boolean).length}`, "Connected"],
+                [`${2 - socialCount + Object.values(connected).filter((v) => !v).length}`, "Available"],
               ]
             : [];
 
@@ -667,12 +835,9 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
 
       {page === "Connected integrations" && (
         <>
+          <BrandSocialAccounts social={social} flash={flash} />
           {(
             [
-              ["SOCIAL", "Brand social accounts", [
-                ["instagram", "Instagram", "@theloom.in"],
-                ["youtube", "YouTube", "The Loom Studio"],
-              ]],
               ["TOOLS", "Workspace tools", [
                 ["calendar", "Google Calendar", "Sync campaign deadlines"],
                 ["link", "Shopify", "Track creator conversions"],

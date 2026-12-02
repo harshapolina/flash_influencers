@@ -18,12 +18,6 @@ import type { AppFlow, Creator, IconName } from "../../types";
 import { InstantCreatorDeck } from "./discovery/InstantCreatorDeck";
 import { CreatorSearchPreferences } from "./discovery/CreatorSearchPreferences";
 import { CreatorMatchLoader } from "./discovery/CreatorMatchLoader";
-import {
-  BrandAvailabilityHook,
-  loadBookingSearchMode,
-  saveBookingSearchMode,
-  type BookingSearchMode,
-} from "../shared/AvailabilityHook";
 
 function enableDragScroll(node: HTMLElement) {
   let active = false;
@@ -145,17 +139,12 @@ export function BrandHomeV2({
   const pageRef = useRef<HTMLDivElement>(null);
 
   const [prompt, setPrompt] = useState("");
-  const [searchMode, setSearchMode] = useState<BookingSearchMode>(() => loadBookingSearchMode("instant"));
+  const [searchMode, setSearchMode] = useState<"instant" | "schedule">("instant");
   const scheduleOptions = useMemo(() => istScheduleOptions(4), []);
   const [scheduledDay, setScheduledDay] = useState(() => istScheduleOptions(4)[1]?.iso || "");
   const [matchStage, setMatchStage] = useState<number | null>(null);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [instantDeckOpen, setInstantDeckOpen] = useState(false);
-
-  const setBookingMode = (mode: BookingSearchMode) => {
-    saveBookingSearchMode(mode);
-    setSearchMode(mode);
-  };
   const [sheet, setSheet] = useState<BrandHomeSheetKind | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -316,15 +305,32 @@ export function BrandHomeV2({
             </span>
             <small>Average response · 15 min</small>
           </div>
+          <div className="brand-market-mode-actions">
+            <button
+              type="button"
+              className={searchMode === "instant" ? "active" : ""}
+              onClick={() => {
+                setSearchMode("instant");
+                setPreferencesOpen(true);
+              }}
+            >
+              <Icon name="trending" size={14} />
+              Instant
+            </button>
+            <button
+              type="button"
+              className={searchMode === "schedule" ? "active" : ""}
+              onClick={() => {
+                setSearchMode("schedule");
+                setPreferencesOpen(true);
+              }}
+            >
+              <Icon name="calendar" size={14} />
+              Schedule
+            </button>
+          </div>
         </div>
       </section>
-
-      <BrandAvailabilityHook
-        mode={searchMode}
-        onChange={setBookingMode}
-        liveCount={creators.length}
-        onPrimary={() => setPreferencesOpen(true)}
-      />
 
       <SectionTitle title="Campaigns for you" action="See all" onClick={onCampaigns} />
       <div className="brand-market-deals">

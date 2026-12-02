@@ -30,6 +30,7 @@ type SocialAccount = {
   viewRate?: number;
   topPosts: TopPost[];
   connectedAt: string;
+  syncedAt?: string;
   accessToken?: string;
   tokenExpiresAt?: string;
 };
@@ -64,43 +65,47 @@ async function connectYouTube(handle: string): Promise<SocialAccount> {
   const html = await response.text();
   const pick = (pattern: RegExp) => (html.match(pattern) || [])[1];
   const id = pick(/itemprop="identifier" content="([^"]+)"/);
-  const name = pick(/itemprop="name" content="([^"]+)"/);
+  const name =
+    pick(/"channelMetadataRenderer":\{"title":"([^"]+)"/) || pick(/itemprop="name" content="([^"]+)"/);
   if (!id || !name) throw new Error("YouTube channel not found");
+  // The channel header carries this channel's own counts. Other subscriberCountText
+  // blocks on the page belong to featured channels, so they are only a fallback.
   const followers = parseCompact(
-    pick(/"subscriberCountText":\{"simpleText":"([^"]+)"/) ||
-      pick(/"subscriberCountText":\{"accessibility":\{"accessibilityData":\{"label":"([^"]+)"/),
+    pick(/"content":"([\d.,]+\s*[KMB]?) subscribers?"/i) ||
+      pick(/"subscriberCountText":\{"simpleText":"([^"]+)"/),
   );
+  const videoCount = parseCompact(pick(/"content":"([\d.,]+\s*[KMB]?) videos?"/i));
   const avatar = pick(/itemprop="thumbnailUrl" href="([^"]+)"/);
-  const topPosts: TopPost[] = [];
+  const recent: TopPost[] = [];
   try {
     const rss = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`);
     if (rss.ok) {
       const xml = await rss.text();
       for (const match of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
-        if (topPosts.length >= 3) break;
         const block = match[1];
-        const title = (block.match(/<title>([^<]+)<\/title>/) || [])[1];
+        const title = decodeXml((block.match(/<title>([^<]+)<\/title>/) || [])[1] || "");
         const url = (block.match(/<link rel="alternate" href="([^"]+)"/) || [])[1];
         const views = Number((block.match(/<media:statistics views="(\d+)"/) || [])[1]) || undefined;
         const thumbnail = (block.match(/<media:thumbnail url="([^"]+)"/) || [])[1];
-        if (title && url) topPosts.push({ title, url, views, thumbnail });
+        if (title && url) recent.push({ title, url, views, thumbnail });
       }
     }
   } catch {
     // Recent videos are optional. The channel itself is already confirmed.
   }
-  const sampled = topPosts.map((post) => post.views || 0).filter(Boolean);
+  const sampled = recent.map((post) => post.views || 0).filter(Boolean);
   const avgViews = sampled.length
     ? Math.round(sampled.reduce((sum, value) => sum + value, 0) / sampled.length)
     : undefined;
+  const topPosts = [...recent].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 3);
   return {
     platform: "youtube",
     handle: `@${handle}`,
-    name,
+    name: decodeXml(name),
     avatar,
     url: `https://www.youtube.com/channel/${id}`,
     followers,
-    posts: topPosts.length || undefined,
+    posts: videoCount,
     views: avgViews,
     viewRate: compactRate(avgViews, followers),
     topPosts,
@@ -108,8 +113,53 @@ async function connectYouTube(handle: string): Promise<SocialAccount> {
   };
 }
 
+function decodeXml(text: string) {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
 function instagramReady() {
-  return Boolean(config.instagram.appId && config.instagram.appSecret && config.instagram.configId);
+  return Boolean(config.instagram.appId && config.instagram.appSecret);
+}
+
+/** Facebook Login for Business when a config id is set; otherwise Instagram Login
+ *  (instagram.com/oauth), which works without a linked Facebook Page. */
+function instagramMode(): "facebook" | "instagram" {
+  return config.instagram.configId ? "facebook" : "instagram";
+}
+
+let appCheck: { at: number; error: string } | null = null;
+
+/** Meta shows a dead "App is not active" page when the app is disabled or the id is
+ *  wrong. Check first so people get a clear message inside Orbitly instead. */
+async function metaAppProblem() {
+  if (instagramMode() !== "facebook") return "";
+  if (appCheck && Date.now() - appCheck.at < 5 * 60 * 1000) return appCheck.error;
+  let error = "";
+  try {
+    const token = `${config.instagram.appId}|${config.instagram.appSecret}`;
+    const response = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(config.instagram.appId)}?fields=id,name&access_token=${encodeURIComponent(token)}`,
+    );
+    const data = (await response.json().catch(() => ({}))) as Record<string, any>;
+    if (!response.ok || !data.id) {
+      const reason = String(data.error?.message || `HTTP ${response.status}`);
+      console.error("[social/instagram] Meta app check failed:", reason);
+      error = /invalid application id|application does not exist|app.*(disabled|restricted)/i.test(reason)
+        ? "Instagram login is unavailable: the Meta app on this server is disabled or its App ID is wrong. Update INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET with an active Meta app."
+        : /secret/i.test(reason)
+          ? "Instagram login is unavailable: the Meta app secret on this server is wrong."
+          : "";
+    }
+  } catch {
+    error = ""; // Network trouble: let Meta's own page explain.
+  }
+  appCheck = { at: Date.now(), error };
+  return error;
 }
 
 async function signInstagramState(userId: string) {
@@ -149,35 +199,93 @@ async function instagramGet(url: string) {
   return data;
 }
 
-async function accountFromUnifiedToken(accessToken: string): Promise<SocialAccount> {
-  const assigned = await instagramGet(
-    `https://graph.facebook.com/v21.0/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count&access_token=${encodeURIComponent(accessToken)}`,
-  );
-  const account = (Array.isArray(assigned.data) ? assigned.data[0] : null) as Record<string, any> | null;
-  if (!account?.id) throw new Error("Instagram did not share an account. Approve the Instagram account on the Meta screen.");
-  const igId = String(account.id);
-  const media = await instagramGet(
-    `https://graph.facebook.com/v21.0/${igId}/media?fields=id,caption,media_type,thumbnail_url,media_url,permalink&limit=6&access_token=${encodeURIComponent(accessToken)}`,
+const IG_FIELDS = "id,username,name,profile_picture_url,followers_count,follows_count,media_count";
+
+async function findBusinessInstagram(accessToken: string) {
+  const token = encodeURIComponent(accessToken);
+  // Standard route: Facebook Page → linked Instagram professional account.
+  const pages = await instagramGet(
+    `https://graph.facebook.com/v21.0/me/accounts?fields=instagram_business_account{${IG_FIELDS}}&access_token=${token}`,
   ).catch(() => ({ data: [] }));
-  const items = Array.isArray(media.data) ? media.data : [];
-  const topPosts: TopPost[] = items.slice(0, 3).map((item: Record<string, any>) => ({
-    title: String(item.caption || "Post").slice(0, 80),
-    url: String(item.permalink || `https://www.instagram.com/${account.username}/`),
-    thumbnail: String(item.thumbnail_url || item.media_url || ""),
-  }));
-  const followers = Number(account.followers_count);
-  const following = Number(account.follows_count);
-  const posts = Number(account.media_count);
-  const username = String(account.username || igId);
+  for (const page of Array.isArray(pages.data) ? pages.data : []) {
+    if (page?.instagram_business_account?.id) return page.instagram_business_account as Record<string, any>;
+  }
+  // Business-login route: accounts assigned directly to the person.
+  const assigned = await instagramGet(
+    `https://graph.facebook.com/v21.0/me/assigned_instagram_accounts?fields=${IG_FIELDS}&access_token=${token}`,
+  ).catch(() => ({ data: [] }));
+  const account = Array.isArray(assigned.data) ? assigned.data[0] : null;
+  return account?.id ? (account as Record<string, any>) : null;
+}
+
+async function instagramMediaPosts(base: string, igId: string, accessToken: string, username: string) {
+  const token = encodeURIComponent(accessToken);
+  const media = await instagramGet(
+    `${base}/${igId}/media?fields=id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,like_count,comments_count&limit=12&access_token=${token}`,
+  ).catch(() => ({ data: [] }));
+  const items = (Array.isArray(media.data) ? media.data : []) as Record<string, any>[];
+  const posts: (TopPost & { likes?: number })[] = await Promise.all(
+    items.map(async (item) => {
+      let views: number | undefined;
+      if (item.media_type === "VIDEO" || item.media_product_type === "REELS") {
+        const insights = await instagramGet(
+          `${base}/${item.id}/insights?metric=views&access_token=${token}`,
+        ).catch(() => null);
+        views =
+          Number(insights?.data?.[0]?.values?.[0]?.value || insights?.data?.[0]?.total_value?.value) ||
+          undefined;
+      }
+      return {
+        title: String(item.caption || "Post").slice(0, 80),
+        url: String(item.permalink || `https://www.instagram.com/${username}/`),
+        thumbnail: String(item.thumbnail_url || item.media_url || ""),
+        views,
+        likes: Number(item.like_count) || undefined,
+      };
+    }),
+  );
+  const viewSamples = posts.map((post) => post.views || 0).filter(Boolean);
+  const avgViews = viewSamples.length
+    ? Math.round(viewSamples.reduce((sum, value) => sum + value, 0) / viewSamples.length)
+    : undefined;
+  const topPosts = [...posts]
+    .sort((a, b) => (b.views || b.likes || 0) - (a.views || a.likes || 0))
+    .slice(0, 3)
+    .map(({ likes: _likes, ...post }) => post);
+  return { topPosts, avgViews };
+}
+
+function finiteOrUndefined(value: unknown) {
+  const n = Number(value);
+  return value !== undefined && value !== null && Number.isFinite(n) ? n : undefined;
+}
+
+async function accountFromUnifiedToken(accessToken: string): Promise<SocialAccount> {
+  const account = await findBusinessInstagram(accessToken);
+  if (!account?.id) {
+    throw new Error(
+      "Instagram did not share an account. Make sure it is a Professional account linked to a Facebook Page, then approve it on the Meta screen.",
+    );
+  }
+  const username = String(account.username || account.id);
+  const followers = finiteOrUndefined(account.followers_count);
+  const { topPosts, avgViews } = await instagramMediaPosts(
+    "https://graph.facebook.com/v21.0",
+    String(account.id),
+    accessToken,
+    username,
+  );
   return {
     platform: "instagram",
     handle: `@${username}`,
     name: String(account.name || username),
     avatar: account.profile_picture_url ? String(account.profile_picture_url) : undefined,
     url: `https://www.instagram.com/${username}/`,
-    followers: Number.isFinite(followers) ? followers : undefined,
-    following: Number.isFinite(following) ? following : undefined,
-    posts: Number.isFinite(posts) ? posts : undefined,
+    followers,
+    following: finiteOrUndefined(account.follows_count),
+    posts: finiteOrUndefined(account.media_count),
+    views: avgViews,
+    viewRate: compactRate(avgViews, followers),
     topPosts,
     connectedAt: new Date().toISOString(),
     accessToken,
@@ -190,44 +298,24 @@ async function accountFromInstagramToken(accessToken: string, expiresIn?: number
   );
   const username = String(profile.username || "");
   if (!username) throw new Error("Instagram did not return this account.");
-  const media = await instagramGet(
-    `https://graph.instagram.com/v21.0/me/media?fields=id,caption,media_type,thumbnail_url,media_url,permalink,like_count&limit=6&access_token=${encodeURIComponent(accessToken)}`,
-  ).catch(() => ({ data: [] }));
-  const items = Array.isArray(media.data) ? media.data : [];
-  const topPosts: TopPost[] = [];
-  for (const item of items.slice(0, 3)) {
-    let views: number | undefined;
-    if (item.media_type === "VIDEO" || item.media_type === "REELS") {
-      const insights = await instagramGet(
-        `https://graph.instagram.com/v21.0/${item.id}/insights?metric=views&access_token=${encodeURIComponent(accessToken)}`,
-      ).catch(() => null);
-      views = Number(insights?.data?.[0]?.values?.[0]?.value || insights?.data?.[0]?.total_value?.value) || undefined;
-    }
-    topPosts.push({
-      title: String(item.caption || "Post").slice(0, 80),
-      url: String(item.permalink || `https://www.instagram.com/${username}/`),
-      thumbnail: String(item.thumbnail_url || item.media_url || ""),
-      views,
-    });
-  }
-  const followers = Number(profile.followers_count);
-  const following = Number(profile.follows_count);
-  const posts = Number(profile.media_count);
-  const viewSamples = topPosts.map((post) => post.views || 0).filter(Boolean);
-  const avgViews = viewSamples.length
-    ? Math.round(viewSamples.reduce((sum, value) => sum + value, 0) / viewSamples.length)
-    : undefined;
+  const followers = finiteOrUndefined(profile.followers_count);
+  const { topPosts, avgViews } = await instagramMediaPosts(
+    "https://graph.instagram.com/v21.0",
+    "me",
+    accessToken,
+    username,
+  );
   return {
     platform: "instagram",
     handle: `@${username}`,
     name: String(profile.name || username),
     avatar: profile.profile_picture_url ? String(profile.profile_picture_url) : undefined,
     url: `https://www.instagram.com/${username}/`,
-    followers: Number.isFinite(followers) ? followers : undefined,
-    following: Number.isFinite(following) ? following : undefined,
-    posts: Number.isFinite(posts) ? posts : undefined,
+    followers,
+    following: finiteOrUndefined(profile.follows_count),
+    posts: finiteOrUndefined(profile.media_count),
     views: avgViews,
-    viewRate: compactRate(avgViews, Number.isFinite(followers) ? followers : undefined),
+    viewRate: compactRate(avgViews, followers),
     topPosts,
     connectedAt: new Date().toISOString(),
     accessToken,
@@ -240,6 +328,11 @@ function instagramResultPage(okConnect: boolean, message = "") {
   return `<!doctype html><html><body style="font-family:sans-serif;padding:32px"><p>${
     okConnect ? "Instagram connected. You can close this window." : "Instagram was not connected."
   }</p><script>if(window.opener){window.opener.postMessage(${payload},"*");}setTimeout(()=>window.close(),400);</script></body></html>`;
+}
+
+function publicAccount(account: SocialAccount) {
+  const { accessToken: _token, tokenExpiresAt: _expires, ...rest } = account;
+  return rest;
 }
 
 async function saveSocial(userId: string, account: SocialAccount) {
@@ -256,6 +349,7 @@ async function saveSocial(userId: string, account: SocialAccount) {
 
 socialRouter.get("/instagram/callback", async (req, res) => {
   const error = typeof req.query.error_description === "string" ? req.query.error_description : "";
+  console.log("[instagram/callback] hit", { hasCode: Boolean(req.query.code), error: req.query.error || null, reason: req.query.error_reason || null, description: error || null });
   if (error || req.query.error) {
     return res.status(200).type("html").send(instagramResultPage(false, error || "You closed Instagram before approving."));
   }
@@ -271,6 +365,7 @@ socialRouter.get("/instagram/callback", async (req, res) => {
       if (!accessToken) throw new Error("Instagram did not return a login token.");
       const account = await accountFromUnifiedToken(accessToken);
       await saveSocial(userId, account);
+      console.log("[instagram/callback] connected", account.handle, { followers: account.followers, posts: account.posts });
       return res.status(200).type("html").send(instagramResultPage(true));
     }
     const short = await instagramPost(
@@ -291,9 +386,11 @@ socialRouter.get("/instagram/callback", async (req, res) => {
     const accessToken = String(long.access_token || shortToken);
     const account = await accountFromInstagramToken(accessToken, Number(long.expires_in) || undefined);
     await saveSocial(userId, account);
+    console.log("[instagram/callback] connected", account.handle, { followers: account.followers, posts: account.posts });
     return res.status(200).type("html").send(instagramResultPage(true));
   } catch (err) {
     const message = err instanceof Error ? err.message : "Instagram did not approve the connection.";
+    console.error("[instagram/callback] failed:", message);
     const friendly = /personal|professional|business/i.test(message)
       ? "Instagram only shares followers from a professional account. In the Instagram app, switch this account to Professional, then approve Orbitly."
       : message;
@@ -313,21 +410,32 @@ socialRouter.get("/instagram/start", async (req: AuthedRequest, res) => {
       503,
     );
   }
+  console.log("[instagram/start] user", req.user!.id, "mode", instagramMode());
+  const problem = await metaAppProblem();
+  if (problem) return fail(res, new Error(problem), 503);
   const state = await signInstagramState(req.user!.id);
+  if (instagramMode() === "instagram") {
+    const url = new URL("https://www.instagram.com/oauth/authorize");
+    url.searchParams.set("client_id", config.instagram.appId);
+    url.searchParams.set("redirect_uri", config.instagram.redirectUri);
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("scope", "instagram_business_basic,instagram_business_manage_insights");
+    url.searchParams.set("state", state);
+    return ok(res, { url: url.toString() });
+  }
   const url = new URL("https://www.facebook.com/dialog/oauth");
   url.searchParams.set("client_id", config.instagram.appId);
   url.searchParams.set("config_id", config.instagram.configId);
   url.searchParams.set("redirect_uri", config.instagram.redirectUri);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("display", "popup");
-  url.searchParams.set("prompt", "login");
   url.searchParams.set("state", state);
   return ok(res, { url: url.toString() });
 });
 
 socialRouter.get("/", async (req: AuthedRequest, res) => {
   const social = (req.user?.profile?.social as Record<string, SocialAccount>) || {};
-  return ok(res, { accounts: Object.values(social) });
+  return ok(res, { accounts: Object.values(social).map(publicAccount) });
 });
 
 socialRouter.post("/connect", async (req: AuthedRequest, res) => {
@@ -350,7 +458,38 @@ socialRouter.post("/connect", async (req: AuthedRequest, res) => {
     return ok(res, { account, user: publicUser(user!) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not connect that account";
-    return fail(res, new Error(message.includes("not found") ? message : "That account could not be confirmed. Check the username and try again."));
+    console.error("[social/connect]", error);
+    if (message.includes("not found") || config.isDev) return fail(res, new Error(message));
+    return fail(res, new Error("That account could not be confirmed. Check the username and try again."));
+  }
+});
+
+socialRouter.post("/:platform/refresh", async (req: AuthedRequest, res) => {
+  try {
+    const platform = req.params.platform;
+    if (platform !== "instagram" && platform !== "youtube") return fail(res, new Error("Unknown platform"));
+    const current = await store.findUserById(req.user!.id);
+    const existing = (current?.profile?.social as Record<string, SocialAccount> | undefined)?.[platform];
+    if (!existing) return fail(res, new Error("Connect this account first."), 404);
+    let account: SocialAccount;
+    if (platform === "youtube") {
+      account = await connectYouTube(cleanHandle(existing.handle));
+    } else {
+      if (!existing.accessToken) throw new Error("Instagram login expired. Connect Instagram again.");
+      if (existing.tokenExpiresAt && Date.parse(existing.tokenExpiresAt) < Date.now()) {
+        throw new Error("Instagram login expired. Connect Instagram again.");
+      }
+      account = config.instagram.configId
+        ? await accountFromUnifiedToken(existing.accessToken)
+        : await accountFromInstagramToken(existing.accessToken);
+      account.tokenExpiresAt = account.tokenExpiresAt || existing.tokenExpiresAt;
+    }
+    account.connectedAt = existing.connectedAt;
+    const user = await saveSocial(req.user!.id, { ...account, syncedAt: new Date().toISOString() });
+    return ok(res, { account: publicAccount(account), user: publicUser(user!) });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not refresh this account";
+    return fail(res, new Error(/expired|session|OAuth/i.test(message) ? "Instagram login expired. Connect Instagram again." : message));
   }
 });
 

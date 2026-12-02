@@ -191,28 +191,29 @@ export function CreatorHomeScreen({
             {istGreeting()} · Available balance · <b>₹{available.toLocaleString("en-IN")}</b>
             {month > 0 ? ` · +₹${month.toLocaleString("en-IN")} this month` : ""}
           </p>
+          <button
+            type="button"
+            className="brand-online-status"
+            onClick={() => void toggleInstant()}
+            disabled={availabilityBusy}
+          >
+            <span>
+              <i />
+              <strong>{instantOn ? "Available for brand requests" : "Hidden from Available now"}</strong>
+            </span>
+            <small>Average response · 12 min</small>
+          </button>
+          {instantError ? <p>{instantError}</p> : null}
           <div className="brand-market-mode-actions">
-            <button type="button" onClick={onAvailability}>
-              <Icon name="calendar" size={14} />
-              Availability
+            <button type="button" onClick={onEarnings}>
+              <Icon name="wallet" size={14} />
+              {available > 0 ? "Withdraw" : "Earnings"}
             </button>
-            <button
-              type="button"
-              className={`instant-avail-btn${instantOn ? " on" : ""}`}
-              onClick={() => void toggleInstant()}
-              disabled={availabilityBusy}
-              aria-pressed={instantOn}
-            >
-              <span>
-                <b>Instant</b>
-                <small>{instantOn ? "On" : "Off"}</small>
-              </span>
-              <i className={`avail-switch${instantOn ? " on" : ""}`} aria-hidden="true">
-                <b />
-              </i>
+            <button type="button" className="active" onClick={onEarnings}>
+              <Icon name="trending" size={14} />
+              Transactions
             </button>
           </div>
-          {instantError ? <p className="instant-avail-error">{instantError}</p> : null}
         </div>
       </section>
 

@@ -45,8 +45,13 @@ export function SocialConnect() {
         setError(String(event.data.error));
       }
     };
+    const onFocus = () => loadAccounts();
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("focus", onFocus);
+    };
   }, []);
 
   const connectInstagram = async () => {

@@ -334,6 +334,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  refreshSocial: (platform: "instagram" | "youtube") =>
+    request<{ account: SocialAccount; user: ApiUser }>(`/social/${platform}/refresh`, { method: "POST" }),
   disconnectSocial: (platform: "instagram" | "youtube") =>
     request<{ user: ApiUser }>(`/social/${platform}`, { method: "DELETE" }),
 };
@@ -361,4 +363,5 @@ export type SocialAccount = {
   viewRate?: number;
   topPosts: { title: string; url: string; thumbnail?: string; views?: number }[];
   connectedAt: string;
+  syncedAt?: string;
 };
