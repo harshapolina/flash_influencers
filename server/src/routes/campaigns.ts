@@ -258,7 +258,11 @@ campaignsRouter.post("/:id/apply", async (req: AuthedRequest, res) => {
         brief: campaign.brief || campaign.deliverables,
       });
     } else if (!work.threadId) {
-      work = await store.updateWorkItem(work.id, { threadId, brandUserId: work.brandUserId || brandUserId });
+      work =
+        (await store.updateWorkItem(work.id, {
+          threadId,
+          brandUserId: work.brandUserId || brandUserId,
+        })) ?? work;
     }
 
     const existingInbox = await store.findMessageByThread(req.user!.id, threadId);

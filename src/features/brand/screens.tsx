@@ -156,9 +156,8 @@ export function BottomNav({ active, onChange }: { active: BrandTab; onChange: (t
           aria-current={active === label ? "page" : undefined}
         >
           <span className="nav-icon-wrap">
-            <Icon name={icon} size={20} fill={active === label} />
+            <Icon name={icon} size={22} fill={active === label} />
             {label === "Inbox" && <i>3</i>}
-            <b className="nav-reflection" />
           </span>
           <small>{label}</small>
         </button>

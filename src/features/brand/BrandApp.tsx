@@ -5,6 +5,7 @@ import { BookingSheet } from "../../components/sheets/BookingSheet";
 import { PrototypeFlowScreen } from "../flows";
 import { api } from "../../lib/api";
 import { useAppStore } from "../../store/AppStore";
+import { useChat } from "../chat/ChatProvider";
 import type { AppFlow, BookingType, BrandTab, Creator } from "../../types";
 import { BrandHomeV2 } from "./BrandHomeV2";
 import { CampaignScreen } from "./CampaignScreen";
@@ -14,6 +15,7 @@ import { BottomNav, ProfileScreen } from "./screens";
 
 export function BrandApp() {
   const { state, toggleLike, toggleSaveCreator, filterCreators, addBooking } = useAppStore();
+  const { openChat } = useChat();
   const [tab, setTab] = useState<BrandTab>("Home");
   const [selected, setSelected] = useState<Creator | null>(null);
   const [query, setQuery] = useState("");
@@ -45,13 +47,23 @@ export function BrandApp() {
   return (
     <div className="stage">
       <div className="mobile-app brand-app">
-        <div className="tab-switch" key={tab}>
+        <div className={`tab-switch${tab === "Home" ? " is-home" : ""}`} key={tab}>
         {tab === "Home" && (
           <BrandHomeV2
             onExplore={() => go("Explore")}
             onCampaigns={() => go("Campaigns")}
             onProfile={() => go("Profile")}
             onInbox={() => go("Inbox")}
+            onOpenChat={(creator) => {
+              if (!creator) {
+                go("Inbox");
+                return;
+              }
+              openChat({
+                peerCreatorId: creator.id,
+                campaign: "Direct message",
+              });
+            }}
             onCreator={setSelected}
             onOpen={openFlow}
             onOpenFlow={openFlow}
@@ -140,6 +152,12 @@ export function BrandApp() {
               ...payload,
             });
             setSuccessId(booking.id);
+            if (booking.threadId) {
+              openChat({
+                threadId: booking.threadId,
+                campaign: booking.deliverable || selected.name,
+              });
+            }
           }}
           onClose={() => {
             const goCampaigns = Boolean(successId);

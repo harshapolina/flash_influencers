@@ -4,6 +4,8 @@ import { z } from "zod";
 import { store } from "../db/store.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok } from "../utils/http.js";
+import { ensurePairThread } from "../services/threads.js";
+import { broadcastThreadMessage } from "../ws/chatHub.js";
 
 export const messagesRouter = Router();
 
@@ -11,6 +13,35 @@ messagesRouter.use(requireAuth);
 
 function threadKeyFor(userId: string, peerCreatorId: number) {
   return `${userId}:${peerCreatorId}`;
+}
+
+function isNumericId(value: string) {
+  return /^\d+$/.test(value);
+}
+
+async function loadThreadPayload(userId: string, threadId: string) {
+  const inbox = await store.findMessageByThread(userId, threadId);
+  if (!inbox) return null;
+  const chat = await store.listChatMessages(threadId);
+  await store.markMessageRead(inbox.id, userId);
+  const peer = inbox.peerUserId != null ? await store.findUserById(inbox.peerUserId) : null;
+  return {
+    threadId,
+    bookingId: inbox.bookingId,
+    campaign: inbox.campaign,
+    peer: {
+      id: inbox.peerUserId,
+      name: inbox.peerName || peer?.name || "Chat",
+      image: inbox.peerImage || "",
+    },
+    messages: chat.map((m) => ({
+      id: m.id,
+      senderUserId: m.senderUserId,
+      text: m.text,
+      createdAt: m.createdAt,
+      mine: m.senderUserId === userId,
+    })),
+  };
 }
 
 messagesRouter.get("/", async (req: AuthedRequest, res) => {
@@ -40,68 +71,50 @@ messagesRouter.get("/", async (req: AuthedRequest, res) => {
   return ok(res, { messages, unreadCount });
 });
 
-messagesRouter.get("/thread/:creatorId", async (req: AuthedRequest, res) => {
+/** Open or create a DM thread with a creator (brand side). */
+messagesRouter.post("/open", async (req: AuthedRequest, res) => {
   try {
-    const peerCreatorId = Number(req.params.creatorId);
-    if (!Number.isFinite(peerCreatorId)) return fail(res, new Error("Invalid creator"), 400);
-    const key = threadKeyFor(req.user!.id, peerCreatorId);
-    const lines = await store.listChatLines(key);
-    return ok(res, {
-      lines: lines.map((line) => ({
-        id: line.id,
-        text: line.text,
-        createdAt: line.createdAt,
-        mine: line.senderUserId === req.user!.id,
-      })),
-    });
-  } catch (error) {
-    return fail(res, error);
-  }
-});
+    const body = z
+      .object({
+        peerCreatorId: z.number().int().positive().optional(),
+        threadId: z.string().min(1).optional(),
+        campaign: z.string().optional(),
+      })
+      .parse(req.body);
 
-messagesRouter.post("/thread/:creatorId", async (req: AuthedRequest, res) => {
-  try {
-    const peerCreatorId = Number(req.params.creatorId);
-    if (!Number.isFinite(peerCreatorId)) return fail(res, new Error("Invalid creator"), 400);
-    const body = z.object({ text: z.string().trim().min(1).max(2000) }).parse(req.body);
-    const key = threadKeyFor(req.user!.id, peerCreatorId);
-    const line = await store.createChatLine({
-      id: nanoid(),
-      threadKey: key,
-      senderUserId: req.user!.id,
-      peerCreatorId,
-      text: body.text,
-      createdAt: new Date().toISOString(),
-    });
-
-    await store.upsertInboxPreview({
-      userId: req.user!.id,
-      peerCreatorId,
-      preview: body.text,
-      unread: 0,
-      category: "general",
-    });
-
-    const creator = await store.findCreator(peerCreatorId);
-    if (creator?.userId) {
-      await store.upsertInboxPreview({
-        userId: creator.userId,
-        peerCreatorId,
-        preview: body.text,
-        campaign: req.user!.name || "Brand",
-        unread: 1,
-        category: "general",
-      });
+    if (body.threadId) {
+      const payload = await loadThreadPayload(req.user!.id, body.threadId);
+      if (!payload) return fail(res, new Error("Thread not found"), 404);
+      return ok(res, payload);
     }
 
-    return ok(res, {
-      line: {
-        id: line.id,
-        text: line.text,
-        createdAt: line.createdAt,
-        mine: true,
-      },
-    });
+    if (!body.peerCreatorId) return fail(res, new Error("peerCreatorId required"), 400);
+
+    if (req.user!.role === "brand") {
+      const { threadId } = await ensurePairThread({
+        brandUserId: req.user!.id,
+        brandName: req.user!.name,
+        brandImage: req.user!.avatarUrl || "",
+        creatorId: body.peerCreatorId,
+        campaign: body.campaign || "Direct message",
+      });
+      const payload = await loadThreadPayload(req.user!.id, threadId);
+      return ok(res, payload);
+    }
+
+    // Creator opening by peerCreatorId is unusual; resolve via own creator profile + brand peer.
+    const linked = await store.findCreatorByUserId(req.user!.id);
+    const existing = (await store.listMessages(req.user!.id)).find(
+      (m) => m.peerCreatorId === body.peerCreatorId && m.threadId,
+    );
+    if (existing?.threadId) {
+      const payload = await loadThreadPayload(req.user!.id, existing.threadId);
+      if (payload) return ok(res, payload);
+    }
+    if (linked && body.peerCreatorId === linked.id) {
+      return fail(res, new Error("Provide threadId for creator chats"), 400);
+    }
+    return fail(res, new Error("Thread not found"), 404);
   } catch (error) {
     return fail(res, error);
   }
@@ -112,43 +125,12 @@ messagesRouter.post("/:id/read", async (req: AuthedRequest, res) => {
   return ok(res, { ok: true });
 });
 
-messagesRouter.get("/thread/:threadId", async (req: AuthedRequest, res) => {
-  try {
-    const threadId = req.params.threadId;
-    const inbox = await store.findMessageByThread(req.user!.id, threadId);
-    if (!inbox) return fail(res, new Error("Thread not found"), 404);
-
-    const chat = await store.listChatMessages(threadId);
-    await store.markMessageRead(inbox.id, req.user!.id);
-
-    const peer =
-      inbox.peerUserId != null ? await store.findUserById(inbox.peerUserId) : null;
-
-    return ok(res, {
-      threadId,
-      bookingId: inbox.bookingId,
-      campaign: inbox.campaign,
-      peer: {
-        id: inbox.peerUserId,
-        name: inbox.peerName || peer?.name || "Brand",
-        image: inbox.peerImage || "",
-      },
-      messages: chat.map((m) => ({
-        id: m.id,
-        senderUserId: m.senderUserId,
-        text: m.text,
-        createdAt: m.createdAt,
-        mine: m.senderUserId === req.user!.id,
-      })),
-    });
-  } catch (error) {
-    return fail(res, error);
-  }
-});
-
 messagesRouter.post("/thread/:threadId/send", async (req: AuthedRequest, res) => {
   try {
     const threadId = req.params.threadId;
+    if (isNumericId(threadId)) {
+      return fail(res, new Error("Use legacy creator send for numeric ids"), 400);
+    }
     const body = z.object({ text: z.string().min(1).max(2000) }).parse(req.body);
     const inbox = await store.findMessageByThread(req.user!.id, threadId);
     if (!inbox) return fail(res, new Error("Thread not found"), 404);
@@ -194,12 +176,153 @@ messagesRouter.post("/thread/:threadId/send", async (req: AuthedRequest, res) =>
       }
     }
 
-    return ok(res, {
-      message: {
+    const payload = {
+      id: message.id,
+      senderUserId: message.senderUserId,
+      text: message.text,
+      createdAt: message.createdAt,
+      mine: true,
+    };
+
+    broadcastThreadMessage(
+      threadId,
+      {
         id: message.id,
         senderUserId: message.senderUserId,
         text: message.text,
         createdAt: message.createdAt,
+      },
+      { peerUserIds: inbox.peerUserId ? [inbox.peerUserId, req.user!.id] : [req.user!.id] },
+    );
+
+    return ok(res, { message: payload });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+messagesRouter.get("/thread/:id", async (req: AuthedRequest, res) => {
+  try {
+    const id = req.params.id;
+
+    // Real chat threads use opaque ids (nanoid). Numeric ids are legacy creator DMs.
+    if (!isNumericId(id)) {
+      const payload = await loadThreadPayload(req.user!.id, id);
+      if (!payload) return fail(res, new Error("Thread not found"), 404);
+      return ok(res, payload);
+    }
+
+    const peerCreatorId = Number(id);
+    const key = threadKeyFor(req.user!.id, peerCreatorId);
+    const lines = await store.listChatLines(key);
+    return ok(res, {
+      lines: lines.map((line) => ({
+        id: line.id,
+        text: line.text,
+        createdAt: line.createdAt,
+        mine: line.senderUserId === req.user!.id,
+      })),
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+messagesRouter.post("/thread/:id", async (req: AuthedRequest, res) => {
+  try {
+    const id = req.params.id;
+    const body = z.object({ text: z.string().trim().min(1).max(2000) }).parse(req.body);
+
+    // Prefer thread-id send path for non-numeric ids.
+    if (!isNumericId(id)) {
+      const inbox = await store.findMessageByThread(req.user!.id, id);
+      if (!inbox) return fail(res, new Error("Thread not found"), 404);
+      const createdAt = new Date().toISOString();
+      const message = await store.createChatMessage({
+        id: nanoid(),
+        threadId: id,
+        senderUserId: req.user!.id,
+        text: body.text,
+        createdAt,
+      });
+      await store.updateMessage(inbox.id, {
+        preview: body.text.slice(0, 120),
+        time: "now",
+        unread: 0,
+      });
+      if (inbox.peerUserId) {
+        const peerInbox = await store.findMessageByThread(inbox.peerUserId, id);
+        if (peerInbox) {
+          await store.updateMessage(peerInbox.id, {
+            preview: body.text.slice(0, 120),
+            time: "now",
+            unread: (peerInbox.unread || 0) + 1,
+          });
+        }
+      }
+      broadcastThreadMessage(
+        id,
+        {
+          id: message.id,
+          senderUserId: message.senderUserId,
+          text: message.text,
+          createdAt: message.createdAt,
+        },
+        { peerUserIds: inbox.peerUserId ? [inbox.peerUserId, req.user!.id] : [req.user!.id] },
+      );
+      return ok(res, {
+        line: {
+          id: message.id,
+          text: message.text,
+          createdAt: message.createdAt,
+          mine: true,
+        },
+        message: {
+          id: message.id,
+          senderUserId: message.senderUserId,
+          text: message.text,
+          createdAt: message.createdAt,
+          mine: true,
+        },
+      });
+    }
+
+    const peerCreatorId = Number(id);
+    const key = threadKeyFor(req.user!.id, peerCreatorId);
+    const line = await store.createChatLine({
+      id: nanoid(),
+      threadKey: key,
+      senderUserId: req.user!.id,
+      peerCreatorId,
+      text: body.text,
+      createdAt: new Date().toISOString(),
+    });
+
+    await store.upsertInboxPreview({
+      userId: req.user!.id,
+      peerCreatorId,
+      preview: body.text,
+      unread: 0,
+      category: "general",
+    });
+
+    const creator = await store.findCreator(peerCreatorId);
+    if (creator?.userId) {
+      await store.upsertInboxPreview({
+        userId: creator.userId,
+        peerCreatorId,
+        preview: body.text,
+        campaign: req.user!.name || "Brand",
+        unread: 1,
+        category: "general",
+      });
+    }
+
+    return ok(res, {
+      line: {
+        id: line.id,
+        text: line.text,
+        createdAt: line.createdAt,
         mine: true,
       },
     });

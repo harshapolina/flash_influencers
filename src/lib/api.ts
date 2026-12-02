@@ -300,6 +300,17 @@ export const api = {
       peer: { id?: string; name: string; image: string };
       messages: import("../types").ChatLine[];
     }>(`/messages/thread/${threadId}`),
+  openThread: (body: { threadId?: string; peerCreatorId?: number; campaign?: string }) =>
+    request<{
+      threadId: string;
+      bookingId?: string;
+      campaign: string;
+      peer: { id?: string; name: string; image: string };
+      messages: import("../types").ChatLine[];
+    }>("/messages/open", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   sendThreadMessage: (threadId: string, text: string) =>
     request<{ message: import("../types").ChatLine }>(`/messages/thread/${threadId}/send`, {
       method: "POST",

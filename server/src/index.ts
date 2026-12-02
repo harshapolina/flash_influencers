@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { createServer } from "node:http";
 import { config } from "./config.js";
 import { connectMongo } from "./db/mongo.js";
 import { buildSeed } from "./db/seed.js";
@@ -13,6 +14,7 @@ import { messagesRouter } from "./routes/messages.js";
 import { onboardingRouter } from "./routes/onboarding.js";
 import { placesRouter } from "./routes/places.js";
 import { socialRouter } from "./routes/social.js";
+import { attachChatHub } from "./ws/chatHub.js";
 
 const app = express();
 app.use(cors({ origin: true, credentials: true }));
@@ -23,6 +25,7 @@ app.get("/api/health", (_req, res) => {
     ok: true,
     service: "orbitly-api",
     db: "mongodb",
+    ws: "/ws/chat",
     time: new Date().toISOString(),
   });
 });
@@ -50,8 +53,12 @@ async function start() {
   const synced = await store.syncCreatorAvailability(seed.creators);
   if (synced) console.log(`Synced availability prefs for ${synced} creators`);
 
-  app.listen(config.port, () => {
+  const server = createServer(app);
+  attachChatHub(server);
+
+  server.listen(config.port, () => {
     console.log(`Orbitly API listening on http://localhost:${config.port}`);
+    console.log(`Orbitly chat WS on ws://localhost:${config.port}/ws/chat`);
     if (config.smtp.user) console.log(`[mail] SMTP account configured`);
   });
 }

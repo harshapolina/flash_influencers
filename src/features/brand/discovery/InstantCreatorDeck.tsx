@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { creators } from "../../../data";
 import { Icon } from "../../../lib/icons";
 import type { Creator } from "../../../types";
@@ -13,7 +14,7 @@ export function InstantCreatorDeck({
 }: {
   onClose: () => void;
   onBrowseAll: () => void;
-  onOpenChat: () => void;
+  onOpenChat: (creator?: Creator) => void;
   onBook?: (creator: Creator) => void;
   creators?: Creator[];
 }) {
@@ -76,7 +77,12 @@ export function InstantCreatorDeck({
     setOffset({ x: 0, y: 0 });
   };
 
-  return (
+  useEffect(() => {
+    document.body.classList.add("orbit-overlay-open");
+    return () => document.body.classList.remove("orbit-overlay-open");
+  }, []);
+
+  const deck = (
     <div className="instant-deck-layer">
       <div className={`instant-deck ${detailsOpen ? "detail-mode" : ""}`}>
         <StatusBar />
@@ -487,7 +493,7 @@ export function InstantCreatorDeck({
               <button
                 className="request-chat-button"
                 disabled={requestStatus !== "accepted"}
-                onClick={onOpenChat}
+                onClick={() => onOpenChat(requestProfile || undefined)}
               >
                 <Icon name={requestStatus === "accepted" ? "message" : "shield"} size={15} />
                 {requestStatus === "accepted" ? "Start chatting" : "Chat unlocks after acceptance"}
@@ -506,5 +512,7 @@ export function InstantCreatorDeck({
       </div>
     </div>
   );
+
+  return createPortal(deck, document.body);
 }
 

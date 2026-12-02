@@ -118,6 +118,7 @@ export function BrandHomeV2({
   onCampaigns,
   onProfile,
   onInbox,
+  onOpenChat,
   onCreator,
   onOpen,
   onBookInstant,
@@ -126,6 +127,7 @@ export function BrandHomeV2({
   onCampaigns?: () => void;
   onProfile?: () => void;
   onInbox?: () => void;
+  onOpenChat?: (creator?: Creator) => void;
   onCreator: (creator: Creator) => void;
   onOpen?: (flow: AppFlow) => void;
   onOpenFlow?: (flow: AppFlow) => void;
@@ -955,9 +957,10 @@ export function BrandHomeV2({
         <InstantCreatorDeck
           creators={creators}
           onClose={() => setInstantDeckOpen(false)}
-          onOpenChat={() => {
+          onOpenChat={(creator) => {
             setInstantDeckOpen(false);
-            onInbox?.();
+            if (creator) onOpenChat?.(creator);
+            else onInbox?.();
           }}
           onBrowseAll={() => {
             setInstantDeckOpen(false);

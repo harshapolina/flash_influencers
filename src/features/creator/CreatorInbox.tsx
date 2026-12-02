@@ -94,7 +94,8 @@ export function CreatorInbox({
           className={tab === "unread" ? "active" : ""}
           onClick={() => setTab("unread")}
         >
-          Unread{unreadCount ? ` · ${unreadCount}` : ""}
+          Unread
+          {unreadCount > 0 && <span>{unreadCount}</span>}
         </button>
         <button
           type="button"

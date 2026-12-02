@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { CreatorTab } from "../../types";
+import { useChat } from "../chat/ChatProvider";
 import { CreatorOpportunitiesScreen } from "./CreatorOpportunities";
 import { CreatorWorkScreen } from "./CreatorWork";
 import { CreatorEarningsScreen } from "./CreatorEarnings";
 import { CreatorNotifications } from "./CreatorNotifications";
 import { CreatorInbox } from "./CreatorInbox";
-import { CreatorChat } from "./CreatorChat";
 import { InstantBookingPopup } from "./InstantBookingPopup";
 import {
   CreatorProfilePage,
@@ -20,32 +20,24 @@ import {
 type Overlay =
   | { kind: "notifications" }
   | { kind: "inbox" }
-  | { kind: "chat"; threadId: string }
   | { kind: "profile-main" }
   | { kind: "profile-page"; page: CreatorProfilePageId; from?: "profile" | "home" }
   | null;
 
 export function CreatorApp() {
+  const { openChat } = useChat();
   const [tab, setTab] = useState<CreatorTab>("Home");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [openCampaignId, setOpenCampaignId] = useState<string | null>(null);
 
-  const openChat = (threadId: string) => setOverlay({ kind: "chat", threadId });
+  const openThread = (threadId: string, campaign?: string) =>
+    openChat({ threadId, campaign });
+
   const openCampaign = (campaignId: string) => {
     setOpenCampaignId(campaignId);
     setOverlay(null);
     setTab("Opportunities");
   };
-
-  if (overlay?.kind === "chat") {
-    return (
-      <div className="stage">
-        <div className="mobile-app creator-app">
-          <CreatorChat threadId={overlay.threadId} onBack={() => setOverlay(null)} />
-        </div>
-      </div>
-    );
-  }
 
   if (overlay?.kind === "notifications") {
     return (
@@ -53,7 +45,7 @@ export function CreatorApp() {
         <div className="mobile-app creator-app">
           <CreatorNotifications
             onBack={() => setOverlay(null)}
-            onOpenThread={openChat}
+            onOpenThread={(threadId) => openThread(threadId)}
             onOpenWork={() => {
               setOverlay(null);
               setTab("Work");
@@ -72,7 +64,10 @@ export function CreatorApp() {
     return (
       <div className="stage">
         <div className="mobile-app creator-app">
-          <CreatorInbox onBack={() => setOverlay(null)} onOpenThread={openChat} />
+          <CreatorInbox
+            onBack={() => setOverlay(null)}
+            onOpenThread={(threadId) => openThread(threadId)}
+          />
         </div>
       </div>
     );
@@ -119,40 +114,44 @@ export function CreatorApp() {
     <div className="stage">
       <div className="mobile-app creator-app">
         <div className={`tab-switch${tab === "Home" ? " is-home" : ""}`} key={tab}>
-        {tab === "Home" && (
-          <CreatorHomeScreen
-            onExplore={() => setTab("Opportunities")}
-            onOpenCampaign={openCampaign}
-            onWork={() => setTab("Work")}
-            onEarnings={() => setTab("Earnings")}
-            onNotifications={() => setOverlay({ kind: "notifications" })}
-            onInbox={() => setTab("Inbox")}
-            onAnalytics={() =>
-              setOverlay({ kind: "profile-page", page: "Analytics", from: "home" })
-            }
-            onProfile={() => setOverlay({ kind: "profile-main" })}
-            onAvailability={() =>
-              setOverlay({ kind: "profile-page", page: "Availability", from: "home" })
-            }
-          />
-        )}
-        {tab === "Opportunities" && (
-          <CreatorOpportunitiesScreen
-            onChat={openChat}
-            initialCampaignId={openCampaignId}
-            onInitialCampaignConsumed={() => setOpenCampaignId(null)}
-          />
-        )}
-        {tab === "Work" && (
-          <CreatorWorkScreen
-            onOpenOpportunities={() => setTab("Opportunities")}
-            onChat={openChat}
-          />
-        )}
-        {tab === "Earnings" && <CreatorEarningsScreen onOpenCampaign={openCampaign} />}
-        {tab === "Inbox" && (
-          <CreatorInbox embedded onBack={() => setTab("Home")} onOpenThread={openChat} />
-        )}
+          {tab === "Home" && (
+            <CreatorHomeScreen
+              onExplore={() => setTab("Opportunities")}
+              onOpenCampaign={openCampaign}
+              onWork={() => setTab("Work")}
+              onEarnings={() => setTab("Earnings")}
+              onNotifications={() => setOverlay({ kind: "notifications" })}
+              onInbox={() => setTab("Inbox")}
+              onAnalytics={() =>
+                setOverlay({ kind: "profile-page", page: "Analytics", from: "home" })
+              }
+              onProfile={() => setOverlay({ kind: "profile-main" })}
+              onAvailability={() =>
+                setOverlay({ kind: "profile-page", page: "Availability", from: "home" })
+              }
+            />
+          )}
+          {tab === "Opportunities" && (
+            <CreatorOpportunitiesScreen
+              onChat={(threadId) => openThread(threadId)}
+              initialCampaignId={openCampaignId}
+              onInitialCampaignConsumed={() => setOpenCampaignId(null)}
+            />
+          )}
+          {tab === "Work" && (
+            <CreatorWorkScreen
+              onOpenOpportunities={() => setTab("Opportunities")}
+              onChat={(threadId) => openThread(threadId)}
+            />
+          )}
+          {tab === "Earnings" && <CreatorEarningsScreen onOpenCampaign={openCampaign} />}
+          {tab === "Inbox" && (
+            <CreatorInbox
+              embedded
+              onBack={() => setTab("Home")}
+              onOpenThread={(threadId) => openThread(threadId)}
+            />
+          )}
         </div>
         <CreatorBottomNav active={tab} onChange={setTab} />
         <InstantBookingPopup onOpenWork={() => setTab("Work")} />

@@ -12,6 +12,7 @@ import {
   validateAgainstAvailability,
 } from "../services/availability.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
+import { ensurePairThread } from "../services/threads.js";
 import { hashOtp } from "../utils/crypto.js";
 import { fail, ok } from "../utils/http.js";
 
@@ -72,10 +73,20 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
     const fee = Math.round(subtotal * config.platformFeeRate);
     const total = body.price ?? subtotal + fee;
     const typeLabel = body.bookingType === "instant" ? "Instant" : "Scheduled";
+    const { threadId } = await ensurePairThread({
+      brandUserId: req.user!.id,
+      brandName: req.user!.name,
+      brandImage: req.user!.avatarUrl || "",
+      creatorId: body.creatorId,
+      campaign: body.deliverable,
+      seedPreview: `${typeLabel} booking request for ${body.deliverable}.`,
+    });
+
     const booking: Booking = {
       id: `ORB-${nanoid(5).toUpperCase()}`,
       brandUserId: req.user!.id,
       creatorId: body.creatorId,
+      creatorUserId: creator.userId,
       deliverable: body.deliverable,
       price: total,
       date: dateIso,
@@ -86,33 +97,36 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
       status: "pending",
       brandName: req.user!.name,
       creatorName: creator.name,
+      threadId,
       createdAt: new Date().toISOString(),
     };
 
     await store.createBooking(booking);
 
-    await store.createMessage({
-      id: nanoid(),
-      userId: req.user!.id,
-      peerCreatorId: body.creatorId,
-      preview: `${typeLabel} booking request sent for ${body.deliverable}.`,
-      campaign: body.deliverable,
-      time: "now",
-      unread: 1,
-      category: "campaigns",
-    });
-
-    if (creator.userId) {
-      await store.createMessage({
-        id: nanoid(),
-        userId: creator.userId,
-        peerCreatorId: body.creatorId,
-        preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${dateLabel}${body.time ? ` · ${body.time}` : ""}.`,
-        campaign: `${req.user!.name} · ${body.deliverable}`,
+    const brandInbox = await store.findMessageByThread(req.user!.id, threadId);
+    if (brandInbox) {
+      await store.updateMessage(brandInbox.id, {
+        preview: `${typeLabel} booking request sent for ${body.deliverable}.`,
+        campaign: body.deliverable,
         time: "now",
-        unread: 1,
+        unread: 0,
+        bookingId: booking.id,
         category: "campaigns",
       });
+    }
+
+    if (creator.userId) {
+      const creatorInbox = await store.findMessageByThread(creator.userId, threadId);
+      if (creatorInbox) {
+        await store.updateMessage(creatorInbox.id, {
+          preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${dateLabel}${body.time ? ` · ${body.time}` : ""}.`,
+          campaign: `${req.user!.name} · ${body.deliverable}`,
+          time: "now",
+          unread: 1,
+          bookingId: booking.id,
+          category: "campaigns",
+        });
+      }
 
       await store.createWorkItem({
         id: `book-${booking.id}`,
@@ -125,6 +139,10 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
         due: dateIso,
         bucket: "applications",
         campaignId: booking.id,
+        brandUserId: req.user!.id,
+        threadId,
+        mode: body.bookingType === "instant" ? "instant" : "schedule",
+        needsAccept: true,
       });
     }
 
@@ -268,22 +286,54 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
     const typeLabel = booking.bookingType === "instant" ? "Instant" : "Scheduled";
 
     if (body.status === "accepted" || body.status === "rejected") {
-      await store.createMessage({
-        id: nanoid(),
-        userId: booking.brandUserId,
-        peerCreatorId: booking.creatorId,
-        preview:
+      const { threadId } = await ensurePairThread({
+        brandUserId: booking.brandUserId,
+        brandName: booking.brandName || "Brand",
+        creatorId: booking.creatorId,
+        campaign: booking.deliverable,
+        bookingId: booking.id,
+        seedPreview:
           body.status === "accepted"
             ? `${booking.creatorName || "Creator"} accepted your ${typeLabel.toLowerCase()} booking for ${booking.deliverable}.`
             : `${booking.creatorName || "Creator"} declined your ${typeLabel.toLowerCase()} booking for ${booking.deliverable}.`,
-        campaign: booking.deliverable,
-        time: "now",
-        unread: 1,
-        category: "campaigns",
       });
+
+      if (!updated.threadId) {
+        await store.updateBooking(booking.id, { threadId });
+      }
+
+      const brandInbox = await store.findMessageByThread(booking.brandUserId, threadId);
+      if (brandInbox) {
+        await store.updateMessage(brandInbox.id, {
+          preview:
+            body.status === "accepted"
+              ? `${booking.creatorName || "Creator"} accepted your ${typeLabel.toLowerCase()} booking for ${booking.deliverable}.`
+              : `${booking.creatorName || "Creator"} declined your ${typeLabel.toLowerCase()} booking for ${booking.deliverable}.`,
+          campaign: booking.deliverable,
+          time: "now",
+          unread: 1,
+          bookingId: booking.id,
+          category: "campaigns",
+        });
+      }
 
       const creator = await store.findCreator(booking.creatorId);
       if (creator?.userId) {
+        const creatorInbox = await store.findMessageByThread(creator.userId, threadId);
+        if (creatorInbox) {
+          await store.updateMessage(creatorInbox.id, {
+            preview:
+              body.status === "accepted"
+                ? `You accepted ${booking.brandName || "Brand"}'s ${typeLabel.toLowerCase()} booking.`
+                : `You declined ${booking.brandName || "Brand"}'s ${typeLabel.toLowerCase()} booking.`,
+            campaign: `${booking.brandName || "Brand"} · ${booking.deliverable}`,
+            time: "now",
+            unread: 0,
+            bookingId: booking.id,
+            category: "campaigns",
+          });
+        }
+
         const workId = `book-${booking.id}`;
         const existing = (await store.listWorkItems(creator.userId)).find(
           (item) => item.campaignId === booking.id || item.id === workId,
@@ -295,6 +345,9 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
             | "active"
             | "applications"
             | "completed",
+          threadId,
+          brandUserId: booking.brandUserId,
+          needsAccept: false,
         };
         if (existing) {
           await store.updateWorkItem(existing.id, patch);
@@ -310,6 +363,8 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
             due: booking.date,
             bucket: "active",
             campaignId: booking.id,
+            brandUserId: booking.brandUserId,
+            threadId,
           });
         }
       }

@@ -30,13 +30,13 @@ export function toIstIsoDate(date = new Date()) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-export function istDateFromIso(iso: string) {
+export function istDateFromIso(iso: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
   if (!match) return startOfIstDay();
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0);
 }
 
-export function startOfIstDay(date = new Date()) {
+export function startOfIstDay(date = new Date()): Date {
   return istDateFromIso(toIstIsoDate(date));
 }
 

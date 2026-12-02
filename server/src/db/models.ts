@@ -126,7 +126,6 @@ const BookingSchema = new Schema(
       enum: ["pending", "accepted", "rejected", "in_progress", "completed", "declined"],
       default: "pending",
     },
-    brandName: String,
     creatorName: String,
     campaignId: String,
     workItemId: String,

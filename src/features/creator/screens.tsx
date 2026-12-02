@@ -625,6 +625,14 @@ export function CreatorBottomNav({
     ["Earnings", "wallet"],
     ["Inbox", "message"],
   ];
+  const captions: Record<CreatorTab, string> = {
+    Home: "Home",
+    Opportunities: "Discover",
+    Work: "Work",
+    Earnings: "Earn",
+    Inbox: "Inbox",
+  };
+
   return (
     <nav className="bottom-nav creator-bottom-nav" aria-label="Creator navigation">
       <span className="nav-liquid-glow" aria-hidden />
@@ -633,15 +641,15 @@ export function CreatorBottomNav({
           key={label}
           className={active === label ? "active" : ""}
           onClick={() => onChange(label)}
-          aria-label={label === "Inbox" ? "Messages" : label}
+          type="button"
+          aria-label={label}
           aria-current={active === label ? "page" : undefined}
         >
           <span className="nav-icon-wrap">
-            <Icon name={icon} size={20} fill={active === label} />
+            <Icon name={icon} size={22} fill={active === label} />
             {label === "Opportunities" && <OpportunityCount />}
-            <b className="nav-reflection" />
           </span>
-          <small>{label === "Inbox" ? "Messages" : label}</small>
+          <small>{captions[label]}</small>
         </button>
       ))}
     </nav>

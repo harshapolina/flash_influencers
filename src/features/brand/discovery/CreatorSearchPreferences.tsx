@@ -1,14 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../../../lib/icons";
 import type { IconName } from "../../../types";
 
-function sheetLimits(sheet: HTMLElement | null) {
-  const layer = sheet?.parentElement;
-  const pad = layer ? Number.parseFloat(getComputedStyle(layer).paddingBottom) || 0 : 0;
-  const available = (layer?.clientHeight ?? window.innerHeight) - pad;
-  const compact = Math.min(520, Math.round(available * 0.64));
-  const expanded = Math.max(compact + 48, available - 12);
-  return { compact, expanded };
+function sheetHeight() {
+  return Math.min(window.innerHeight - 10, Math.round(window.innerHeight * 0.92));
 }
 
 export function CreatorSearchPreferences({
@@ -34,69 +30,67 @@ export function CreatorSearchPreferences({
   const [collaboration, setCollaboration] = useState("Paid");
   const [dragging, setDragging] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const heightRef = useRef(0);
   const dragRef = useRef<{
     pointerId: number;
     startY: number;
-    startHeight: number;
-    inScroll: boolean;
-    active: boolean;
+    startTranslate: number;
   } | null>(null);
+  const translateRef = useRef(0);
 
-  const setSheetHeight = (next: number) => {
-    heightRef.current = next;
-    if (sheetRef.current) sheetRef.current.style.height = `${next}px`;
+  const setTranslate = (next: number) => {
+    const value = Math.max(0, next);
+    translateRef.current = value;
+    if (sheetRef.current) {
+      sheetRef.current.style.transform = value ? `translate3d(0, ${value}px, 0)` : "";
+    }
   };
 
-  const onSheetPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    if (target.closest("button, input, select, textarea, a")) return;
-    const sheet = sheetRef.current;
-    if (!sheet) return;
+  const onHandlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
     dragRef.current = {
       pointerId: event.pointerId,
       startY: event.clientY,
-      startHeight: sheet.getBoundingClientRect().height,
-      inScroll: Boolean(target.closest(".preference-scroll")),
-      active: false,
+      startTranslate: translateRef.current,
     };
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const onSheetPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onHandlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const dy = event.clientY - drag.startY;
-    if (!drag.active) {
-      if (Math.abs(dy) < 8) return;
-      if (drag.inScroll) {
-        const scroller = scrollRef.current;
-        const atTop = !scroller || scroller.scrollTop <= 1;
-        const { expanded } = sheetLimits(sheetRef.current);
-        const atExpanded = drag.startHeight >= expanded - 8;
-        if ((dy < 0 && atExpanded) || (dy > 0 && !atTop)) {
-          dragRef.current = null;
-          return;
-        }
-      }
-      drag.active = true;
-      setDragging(true);
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    const { compact, expanded } = sheetLimits(sheetRef.current);
-    setSheetHeight(Math.min(expanded, Math.max(compact, drag.startHeight - dy)));
+    setTranslate(drag.startTranslate + Math.max(0, dy));
   };
 
-  const onSheetPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+  const onHandlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    if (!drag.active) return;
     setDragging(false);
+    if (translateRef.current > 110) {
+      onClose();
+      return;
+    }
+    setTranslate(0);
   };
+
+  useEffect(() => {
+    document.body.classList.add("orbit-overlay-open");
+    const apply = () => {
+      if (sheetRef.current) sheetRef.current.style.height = `${sheetHeight()}px`;
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    return () => {
+      document.body.classList.remove("orbit-overlay-open");
+      window.removeEventListener("resize", apply);
+    };
+  }, []);
+
   const toggle = (
     value: string,
     list: string[],
@@ -106,251 +100,286 @@ export function CreatorSearchPreferences({
       items.includes(value) ? items.filter((item) => item !== value) : [...items, value],
     );
 
-  return (
-    <div className="preference-layer" role="dialog" aria-modal="true">
+  const sheet = (
+    <div
+      className="preference-layer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Optional preferences"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
         className={`preference-sheet${dragging ? " is-dragging" : ""}`}
         ref={sheetRef}
-        onPointerDown={onSheetPointerDown}
-        onPointerMove={onSheetPointerMove}
-        onPointerUp={onSheetPointerEnd}
-        onPointerCancel={onSheetPointerEnd}
       >
-        <div className="preference-handle" />
+        <div
+          className="preference-handle"
+          onPointerDown={onHandlePointerDown}
+          onPointerMove={onHandlePointerMove}
+          onPointerUp={onHandlePointerEnd}
+          onPointerCancel={onHandlePointerEnd}
+          aria-hidden="true"
+        />
+
         <header>
           <div>
-            <span>OPTIONAL PREFERENCES</span>
-            <h2>Find the right creators, faster.</h2>
+            <span>OPTIONAL · SKIP ANYTIME</span>
+            <h2>Tune your match</h2>
             <p>
               {mode === "instant"
-                ? "Available now · smart defaults are already applied"
-                : `Scheduled for ${scheduledDay} · refine only what matters`}
+                ? "Available now · smart defaults already applied"
+                : `Scheduled for ${scheduledDay}`}
             </p>
           </div>
-          <button onClick={onClose}>
+          <button type="button" onClick={onClose} aria-label="Close preferences">
             <Icon name="close" size={17} />
           </button>
         </header>
 
-        <div className="preference-tabs">
-          <button className={!advanced ? "active" : ""} onClick={() => setAdvanced(false)}>
-            Quick <small>6 essentials</small>
+        <div className="preference-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!advanced}
+            className={!advanced ? "active" : ""}
+            onClick={() => setAdvanced(false)}
+          >
+            Essentials
           </button>
-          <button className={advanced ? "active" : ""} onClick={() => setAdvanced(true)}>
-            Advanced <small>More control</small>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={advanced}
+            className={advanced ? "active" : ""}
+            onClick={() => setAdvanced(true)}
+          >
+            More filters
           </button>
         </div>
 
-        <div className="preference-scroll" ref={scrollRef}>
-        {!advanced ? (
-          <div className="quick-preferences">
-            <label className="preference-field">
-              <span>
-                CAMPAIGN PURPOSE <b>Optional</b>
-              </span>
-              <select value={purpose} onChange={(event) => setPurpose(event.target.value)}>
-                <option>Brand awareness</option>
-                <option>Product launch</option>
-                <option>Drive sales</option>
-                <option>Generate leads</option>
-                <option>Create UGC</option>
-                <option>Store visits</option>
-              </select>
-            </label>
-
-            <div className="preference-field">
-              <span>
-                INFLUENCER CATEGORY <b>Select multiple</b>
-              </span>
-              <div className="compact-chips">
-                {["Fashion", "Beauty", "Lifestyle", "Food", "Tech", "Fitness"].map((item) => (
-                  <button
-                    className={categories.includes(item) ? "active" : ""}
-                    onClick={() => toggle(item, categories, setCategories)}
-                    key={item}
-                  >
-                    {item}
-                    {categories.includes(item) && <Icon name="check" size={10} />}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="preference-location-row">
-              <label>
-                <span>LOCATION</span>
-                <div>
-                  <Icon name="pin" size={15} />
-                  <strong>Mumbai</strong>
-                  <Icon name="chevron" size={12} />
-                </div>
-              </label>
-              <label>
-                <span>SEARCH RADIUS</span>
-                <div>
-                  <Icon name="trending" size={15} />
-                  <strong>{radius} km</strong>
-                </div>
-              </label>
-            </div>
-            <div className="preference-slider radius-slider">
-              <input
-                type="range"
-                min="5"
-                max="100"
-                step="5"
-                value={radius}
-                onChange={(event) => setRadius(Number(event.target.value))}
-              />
-              <div>
-                <span>5 km</span>
-                <span>100 km</span>
-              </div>
-            </div>
-
-            <div className="preference-budget">
-              <div>
+        <div className="preference-scroll">
+          {!advanced ? (
+            <div className="quick-preferences">
+              <label className="preference-field">
                 <span>
-                  TOTAL BUDGET <b>Optional</b>
+                  CAMPAIGN PURPOSE <b>Optional</b>
                 </span>
-                <strong>₹{budget.toLocaleString("en-IN")}</strong>
-              </div>
-              <input
-                type="range"
-                min="10000"
-                max="500000"
-                step="10000"
-                value={budget}
-                onChange={(event) => setBudget(Number(event.target.value))}
-              />
-              <footer>
-                <span>₹10K</span>
-                <span>₹5L+</span>
-              </footer>
-            </div>
+                <select value={purpose} onChange={(event) => setPurpose(event.target.value)}>
+                  <option>Brand awareness</option>
+                  <option>Product launch</option>
+                  <option>Drive sales</option>
+                  <option>Generate leads</option>
+                  <option>Create UGC</option>
+                  <option>Store visits</option>
+                </select>
+              </label>
 
-            <div className="creator-count-row">
-              <div>
-                <span>NUMBER OF INFLUENCERS</span>
-                <small>How many creators do you need?</small>
+              <div className="preference-field">
+                <span>
+                  CATEGORY <b>Multi-select</b>
+                </span>
+                <div className="compact-chips">
+                  {["Fashion", "Beauty", "Lifestyle", "Food", "Tech", "Fitness"].map((item) => (
+                    <button
+                      type="button"
+                      className={categories.includes(item) ? "active" : ""}
+                      onClick={() => toggle(item, categories, setCategories)}
+                      key={item}
+                    >
+                      {item}
+                      {categories.includes(item) && <Icon name="check" size={10} />}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="count-stepper">
-                <button onClick={() => setCount(Math.max(1, count - 1))}>−</button>
-                <strong>{count}</strong>
-                <button onClick={() => setCount(Math.min(50, count + 1))}>+</button>
+
+              <div className="preference-location-row">
+                <label>
+                  <span>LOCATION</span>
+                  <div>
+                    <Icon name="pin" size={15} />
+                    <strong>Mumbai</strong>
+                    <Icon name="chevron" size={12} />
+                  </div>
+                </label>
+                <label>
+                  <span>RADIUS</span>
+                  <div>
+                    <Icon name="trending" size={15} />
+                    <strong>{radius} km</strong>
+                  </div>
+                </label>
+              </div>
+              <div className="preference-slider radius-slider">
+                <input
+                  type="range"
+                  min="5"
+                  max="100"
+                  step="5"
+                  value={radius}
+                  onChange={(event) => setRadius(Number(event.target.value))}
+                  aria-label="Search radius"
+                />
+                <div>
+                  <span>5 km</span>
+                  <span>100 km</span>
+                </div>
+              </div>
+
+              <div className="preference-budget">
+                <div>
+                  <span>
+                    BUDGET <b>Optional</b>
+                  </span>
+                  <strong>₹{budget.toLocaleString("en-IN")}</strong>
+                </div>
+                <input
+                  type="range"
+                  min="10000"
+                  max="500000"
+                  step="10000"
+                  value={budget}
+                  onChange={(event) => setBudget(Number(event.target.value))}
+                  aria-label="Total budget"
+                />
+                <footer>
+                  <span>₹10K</span>
+                  <span>₹5L+</span>
+                </footer>
+              </div>
+
+              <div className="creator-count-row">
+                <div>
+                  <span>CREATORS NEEDED</span>
+                  <small>How many matches do you want?</small>
+                </div>
+                <div className="count-stepper">
+                  <button type="button" onClick={() => setCount(Math.max(1, count - 1))} aria-label="Decrease">
+                    −
+                  </button>
+                  <strong>{count}</strong>
+                  <button type="button" onClick={() => setCount(Math.min(50, count + 1))} aria-label="Increase">
+                    +
+                  </button>
+                </div>
               </div>
             </div>
+          ) : (
+            <div className="advanced-preferences">
+              <div className="preference-field">
+                <span>
+                  PLATFORMS <b>Multi-select</b>
+                </span>
+                <div className="platform-preference-grid">
+                  {[
+                    ["Instagram", "instagram"],
+                    ["YouTube", "youtube"],
+                    ["Facebook", "facebook"],
+                  ].map(([item, icon]) => (
+                    <button
+                      type="button"
+                      className={platforms.includes(item) ? "active" : ""}
+                      onClick={() => toggle(item, platforms, setPlatforms)}
+                      key={item}
+                    >
+                      <Icon name={icon as IconName} size={17} />
+                      {item}
+                      {platforms.includes(item) && <Icon name="check" size={10} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="preference-field">
+                <span>
+                  CREATOR SIZE <b>Multi-select</b>
+                </span>
+                <div className="tier-grid">
+                  {[
+                    ["Nano", "1K–10K"],
+                    ["Micro", "10K–100K"],
+                    ["Mid-tier", "100K–500K"],
+                    ["Macro", "500K+"],
+                  ].map(([item, range]) => (
+                    <button
+                      type="button"
+                      className={creatorTypes.includes(item) ? "active" : ""}
+                      onClick={() => toggle(item, creatorTypes, setCreatorTypes)}
+                      key={item}
+                    >
+                      <strong>{item}</strong>
+                      <small>{range}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="preference-field">
+                <span>COLLABORATION</span>
+                <select
+                  value={collaboration}
+                  onChange={(event) => setCollaboration(event.target.value)}
+                >
+                  <option>Paid</option>
+                  <option>Barter</option>
+                  <option>Product exchange</option>
+                  <option>Affiliate commission</option>
+                </select>
+              </label>
+
+              <div className="preference-field">
+                <span>
+                  DELIVERABLES <b>Multi-select</b>
+                </span>
+                <div className="compact-chips">
+                  {["Reel", "Story", "Post", "YouTube video", "Shorts", "UGC"].map((item) => (
+                    <button
+                      type="button"
+                      className={deliverables.includes(item) ? "active" : ""}
+                      onClick={() => toggle(item, deliverables, setDeliverables)}
+                      key={item}
+                    >
+                      {item}
+                      {deliverables.includes(item) && <Icon name="check" size={10} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="preference-field">
+                <span>
+                  NOTES <b>Optional</b>
+                </span>
+                <textarea placeholder="Example: Telugu-speaking creators comfortable with store visits…" />
+              </label>
+            </div>
+          )}
+
+          <div className="preference-summary">
+            <Icon name="sparkles" size={15} />
+            <p>
+              <strong>
+                {categories.length || 1} niches · {radius} km · ₹{Math.round(budget / 1000)}K ·{" "}
+                {count} creators
+              </strong>
+              <small>You can refine again on results.</small>
+            </p>
           </div>
-        ) : (
-          <div className="advanced-preferences">
-            <div className="preference-field">
-              <span>
-                PLATFORMS <b>Select multiple</b>
-              </span>
-              <div className="platform-preference-grid">
-                {[
-                  ["Instagram", "instagram"],
-                  ["YouTube", "youtube"],
-                  ["Facebook", "facebook"],
-                ].map(([item, icon]) => (
-                  <button
-                    className={platforms.includes(item) ? "active" : ""}
-                    onClick={() => toggle(item, platforms, setPlatforms)}
-                    key={item}
-                  >
-                    <Icon name={icon as IconName} size={17} />
-                    {item}
-                    {platforms.includes(item) && <Icon name="check" size={10} />}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="preference-field">
-              <span>
-                CREATOR TYPE <b>Select multiple</b>
-              </span>
-              <div className="tier-grid">
-                {[
-                  ["Nano", "1K–10K"],
-                  ["Micro", "10K–100K"],
-                  ["Mid-tier", "100K–500K"],
-                  ["Macro", "500K+"],
-                ].map(([item, range]) => (
-                  <button
-                    className={creatorTypes.includes(item) ? "active" : ""}
-                    onClick={() => toggle(item, creatorTypes, setCreatorTypes)}
-                    key={item}
-                  >
-                    <strong>{item}</strong>
-                    <small>{range}</small>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="preference-field">
-              <span>COLLABORATION TYPE</span>
-              <select
-                value={collaboration}
-                onChange={(event) => setCollaboration(event.target.value)}
-              >
-                <option>Paid</option>
-                <option>Barter</option>
-                <option>Product exchange</option>
-                <option>Affiliate commission</option>
-              </select>
-            </label>
-
-            <div className="preference-field">
-              <span>
-                DELIVERABLES <b>Select multiple</b>
-              </span>
-              <div className="compact-chips">
-                {["Reel", "Story", "Post", "YouTube video", "Shorts", "UGC"].map((item) => (
-                  <button
-                    className={deliverables.includes(item) ? "active" : ""}
-                    onClick={() => toggle(item, deliverables, setDeliverables)}
-                    key={item}
-                  >
-                    {item}
-                    {deliverables.includes(item) && <Icon name="check" size={10} />}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="preference-field">
-              <span>
-                ADDITIONAL REQUIREMENTS <b>Optional</b>
-              </span>
-              <textarea placeholder="Example: Telugu-speaking creators comfortable with store visits…" />
-            </label>
-          </div>
-        )}
-
-        <div className="preference-summary">
-          <Icon name="sparkles" size={15} />
-          <p>
-            <strong>
-              {categories.length || 1} niches · {radius} km · ₹{Math.round(budget / 1000)}K ·{" "}
-              {count} creators
-            </strong>
-            <small>You can adjust filters again on the results page.</small>
-          </p>
-        </div>
         </div>
 
         <footer className="preference-actions">
-          <button className="smart-defaults" onClick={onSearch}>
-            Use smart defaults
+          <button type="button" className="smart-defaults" onClick={onSearch}>
+            Skip · use defaults
           </button>
-          <button className="apply-preferences" onClick={onSearch}>
-            Find matching creators <Icon name="arrow" size={15} />
+          <button type="button" className="apply-preferences" onClick={onSearch}>
+            Show matches <Icon name="arrow" size={15} />
           </button>
         </footer>
       </div>
     </div>
   );
-}
 
+  return createPortal(sheet, document.body);
+}

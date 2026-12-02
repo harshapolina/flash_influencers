@@ -1,6 +1,7 @@
 import { FullOnboarding } from "./features/onboarding/FullOnboarding";
 import { BrandApp } from "./features/brand/BrandApp";
 import { CreatorApp } from "./features/creator/CreatorApp";
+import { ChatProvider } from "./features/chat/ChatProvider";
 import { AppStoreProvider, useAppStore } from "./store/AppStore";
 
 function AuthGate() {
@@ -26,8 +27,11 @@ function AuthGate() {
     );
   }
 
-  if (state.role === "creator") return <CreatorApp />;
-  return <BrandApp />;
+  return (
+    <ChatProvider>
+      {state.role === "creator" ? <CreatorApp /> : <BrandApp />}
+    </ChatProvider>
+  );
 }
 
 export default function App() {
