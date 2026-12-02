@@ -27476,14 +27476,14 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   isolation: isolate;
   display: inline-flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 8px;
-  padding: 0 12px 0 14px;
+  padding: 0 14px;
   border: 1px solid #d8e7ef;
   border-radius: 15px;
   background: #f2f8fb;
   color: #273a44;
-  text-align: left;
+  text-align: center;
   box-shadow: inset 0 0 0 0 transparent;
   transition:
     border-color 0.35s ease,

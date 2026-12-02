@@ -379,8 +379,7 @@ export function BrandHomeV2({
               type="button"
               className={`instant-avail-btn${instantOn ? " on active" : ""}`}
               onClick={() => void openInstantMode()}
-              aria-pressed={instantOn}
-              aria-label={instantOn ? "Instant mode on" : "Turn Instant mode on"}
+              aria-label="Open Instant search"
             >
               <span className="instant-fill" aria-hidden="true">
                 <span className="instant-water" ref={instantFillRef}>
@@ -391,9 +390,6 @@ export function BrandHomeV2({
                 <Icon name="trending" size={14} />
                 Instant
               </span>
-              <i className={`avail-switch${instantOn ? " on" : ""}`} aria-hidden="true">
-                <b />
-              </i>
             </button>
             <button
               type="button"
