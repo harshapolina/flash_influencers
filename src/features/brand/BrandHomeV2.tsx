@@ -16,7 +16,8 @@ import { istScheduleOptions } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, Creator, IconName } from "../../types";
 import { InstantCreatorDeck } from "./discovery/InstantCreatorDeck";
-import { CreatorSearchPreferences } from "./discovery/CreatorSearchPreferences";
+import { api, type MatchResult } from "../../lib/api";
+import { CreatorSearchPreferences, type SearchPrefs } from "./discovery/CreatorSearchPreferences";
 import { CreatorMatchLoader } from "./discovery/CreatorMatchLoader";
 
 function enableDragScroll(node: HTMLElement) {
@@ -143,6 +144,14 @@ export function BrandHomeV2({
   const scheduleOptions = useMemo(() => istScheduleOptions(4), []);
   const [scheduledDay, setScheduledDay] = useState(() => istScheduleOptions(4)[1]?.iso || "");
   const [matchStage, setMatchStage] = useState<number | null>(null);
+  const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
+  const [matchError, setMatchError] = useState("");
+  const [matchRadius, setMatchRadius] = useState(25);
+  const [scanDone, setScanDone] = useState(false);
+  const [lastPrefs, setLastPrefs] = useState<SearchPrefs | null>(null);
+  const [searchId, setSearchId] = useState(0);
+  // Days a brand can fall back to when nobody is free right away (tomorrow onwards).
+  const fallbackDays = useMemo(() => istScheduleOptions(7).slice(1), []);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [instantDeckOpen, setInstantDeckOpen] = useState(false);
   const [sheet, setSheet] = useState<BrandHomeSheetKind | null>(null);
@@ -192,13 +201,46 @@ export function BrandHomeV2({
 
   const featuredSaved = state.savedCampaignIds.includes(featuredCampaign.id);
   const scheduledLabel =
-    scheduleOptions.find((option) => option.iso === scheduledDay)?.label || "selected day";
+    [...scheduleOptions, ...fallbackDays].find((option) => option.iso === scheduledDay)?.label ||
+    "selected day";
 
   useEffect(() => {
     if (matchStage === null || matchStage >= 4) return;
+    // The last step only finishes once the real results are back.
+    if (matchStage === 3 && (!scanDone || (!matchResult && !matchError))) return;
     const timer = window.setTimeout(() => setMatchStage((stage) => (stage ?? 0) + 1), 1050);
     return () => window.clearTimeout(timer);
-  }, [matchStage]);
+  }, [matchStage, matchResult, matchError, scanDone]);
+
+  const runMatch = (prefs: SearchPrefs, override?: { mode: "instant" | "schedule"; date?: string }) => {
+    const mode = override?.mode ?? searchMode;
+    const date = override?.date ?? scheduledDay;
+    if (override) {
+      setSearchMode(override.mode);
+      if (override.date) setScheduledDay(override.date);
+    }
+    setLastPrefs(prefs);
+    setSearchId((id) => id + 1);
+    setMatchResult(null);
+    setMatchError("");
+    setMatchRadius(prefs.radiusKm);
+    setScanDone(false);
+    setMatchStage(0);
+    api
+      .matchCreators({
+        mode,
+        date: mode === "schedule" ? date : undefined,
+        radiusKm: prefs.radiusKm,
+        budget: prefs.budget,
+        count: prefs.count,
+        niches: prefs.niches,
+        platforms: prefs.platforms,
+        lat: state.location?.lat,
+        lon: state.location?.lon,
+      })
+      .then(setMatchResult)
+      .catch((error) => setMatchError(error instanceof Error ? error.message : "Matching failed"));
+  };
 
   useEffect(() => {
     const next =
@@ -915,7 +957,17 @@ export function BrandHomeV2({
 
       {matchStage !== null && (
         <CreatorMatchLoader
+          key={searchId}
           stage={matchStage}
+          prefs={lastPrefs}
+          scheduleDays={fallbackDays.filter(
+            (day) => !(searchMode === "schedule" && day.iso === scheduledDay),
+          )}
+          onSchedule={(iso) => lastPrefs && runMatch(lastPrefs, { mode: "schedule", date: iso })}
+          result={matchResult}
+          error={matchError}
+          radiusKm={matchRadius}
+          onScanDone={() => setScanDone(true)}
           mode={searchMode}
           scheduledDay={scheduledLabel}
           onClose={() => setMatchStage(null)}
@@ -931,15 +983,16 @@ export function BrandHomeV2({
           mode={searchMode}
           scheduledDay={scheduledLabel}
           onClose={() => setPreferencesOpen(false)}
-          onSearch={() => {
+          onSearch={(prefs) => {
             setPreferencesOpen(false);
-            setMatchStage(0);
+            runMatch(prefs);
           }}
         />
       )}
       {instantDeckOpen && (
         <InstantCreatorDeck
-          creators={creators}
+          creators={matchResult?.creators ?? creators}
+          radiusKm={matchResult?.radiusKm}
           onClose={() => setInstantDeckOpen(false)}
           onOpenChat={(creator) => {
             setInstantDeckOpen(false);

@@ -8,6 +8,14 @@ function sheetHeight() {
   return Math.min(window.innerHeight - 10, Math.round(window.innerHeight * 0.92));
 }
 
+export type SearchPrefs = {
+  niches: string[];
+  platforms: string[];
+  radiusKm: number;
+  budget: number;
+  count: number;
+};
+
 export function CreatorSearchPreferences({
   mode,
   scheduledDay,
@@ -17,7 +25,7 @@ export function CreatorSearchPreferences({
   mode: "instant" | "schedule";
   scheduledDay: string;
   onClose: () => void;
-  onSearch: () => void;
+  onSearch: (prefs: SearchPrefs) => void;
 }) {
   const [advanced, setAdvanced] = useState(false);
   const [purpose, setPurpose] = useState("Brand awareness");
@@ -376,10 +384,18 @@ export function CreatorSearchPreferences({
         </div>
 
         <footer className="preference-actions">
-          <button type="button" className="smart-defaults" onClick={onSearch}>
+          <button
+            type="button"
+            className="smart-defaults"
+            onClick={() => onSearch({ niches: [], platforms: [], radiusKm: 25, budget: 50000, count: 5 })}
+          >
             Skip · use defaults
           </button>
-          <button type="button" className="apply-preferences" onClick={onSearch}>
+          <button
+            type="button"
+            className="apply-preferences"
+            onClick={() => onSearch({ niches: categories, platforms, radiusKm: radius, budget, count })}
+          >
             Show matches <Icon name="arrow" size={15} />
           </button>
         </footer>

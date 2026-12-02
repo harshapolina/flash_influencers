@@ -1,24 +1,137 @@
-import { useEffect, useState } from "react";
-import { creators } from "../../../data";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../../lib/icons";
-import { StatusBar } from "../../../components/ui/StatusBar";
+import { api, type MatchResult } from "../../../lib/api";
+import type { SearchPrefs } from "./CreatorSearchPreferences";
+
+type ScheduleDay = { iso: string; label: string; dayNumber: string; fullLabel: string };
+import { useAppStore } from "../../../store/AppStore";
+import { RealMatchMap } from "./RealMatchMap";
+
+function formatKm(km: number) {
+  if (km < 0.05) return "< 50 m";
+  if (km < 1) return `${Math.round((km * 1000) / 10) * 10} m`;
+  return `${km < 10 ? km.toFixed(1).replace(/\.0$/, "") : Math.round(km)} km`;
+}
+
+function formatReply(minutes: number | null) {
+  if (minutes === null) return "—";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? `${hours} h` : `${Math.round(hours / 24)} d`;
+}
 
 export function CreatorMatchLoader({
   stage,
   mode,
   scheduledDay,
+  radiusKm,
+  result,
+  error,
   onClose,
   onResults,
+  onScanDone,
+  prefs,
+  scheduleDays = [],
+  onSchedule,
 }: {
   stage: number;
   mode: "instant" | "schedule";
   scheduledDay: string;
+  radiusKm: number;
+  result: MatchResult | null;
+  error: string;
   onClose: () => void;
   onResults: () => void;
+  onScanDone?: () => void;
+  prefs?: SearchPrefs | null;
+  scheduleDays?: ScheduleDay[];
+  onSchedule?: (iso: string) => void;
 }) {
-  const searchRadii = [100, 200, 300, 500, 750, 1000];
-  const [radiusIndex, setRadiusIndex] = useState(0);
-  const isSearching = stage < 4;
+  const { state } = useAppStore();
+  // Device location first so the scan doesn't restart when results arrive.
+  const center = state.location
+    ? { lat: state.location.lat, lon: state.location.lon, label: state.location.label }
+    : result?.center || null;
+  const radius = result?.radiusKm ?? radiusKm;
+  const found = result?.creators ?? [];
+  const total = result?.total ?? 0;
+
+  // Scan outward from street level: the search ring grows 1 km → 2 km → … → radius
+  // while the real map zooms out with it.
+  const startKm = Math.min(1, radius);
+  const [scanKm, setScanKm] = useState(startKm);
+  const [scanning, setScanning] = useState(true);
+  const doneRef = useRef(onScanDone);
+  doneRef.current = onScanDone;
+  const hasCenter = Boolean(center);
+  const centerKey = center ? `${center.lat.toFixed(4)},${center.lon.toFixed(4)}` : "";
+
+  useEffect(() => {
+    const finish = () => {
+      setScanKm(radius);
+      setScanning(false);
+      doneRef.current?.();
+    };
+    if (!hasCenter || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finish();
+      return;
+    }
+    setScanning(true);
+    setScanKm(startKm);
+    const levels = Math.log2(Math.max(1, radius / startKm));
+    const hold = 900; // a moment at ground level (tiles for the zoom-out preload meanwhile)
+    const duration = Math.min(7000, Math.max(2400, levels * 950));
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0 - hold) / duration));
+      const eased = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      setScanKm(startKm * (radius / startKm) ** eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else finish();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [radius, startKm, hasCenter, centerKey]);
+
+  // Nobody free now: check real availability for the coming days, same area and filters.
+  const [dayCounts, setDayCounts] = useState<Record<string, number | null>>({});
+  const noMatch = Boolean(result && !error && total === 0);
+  const dayKey = scheduleDays.map((d) => d.iso).join(",");
+  useEffect(() => {
+    if (!noMatch || !prefs || !scheduleDays.length) return;
+    let alive = true;
+    setDayCounts({});
+    scheduleDays.forEach((day) => {
+      api
+        .matchCreators({
+          mode: "schedule",
+          date: day.iso,
+          radiusKm: prefs.radiusKm,
+          budget: prefs.budget,
+          count: prefs.count,
+          niches: prefs.niches,
+          platforms: prefs.platforms,
+          lat: center?.lat,
+          lon: center?.lon,
+        })
+        .then((r) => alive && setDayCounts((c) => ({ ...c, [day.iso]: r.total })))
+        .catch(() => alive && setDayCounts((c) => ({ ...c, [day.iso]: null })));
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noMatch, dayKey, centerKey, prefs]);
+  const bestDay = scheduleDays.find((d) => (dayCounts[d.iso] ?? 0) > 0);
+  const countsLoaded = scheduleDays.every((d) => d.iso in dayCounts);
+
+  const scanLabel =
+    scanKm < 1 ? `${Math.round(scanKm * 1000)} m` : scanning ? `${Math.floor(scanKm)} km` : formatKm(radius);
+  const revealed = found.filter(
+    (c) => typeof c.lat === "number" && typeof c.lon === "number" && (c.distanceKm ?? 0) <= scanKm,
+  );
+
   const steps = [
     ["Understanding your request", "Reading your brand, audience, location and budget"],
     ["Curating creator profiles", "Scanning verified profiles across your preferred niches"],
@@ -29,19 +142,13 @@ export function CreatorMatchLoader({
         : "Comparing creator calendars and campaign capacity",
     ],
     ["Ranking your best matches", "Balancing audience fit, engagement, pricing and reliability"],
-    ["Your matches are ready", "24 creators fit this request"],
+    [
+      "Your matches are ready",
+      `${total} ${total === 1 ? "creator fits" : "creators fit"} this request`,
+    ],
   ];
   const progress = ((stage + 1) / steps.length) * 100;
 
-  useEffect(() => {
-    if (!isSearching) return;
-    setRadiusIndex(0);
-    const radiusTimer = window.setInterval(
-      () => setRadiusIndex((current) => (current + 1) % searchRadii.length),
-      620,
-    );
-    return () => window.clearInterval(radiusTimer);
-  }, [isSearching, searchRadii.length]);
 
   return (
     <div className="match-loader-layer" role="dialog" aria-modal="true" aria-live="polite">
@@ -64,67 +171,50 @@ export function CreatorMatchLoader({
         {stage < 4 ? (
           <>
             <div className="matching-visual matching-map">
-              <svg className="matching-map-art" viewBox="0 0 360 250" aria-hidden="true">
-                <path className="match-map-block block-a" d="M-12 14 96-8l41 73-56 58-93-31Z" />
-                <path className="match-map-block block-b" d="m139-18 106 8 30 65-57 63-91-44Z" />
-                <path className="match-map-block block-c" d="m277-12 97 12v103l-76 29-53-67Z" />
-                <path className="match-map-block block-d" d="m-20 126 96-25 63 50-19 110H-20Z" />
-                <path className="match-map-block block-e" d="m147 112 82-21 66 62-20 108-135 4Z" />
-                <path className="match-map-block block-f" d="m301 123 75-33v176h-88l-18-91Z" />
-                <path
-                  className="match-map-road main"
-                  d="M-18 221C64 177 92 202 159 158S276 150 378 67"
-                />
-                <path className="match-map-road" d="M32-15c27 62 67 91 128 111s109 76 132 170" />
-                <path className="match-map-road" d="M-10 76c88 30 129 20 190-12S288 31 372 49" />
-                <path
-                  className="match-map-road minor"
-                  d="M76 251c15-76 44-112 95-144S253 38 263-11"
-                />
-                <path
-                  className="match-map-route"
-                  d="M38 219c50-26 76-13 111-49 29-30 52-24 77-42 27-20 43-44 88-69"
-                />
-                <circle className="match-map-route-head" r="3.5">
-                  <animateMotion
-                    dur="3.8s"
-                    repeatCount="indefinite"
-                    path="M38 219c50-26 76-13 111-49 29-30 52-24 77-42 27-20 43-44 88-69"
-                  />
-                </circle>
-              </svg>
-
-              <div className="matching-radius-label" key={searchRadii[radiusIndex]}>
-                <span>AREA SCANNED</span>
-                <strong>
-                  {searchRadii[radiusIndex] < 1000 ? `${searchRadii[radiusIndex]} m` : "1 km"}
-                </strong>
-              </div>
-
-              <div className="matching-search-radius" key={`radius-${searchRadii[radiusIndex]}`}>
-                <i />
-                <i />
-                <i />
-              </div>
-              <div className="matching-map-sweep" />
-
-              <div className="matching-core matching-you">
-                <Icon name="pin" size={19} />
-                <i />
-                <small>You</small>
-              </div>
-              {creators.slice(0, 4).map((creator, index) => (
-                <div className={`matching-face map-person mp-${index + 1}`} key={creator.id}>
-                  <img src={creator.image} alt={creator.name} />
-                  <span>
+              {center ? (
+                <RealMatchMap
+                  center={center}
+                  radiusKm={scanKm}
+                  prefetchKm={radius}
+                  pins={revealed
+                    .slice(0, 8)
+                    .map((creator) => ({
+                      id: creator.id,
+                      lat: creator.lat!,
+                      lon: creator.lon!,
+                      node: (
+                        <div className="matching-face map-person real-person">
+                          <img src={creator.image} alt={creator.name} />
+                          <span>
+                            <i />
+                            <b>{creator.name.split(" ")[0]}</b>
+                            <small>{creator.distanceKm !== null ? formatKm(creator.distanceKm) : ""}</small>
+                          </span>
+                        </div>
+                      ),
+                    }))}
+                >
+                  <div className="real-radius-outline" aria-hidden="true" />
+                  <div className="you-dot" role="img" aria-label="Your location">
                     <i />
-                    <b>{creator.name.split(" ")[0]}</b>
-                    <small>
-                      {index === 0 ? "120m" : index === 1 ? "240m" : index === 2 ? "410m" : "680m"}
-                    </small>
-                  </span>
+                  </div>
+                </RealMatchMap>
+              ) : (
+                <div className="real-map-missing">
+                  <Icon name="pin" size={18} />
+                  <strong>Location is off</strong>
+                  <small>Allow location so we can measure how far creators are from you.</small>
                 </div>
-              ))}
+              )}
+              <div className="matching-radius-label">
+                <span>{scanning ? "SCANNING" : "SEARCH AREA"}</span>
+                <strong>{scanLabel}</strong>
+                {result && (
+                  <em>
+                    {revealed.length} found
+                  </em>
+                )}
+              </div>
             </div>
             <div className="matching-copy">
               <h2>{steps[stage][0]}</h2>
@@ -155,44 +245,119 @@ export function CreatorMatchLoader({
           </>
         ) : (
           <div className="matches-ready">
-            <div className="ready-match-stack">
-              {creators.map((creator, index) => (
-                <div className={`ready-match-card rmc-${index + 1}`} key={creator.id}>
-                  <img src={creator.image} alt={creator.name} />
-                  <span>{creator.match}%</span>
+            {error ? (
+              <>
+                <h2>Matching didn’t finish.</h2>
+                <p>{error}</p>
+                <button className="view-match-results" onClick={onClose}>
+                  Try again
+                </button>
+              </>
+            ) : total === 0 ? (
+              <>
+                <span className="ready-result-kicker">
+                  <Icon name="pin" size={12} /> NO MATCHES {mode === "instant" ? "RIGHT NOW" : `ON ${scheduledDay.toUpperCase()}`}
+                </span>
+                <h2>
+                  {mode === "instant" ? "Nobody’s free right now." : `No one’s free ${scheduledDay}.`}
+                </h2>
+                <p>
+                  No creators within {formatKm(radius)} are available
+                  {mode === "instant" ? " for an instant booking" : " that day"}. Schedule for another day instead.
+                </p>
+
+                {onSchedule && prefs && scheduleDays.length > 0 && (
+                  <section className="match-schedule">
+                    <header>
+                      <Icon name="calendar" size={14} />
+                      <strong>Schedule instead</strong>
+                      <small>Creators free within {formatKm(radius)}</small>
+                    </header>
+                    <div className="match-schedule-days">
+                      {scheduleDays.map((day) => {
+                        const count = dayCounts[day.iso];
+                        const loading = !(day.iso in dayCounts);
+                        const none = !loading && !count;
+                        return (
+                          <button
+                            key={day.iso}
+                            type="button"
+                            className={`${bestDay?.iso === day.iso ? "best" : ""}${none ? " none" : ""}`}
+                            disabled={loading || none}
+                            onClick={() => onSchedule(day.iso)}
+                            aria-label={`${day.fullLabel}: ${loading ? "checking" : count ? `${count} free` : "none free"}`}
+                          >
+                            <small>{day.label}</small>
+                            <strong>{day.dayNumber}</strong>
+                            <span>{loading ? "…" : count ? `${count} free` : count === null ? "—" : "None"}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {bestDay ? (
+                  <button className="view-match-results" onClick={() => onSchedule?.(bestDay.iso)}>
+                    Schedule for {bestDay.label} · {dayCounts[bestDay.iso]} free <Icon name="arrow" size={16} />
+                  </button>
+                ) : countsLoaded && scheduleDays.length > 0 ? (
+                  <p className="match-schedule-empty">
+                    {result?.nearestOutsideKm
+                      ? `No one in this area for the next ${scheduleDays.length} days. The nearest creator is ${formatKm(result.nearestOutsideKm)} away — widen the radius to include them.`
+                      : `No one in this area for the next ${scheduleDays.length} days.`}
+                  </p>
+                ) : null}
+                <button className="refine-results" onClick={onClose}>
+                  Refine search
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="ready-match-stack">
+                  {found.slice(0, 3).map((creator, index) => (
+                    <div className={`ready-match-card rmc-${index + 1}`} key={creator.id}>
+                      <img src={creator.image} alt={creator.name} />
+                      <span>{creator.match}%</span>
+                    </div>
+                  ))}
+                  <div className="ready-match-check">
+                    <Icon name="check" size={25} />
+                  </div>
                 </div>
-              ))}
-              <div className="ready-match-check">
-                <Icon name="check" size={25} />
-              </div>
-            </div>
-            <span className="ready-result-kicker">
-              <Icon name="sparkles" size={12} /> MATCHING COMPLETE
-            </span>
-            <h2>24 creators are ready.</h2>
-            <p>
-              We ranked them by brand fit, audience quality, availability and budget compatibility.
-            </p>
-            <div className="ready-result-stats">
-              <div>
-                <strong>96%</strong>
-                <span>Top match</span>
-              </div>
-              <div>
-                <strong>18</strong>
-                <span>Verified</span>
-              </div>
-              <div>
-                <strong>15 min</strong>
-                <span>Avg. reply</span>
-              </div>
-            </div>
-            <button className="view-match-results" onClick={onResults}>
-              View matched creators <Icon name="arrow" size={16} />
-            </button>
-            <button className="refine-results" onClick={onClose}>
-              Refine search
-            </button>
+                <span className="ready-result-kicker">
+                  <Icon name="sparkles" size={12} /> MATCHING COMPLETE
+                </span>
+                <h2>
+                  {total} {total === 1 ? "creator is" : "creators are"} ready.
+                </h2>
+                <p>
+                  Ranked by niche fit, distance, budget, audience quality and platform, within{" "}
+                  {formatKm(radius)}
+                  {center?.label ? ` of ${center.label}` : " of you"}.
+                </p>
+                <div className="ready-result-stats">
+                  <div>
+                    <strong>{result?.topMatch ?? "—"}%</strong>
+                    <span>Top match</span>
+                  </div>
+                  <div>
+                    <strong>{result?.verified ?? 0}</strong>
+                    <span>Verified</span>
+                  </div>
+                  <div>
+                    <strong>{formatReply(result?.avgReplyMinutes ?? null)}</strong>
+                    <span>Avg. reply</span>
+                  </div>
+                </div>
+                <button className="view-match-results" onClick={onResults}>
+                  View matched {total === 1 ? "creator" : "creators"} <Icon name="arrow" size={16} />
+                </button>
+                <button className="refine-results" onClick={onClose}>
+                  Refine search
+                </button>
+              </>
+            )}
           </div>
         )}
         {stage < 4 && (

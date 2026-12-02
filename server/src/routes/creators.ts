@@ -12,6 +12,8 @@ import {
 } from "../services/availability.js";
 import { optionalAuth, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok } from "../utils/http.js";
+import { scoreCreators, loadCreatorUsers, withLiveSocial } from "../services/matching.js";
+import type { CreatorProfile } from "../db/types.js";
 
 export const creatorsRouter = Router();
 
@@ -113,11 +115,89 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
       return b.match - a.match;
     });
 
+    const owners = await loadCreatorUsers(list.map((c) => c.userId || ""));
+    const live = list.map((c) => withLiveSocial(c, c.userId ? owners.get(c.userId) : undefined));
     return ok(res, {
-      creators: list,
-      total: list.length,
+      creators: live,
+      total: live.length,
       likedIds: prefs?.likedCreatorIds ?? [],
       savedIds: prefs?.savedCreatorIds ?? [],
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
+  try {
+    const list = (value: unknown) =>
+      String(value || "")
+        .split(",")
+        .map((v) => v.trim())
+        .filter(Boolean);
+    const q = z
+      .object({
+        mode: z.enum(["instant", "schedule"]).optional().default("instant"),
+        date: z.string().optional(),
+        radiusKm: z.coerce.number().min(1).max(500).optional().default(25),
+        budget: z.coerce.number().min(0).optional().default(50000),
+        count: z.coerce.number().min(1).max(50).optional().default(5),
+        lat: z.coerce.number().optional(),
+        lon: z.coerce.number().optional(),
+        niches: z.string().optional(),
+        platforms: z.string().optional(),
+      })
+      .parse(req.query);
+
+    const saved = (req.user?.profile as { location?: { lat?: number; lon?: number; city?: string; label?: string } } | undefined)
+      ?.location;
+    const center =
+      typeof q.lat === "number" && typeof q.lon === "number" && Number.isFinite(q.lat) && Number.isFinite(q.lon)
+        ? { lat: q.lat, lon: q.lon }
+        : typeof saved?.lat === "number" && typeof saved?.lon === "number"
+          ? { lat: saved.lat, lon: saved.lon }
+          : null;
+
+    const mode = q.mode === "schedule" ? "scheduled" : "instant";
+    const targetDate = (q.date && parseIsoDate(q.date)) || startOfDay(new Date());
+    const bookings = await store.listBookings();
+    const all = (await store.listCreators()) as (CreatorProfile & { lat?: number; lon?: number })[];
+    const free = all.filter((c) =>
+      isCreatorFreeOnDate(
+        c,
+        targetDate,
+        bookings.filter((b) => b.creatorId === c.id),
+        { mode },
+      ),
+    );
+    const scored = await scoreCreators(free, {
+      center,
+      radiusKm: q.radiusKm,
+      budget: q.budget,
+      count: q.count,
+      niches: list(q.niches),
+      platforms: list(q.platforms),
+    });
+    const inRadius = scored
+      .filter((c) => (center ? c.distanceKm !== null && c.distanceKm <= q.radiusKm : true))
+      .sort((a, b) => b.match - a.match || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
+    const replies = inRadius.map((c) => c.replyMinutes).filter((v): v is number => typeof v === "number");
+    const nearestOutside = scored
+      .filter((c) => c.distanceKm !== null && c.distanceKm > q.radiusKm)
+      .sort((a, b) => a.distanceKm! - b.distanceKm!)[0];
+
+    return ok(res, {
+      center: center ? { ...center, label: saved?.label || saved?.city || "" } : null,
+      radiusKm: q.radiusKm,
+      creators: inRadius,
+      total: inRadius.length,
+      availableTotal: free.length,
+      verified: inRadius.filter((c) => c.verified).length,
+      topMatch: inRadius[0]?.match ?? null,
+      avgReplyMinutes: replies.length
+        ? Math.round(replies.reduce((a, b) => a + b, 0) / replies.length)
+        : null,
+      nearestOutsideKm: nearestOutside?.distanceKm ?? null,
     });
   } catch (error) {
     return fail(res, error);
@@ -340,8 +420,9 @@ creatorsRouter.get("/:id", optionalAuth, async (req: AuthedRequest, res) => {
   const creator = await store.findCreator(id);
   if (!creator) return fail(res, new Error("Creator not found"), 404);
   const prefs = req.user ? await store.getPrefs(req.user.id) : null;
+  const owner = creator.userId ? (await loadCreatorUsers([creator.userId])).get(creator.userId) : undefined;
   return ok(res, {
-    creator,
+    creator: withLiveSocial(creator, owner),
     liked: prefs?.likedCreatorIds.includes(id) ?? false,
     saved: prefs?.savedCreatorIds.includes(id) ?? false,
   });

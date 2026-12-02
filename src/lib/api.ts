@@ -137,6 +137,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body || {}),
     }),
+  matchCreators: (params: MatchParams) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v === undefined || v === null || v === "") return;
+      qs.set(k, Array.isArray(v) ? v.join(",") : String(v));
+    });
+    return request<MatchResult>(`/creators/match?${qs.toString()}`);
+  },
   listCreators: (params: Record<string, string | number | boolean>) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => qs.set(k, String(v)));
@@ -364,4 +372,39 @@ export type SocialAccount = {
   topPosts: { title: string; url: string; thumbnail?: string; views?: number }[];
   connectedAt: string;
   syncedAt?: string;
+};
+
+export type MatchParams = {
+  mode: "instant" | "schedule";
+  date?: string;
+  radiusKm: number;
+  budget: number;
+  count: number;
+  lat?: number;
+  lon?: number;
+  niches?: string[];
+  platforms?: string[];
+};
+
+export type MatchedCreator = import("../types").Creator & {
+  distanceKm: number | null;
+  lat?: number;
+  lon?: number;
+  replyMinutes: number | null;
+  reliability: number | null;
+  verified: boolean;
+  matchReasons: string[];
+  platforms: string[];
+};
+
+export type MatchResult = {
+  center: { lat: number; lon: number; label: string } | null;
+  radiusKm: number;
+  creators: MatchedCreator[];
+  total: number;
+  availableTotal: number;
+  verified: number;
+  topMatch: number | null;
+  avgReplyMinutes: number | null;
+  nearestOutsideKm: number | null;
 };

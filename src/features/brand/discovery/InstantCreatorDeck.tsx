@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { creators } from "../../../data";
 import { Icon } from "../../../lib/icons";
 import type { Creator } from "../../../types";
+import type { MatchedCreator } from "../../../lib/api";
 import { StatusBar } from "../../../components/ui/StatusBar";
 
 export function InstantCreatorDeck({
@@ -11,23 +12,37 @@ export function InstantCreatorDeck({
   onOpenChat,
   onBook,
   creators: liveCreators,
+  radiusKm,
 }: {
   onClose: () => void;
   onBrowseAll: () => void;
   onOpenChat: (creator?: Creator) => void;
   onBook?: (creator: Creator) => void;
-  creators?: Creator[];
+  creators?: (Creator & Partial<MatchedCreator>)[];
+  radiusKm?: number;
 }) {
-  const source = liveCreators?.length ? liveCreators : creators;
-  const allProfiles = source.map((creator, index) => ({
-    ...creator,
-    distance: [2.4, 5.8, 8.1, 12.5, 18.2, 29.4, 43.8, 51.2, 76.1][index % 9],
-    response: ["8 min", "12 min", "6 min", "15 min", "11 min", "18 min", "22 min", "9 min", "28 min"][
-      index % 9
-    ],
-    reliability: [98, 96, 99, 94, 97, 95, 93, 96, 96][index % 9],
-  }));
-  const [radius, setRadius] = useState(25);
+  // Real results are shown as-is, even when empty; demo data only without any live list.
+  const source = liveCreators ?? creators;
+  const allProfiles = source.map((creator) => {
+    const live = creator as Creator & Partial<MatchedCreator>;
+    const distanceKm = typeof live.distanceKm === "number" ? live.distanceKm : null;
+    const reply = typeof live.replyMinutes === "number" ? live.replyMinutes : null;
+    return {
+      ...creator,
+      distanceKm,
+      distance:
+        distanceKm === null
+          ? "Distance unknown"
+          : distanceKm < 0.05
+            ? "Under 50 m away"
+            : distanceKm < 1
+              ? `${Math.round(distanceKm * 1000)} m away`
+              : `${distanceKm} km away`,
+      response: reply === null ? "New" : reply < 60 ? `${reply} min` : `${Math.round(reply / 60)} h`,
+      reliability: typeof live.reliability === "number" ? `${live.reliability}%` : "New",
+    };
+  });
+  const [radius, setRadius] = useState(radiusKm ?? 25);
   const [index, setIndex] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -38,7 +53,9 @@ export function InstantCreatorDeck({
   const [requestProfile, setRequestProfile] = useState<(typeof allProfiles)[number] | null>(null);
   const [requestStatus, setRequestStatus] = useState<"pending" | "accepted">("pending");
   const [requestPopupOpen, setRequestPopupOpen] = useState(false);
-  const profiles = allProfiles.filter((profile) => profile.distance <= radius);
+  const profiles = allProfiles.filter(
+    (profile) => profile.distanceKm === null || profile.distanceKm <= radius,
+  );
   const current = profiles[index];
   const completed = index >= profiles.length;
 
@@ -96,7 +113,7 @@ export function InstantCreatorDeck({
               </button>
               <div className="inline-detail-status">
                 <span>
-                  <Icon name="pin" size={12} /> {current.distance} km away
+                  <Icon name="pin" size={12} /> {current.distance}
                 </span>
                 <span>
                   <i /> Available now
@@ -143,7 +160,7 @@ export function InstantCreatorDeck({
                   <span>Engagement</span>
                 </div>
                 <div>
-                  <strong>{current.reliability}%</strong>
+                  <strong>{current.reliability}</strong>
                   <span>Reliability</span>
                 </div>
               </div>
@@ -226,7 +243,7 @@ export function InstantCreatorDeck({
                 <div>
                   <small>AVG. RESPONSE</small>
                   <strong>{current.response}</strong>
-                  <span>usually same day</span>
+                  <span>{current.response === "New" ? "No chat history yet" : "Median reply in chats"}</span>
                 </div>
               </section>
 
@@ -333,7 +350,7 @@ export function InstantCreatorDeck({
                 <div className="swipe-card-shade" />
                 <div className="swipe-card-top">
                   <span className="creator-distance">
-                    <Icon name="pin" size={12} /> {current.distance} km away
+                    <Icon name="pin" size={12} /> {current.distance}
                   </span>
                   <span className="creator-online">
                     <i /> Available now

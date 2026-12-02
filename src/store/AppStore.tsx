@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -170,13 +171,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  // Latest filters, readable synchronously. (A setState updater runs later, so reading
+  // filters from inside one sent every request with the default filters.)
+  const filtersRef = useRef(state.filters);
+  filtersRef.current = state.filters;
+
+  // Stable so effects that depend on it don't re-run (and refetch) on every state change.
+  const setFilters = useCallback((filters: Partial<ExploreFilters>) => {
+    filtersRef.current = { ...filtersRef.current, ...filters };
+    setState((s) => ({ ...s, filters: { ...s.filters, ...filters } }));
+  }, []);
+
   const refreshCreators = useCallback(
     async (query = "", filterOverride?: Partial<ExploreFilters>) => {
-      let applied: ExploreFilters = defaultFilters;
-      setState((s) => {
-        applied = { ...s.filters, ...filterOverride };
-        return { ...s, filters: applied };
-      });
+      const applied: ExploreFilters = { ...filtersRef.current, ...filterOverride };
+      filtersRef.current = applied;
+      setState((s) => ({ ...s, filters: applied }));
       try {
         const data = await api.listCreators({
           query,
@@ -448,7 +458,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         setState((s) => ({ ...s, appliedCampaignIds: data.appliedCampaignIds }));
         return data;
       },
-      setFilters: (filters) => setState((s) => ({ ...s, filters: { ...s.filters, ...filters } })),
+      setFilters,
       clearFilters: () => setState((s) => ({ ...s, filters: { ...defaultFilters } })),
       addBooking: async (input) => {
         const { booking } = await api.createBooking(input);
@@ -559,7 +569,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return list;
       },
     };
-  }, [state, setUser, refreshSession, refreshCreators, refreshLocation, syncCampaignPrefs, updatePreferences]);
+  }, [state, setUser, refreshSession, refreshCreators, refreshLocation, syncCampaignPrefs, updatePreferences, setFilters]);
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 }
