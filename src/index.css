@@ -29748,6 +29748,204 @@ body.orbit-overlay-open .creator-bottom-nav {
   touch-action: manipulation !important;
 }
 
+/* Creator profile aligned to brand profile chrome. */
+
+/* Creator profile aligned to brand profile chrome. */
+.creator-app .profile-screen.brand-profile-screen,
+.creator-app-profile.brand-profile-screen {
+  padding: 0 0 calc(104px + var(--safe-bottom));
+  background: var(--brand-canvas, #f2f4f7);
+}
+.creator-app .profile-screen .profile-top,
+.creator-app-profile .profile-top {
+  position: relative;
+  margin: 3px var(--app-gutter) 14px;
+  padding: 20px 18px 18px;
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 90% 10%, #c5ecff80 0, transparent 33%),
+    linear-gradient(145deg, #4eafe3, #75cdf9);
+  color: #fff;
+  box-shadow: 0 14px 32px #268abd24;
+  text-align: center;
+}
+.creator-app-profile .profile-top::after {
+  content: "";
+  position: absolute;
+  right: -48px;
+  bottom: -82px;
+  width: 180px;
+  height: 180px;
+  border: 1px solid #ffffff38;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.creator-app-profile .profile-top > .round-button {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff4a;
+  border-radius: 50%;
+  background: #ffffff2b;
+  color: #fff;
+  box-shadow: none;
+}
+.creator-app-profile .profile-top > .round-button.profile-back {
+  left: 16px;
+  right: auto;
+}
+.creator-app-profile .profile-top > .round-button.profile-back svg {
+  transform: rotate(180deg);
+}
+.creator-app-profile .profile-photo {
+  width: 92px;
+  height: 92px;
+  margin: 8px auto 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--brand-ink, #171817);
+  padding: 3px;
+  box-shadow: 0 10px 24px #1b6a9133;
+}
+.creator-app-profile .profile-photo img,
+.creator-app-profile .profile-photo span {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  color: #fff;
+  font: 800 21px/1 "Manrope", sans-serif;
+}
+.creator-app-profile .profile-top h1 {
+  margin: 12px 0 4px;
+  color: #fff;
+  font: 800 24px/1.1 "Manrope", sans-serif;
+  letter-spacing: -0.04em;
+}
+.creator-app-profile .profile-top > p {
+  margin: 0;
+  color: #eef9ff;
+  font: 600 12px/1.3 "DM Sans", sans-serif;
+}
+.creator-app-profile .verified-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 7px 12px;
+  border: 1px solid #ffffff75;
+  border-radius: 999px;
+  background: #ffffffd9;
+  color: #237eac;
+  font: 700 12px "Manrope", sans-serif;
+}
+.creator-app-profile .brand-profile-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #ffffff4c;
+  border-radius: 999px;
+  background: #fff;
+  color: #237eac;
+  font: 700 13px "Manrope", sans-serif;
+}
+.creator-app-profile .brand-profile-stats,
+.creator-app-profile .profile-numbers {
+  min-height: 82px;
+  margin: 0 var(--app-gutter) 14px;
+  padding: 14px 0;
+  border: 1px solid #d8e7ef;
+  border-radius: 22px;
+  background: #fff;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+}
+.creator-app-profile .brand-profile-stats > div + div,
+.creator-app-profile .profile-numbers > div + div {
+  border-left: 1px solid #d8e7ef;
+}
+.creator-app-profile .brand-profile-stats strong,
+.creator-app-profile .profile-numbers strong {
+  font: 800 18px/1.1 "Manrope", sans-serif;
+  color: #171a17;
+}
+.creator-app-profile .brand-profile-stats span,
+.creator-app-profile .profile-numbers span {
+  font: 600 12px "Manrope", sans-serif;
+  color: #6b7466;
+}
+.creator-app-profile .brand-profile-section {
+  margin: 0 var(--app-gutter) 12px;
+  border: 1px solid #d8e7ef;
+  border-radius: 18px;
+  background: #fff;
+  overflow: hidden;
+}
+.creator-app-profile .brand-profile-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 14px 6px;
+}
+.creator-app-profile .brand-profile-section-action {
+  border: 0;
+  background: transparent;
+  color: #278fc5;
+  font: 700 12px "Manrope", sans-serif;
+}
+.creator-app-profile .brand-profile-menu > button > span,
+.creator-app-profile .brand-profile-menu > a > span {
+  background: var(--brand-blue-soft, #ddf3ff);
+  color: var(--brand-blue-deep, #278fc5);
+}
+.creator-app-profile .brand-profile-menu > button > b {
+  background: var(--brand-blue, #5cbcf0);
+  color: #10232d;
+}
+.creator-app-profile .profile-social-list > a {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.creator-app-profile .profile-social-list > a + a {
+  border-top: 1px solid #eef1eb;
+}
+.creator-app-profile .profile-social-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+.creator-app-profile .profile-social-copy strong {
+  font: 700 14px/1.25 "Manrope", sans-serif;
+  color: #171a17;
+}
+.creator-app-profile .profile-social-copy small {
+  font: 500 11px/1.3 "DM Sans", sans-serif;
+  color: #6b7466;
+}
+
 /* ── Brand profile inner pages (BrandSettingsPages.tsx) ─────────────────
    One system for every page: blue summary hero → grouped cards → pinned action. */
 .flow-scroll:has(> .bs-page) {

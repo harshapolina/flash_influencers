@@ -370,19 +370,19 @@ function ConnectedAccounts({
   const accounts = social && typeof social === "object" ? (Object.values(social) as SocialAccount[]) : [];
   if (!accounts.length) return null;
   return (
-    <section className="profile-section-card">
-      <header className="profile-section-head">
+    <section className="brand-profile-section">
+      <header className="brand-profile-section-head">
         <div>
           <small>CONNECTED</small>
           <strong>Social accounts</strong>
         </div>
-        {onManage && (
-          <button type="button" onClick={onManage}>
+        {onManage ? (
+          <button type="button" className="brand-profile-section-action" onClick={onManage}>
             Manage
           </button>
-        )}
+        ) : null}
       </header>
-      <div className="creator-profile-menu flat profile-social-list">
+      <div className="profile-menu brand-profile-menu profile-social-list">
         {accounts.map((account) => (
           <a key={account.platform} href={account.url} target="_blank" rel="noreferrer">
             <span>
@@ -451,7 +451,6 @@ export function CreatorAppProfile({
   }, [refreshSession]);
   const accounts = socialAccounts(state.user?.profile);
   const fields = (state.user?.profile?.fields || {}) as Record<string, string>;
-  const answers = (state.user?.profile?.answers || {}) as Record<string, string[]>;
   const name = fields["Personal Information:DISPLAY NAME"] || state.user?.name || "Creator";
   const handle =
     accounts[0]?.handle ||
@@ -463,14 +462,11 @@ export function CreatorAppProfile({
   const followers = accounts.reduce((sum, account) => sum + (account.followers || 0), 0);
   const strength = profileStrength(state.user?.profile);
   const gap = nextProfileGap(state.user?.profile);
-  const tags = Array.from(
-    new Set([...(answers["Creator Category"] || []), ...(answers["Content Categories"] || [])]),
-  ).slice(0, 4);
 
   return (
-    <div className="screen creator-app-profile">
+    <div className="screen profile-screen brand-profile-screen creator-app-profile">
       <StatusBar />
-      <header className="creator-profile-hero">
+      <header className="profile-top brand-profile-hero">
         {onBack ? (
           <button
             className="round-button profile-back"
@@ -482,42 +478,35 @@ export function CreatorAppProfile({
           </button>
         ) : null}
         <button
-          className="round-button profile-bell"
+          className="round-button"
           type="button"
           aria-label="Notifications"
           onClick={onNotifications}
         >
           <Icon name="bell" size={18} />
         </button>
-        <div className="creator-profile-image">
-          {avatar ? <img src={avatar} alt={name} /> : <Icon name="user" size={28} />}
-          {state.user?.emailVerified && (
-            <span>
-              <Icon name="check" size={10} />
-            </span>
-          )}
+        <div className="profile-photo">
+          {avatar ? <img src={avatar} alt={name} /> : <span>{name.slice(0, 1)}</span>}
         </div>
         <h1>{name}</h1>
         <p>
-          {handle}
-          <i>·</i>
-          {city}
+          {handle || "Creator account"}
+          {city ? ` · ${city}` : ""}
         </p>
-        <div className="creator-profile-tags">
-          {(tags.length ? tags : ["Creator"]).map((tag) => (
-            <span key={tag}>{tag}</span>
-          ))}
-        </div>
+        <span className="verified-account">
+          <Icon name="shield" size={13} />
+          {state.user?.emailVerified ? "Creator verified" : "Complete verification"}
+        </span>
         <button
           type="button"
-          className="edit-creator-profile"
+          className="brand-profile-edit"
           onClick={() => onOpenPage?.("Public profile")}
         >
-          View public profile
+          Edit public profile
         </button>
       </header>
 
-      <div className="creator-profile-stats">
+      <div className="profile-numbers brand-profile-stats">
         <div>
           <strong>{formatSocialCount(followers)}</strong>
           <span>Followers</span>
@@ -532,34 +521,22 @@ export function CreatorAppProfile({
         </div>
       </div>
 
-      <button
-        type="button"
-        className="profile-strength-card as-button"
-        onClick={() => onOpenPage?.(gap)}
-      >
-        <span>PROFILE COMPLETION</span>
-        <div>
-          <i style={{ width: `${strength}%` }} />
-        </div>
-        <p>
-          <strong>{strength}% complete</strong>
-          <small>{strength === 100 ? "Profile looks complete" : `Next: ${gap}`}</small>
-        </p>
-      </button>
-
-      <ConnectedAccounts
-        social={state.user?.profile?.social}
-        onManage={() => onOpenPage?.("Social accounts")}
-      />
-
-      <section className="profile-section-card">
-        <header className="profile-section-head">
+      <section className="brand-profile-section">
+        <header className="brand-profile-section-head">
           <div>
-            <small>ACCOUNT</small>
-            <strong>Manage profile</strong>
+            <small>WORKSPACE</small>
+            <strong>Creator profile</strong>
           </div>
         </header>
-        <div className="creator-profile-menu flat">
+        <div className="profile-menu brand-profile-menu">
+          <button type="button" onClick={() => onOpenPage?.(gap)}>
+            <span>
+              <Icon name="trending" size={17} />
+            </span>
+            <strong>Profile completion</strong>
+            <b>{strength}%</b>
+            <Icon name="chevron" size={15} />
+          </button>
           {(
             [
               ["Public profile", "user"],
@@ -568,6 +545,35 @@ export function CreatorAppProfile({
               ["Pricing & packages", "wallet"],
               ["Availability", "calendar"],
               ["Verification", "shield"],
+            ] as const
+          ).map(([label, icon]) => (
+            <button key={label} type="button" onClick={() => onOpenPage?.(label)}>
+              <span>
+                <Icon name={icon as IconName} size={17} />
+              </span>
+              <strong>{label}</strong>
+              {label === "Verification" && state.user?.emailVerified && <b>VERIFIED</b>}
+              <Icon name="chevron" size={15} />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <ConnectedAccounts
+        social={state.user?.profile?.social}
+        onManage={() => onOpenPage?.("Social accounts")}
+      />
+
+      <section className="brand-profile-section">
+        <header className="brand-profile-section-head">
+          <div>
+            <small>ACCOUNT</small>
+            <strong>Preferences</strong>
+          </div>
+        </header>
+        <div className="profile-menu brand-profile-menu">
+          {(
+            [
               ["Settings & privacy", "filter"],
               ["Security & password", "shield"],
               ["Language & region", "pin"],
@@ -582,11 +588,10 @@ export function CreatorAppProfile({
                 <Icon name={icon as IconName} size={17} />
               </span>
               <strong>{label}</strong>
-              {label === "Verification" && state.user?.emailVerified && <b>VERIFIED</b>}
               <Icon name="chevron" size={15} />
             </button>
           ))}
-          <button type="button" className="profile-signout" onClick={resetSession}>
+          <button type="button" className="brand-profile-signout" onClick={resetSession}>
             <span>
               <Icon name="close" size={17} />
             </span>
