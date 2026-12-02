@@ -143,7 +143,7 @@ export function CreatorHomeScreen({
   const reachLabel = totalViews ? formatSocialCount(totalViews) : "—";
 
   return (
-    <div className="screen brand-v2 creator-home-screen creator-brand-home">
+    <div className="screen brand-v2 creator-home-screen creator-brand-home brand-home-enter">
       <div className="brand-market-sticky">
         <StatusBar />
         <section className="brand-market-top">
@@ -194,9 +194,9 @@ export function CreatorHomeScreen({
         <div className="brand-market-banner-copy">
           <span>CREATOR COMMAND CENTRE</span>
           <h1>
-            Turn your next
+            Be the one
             <br />
-            opportunity into impact.
+            they book next.
           </h1>
           <p>
             {istGreeting()} · Available balance · <b>₹{available.toLocaleString("en-IN")}</b>
@@ -633,6 +633,7 @@ export function CreatorBottomNav({
           key={label}
           className={active === label ? "active" : ""}
           onClick={() => onChange(label)}
+          aria-label={label === "Inbox" ? "Messages" : label}
           aria-current={active === label ? "page" : undefined}
         >
           <span className="nav-icon-wrap">

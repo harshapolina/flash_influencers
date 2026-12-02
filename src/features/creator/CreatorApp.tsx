@@ -118,6 +118,7 @@ export function CreatorApp() {
   return (
     <div className="stage">
       <div className="mobile-app creator-app">
+        <div className={`tab-switch${tab === "Home" ? " is-home" : ""}`} key={tab}>
         {tab === "Home" && (
           <CreatorHomeScreen
             onExplore={() => setTab("Opportunities")}
@@ -152,6 +153,7 @@ export function CreatorApp() {
         {tab === "Inbox" && (
           <CreatorInbox embedded onBack={() => setTab("Home")} onOpenThread={openChat} />
         )}
+        </div>
         <CreatorBottomNav active={tab} onChange={setTab} />
         <InstantBookingPopup onOpenWork={() => setTab("Work")} />
       </div>

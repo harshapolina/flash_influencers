@@ -45,6 +45,7 @@ export function BrandApp() {
   return (
     <div className="stage">
       <div className="mobile-app brand-app">
+        <div className="tab-switch" key={tab}>
         {tab === "Home" && (
           <BrandHomeV2
             onExplore={() => go("Explore")}
@@ -104,6 +105,7 @@ export function BrandApp() {
         )}
         {tab === "Inbox" && <InboxScreen onOpen={openFlow} />}
         {tab === "Profile" && <ProfileScreen onOpenFlow={openFlow} />}
+        </div>
         <BottomNav active={tab} onChange={go} />
       </div>
 
