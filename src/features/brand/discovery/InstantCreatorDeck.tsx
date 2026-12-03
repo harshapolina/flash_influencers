@@ -82,7 +82,9 @@ export function InstantCreatorDeck({
     // The card behind grows into place as this one moves away.
     stage.style.setProperty("--pull", String(Math.min(1, Math.abs(dx) / (width * 0.55))));
     stage.classList.toggle("is-animating", animate);
-    stage.dataset.lean = dx > 24 ? "right" : dx < -24 ? "left" : "";
+    // How strongly the swipe intent shows (full at ~35% of the card width).
+    stage.style.setProperty("--intent", String(Math.min(1, Math.abs(dx) / (width * 0.35))));
+    stage.dataset.lean = dx > 6 ? "right" : dx < -6 ? "left" : "";
   };
 
   const commit = () => {
@@ -93,6 +95,7 @@ export function InstantCreatorDeck({
       stage.classList.remove("is-animating");
       stage.classList.add("is-settling");
       stage.style.setProperty("--pull", "0");
+      stage.style.setProperty("--intent", "0");
       stage.dataset.lean = "";
       requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("is-settling")));
     }
@@ -134,6 +137,8 @@ export function InstantCreatorDeck({
     sheet.style.transform = `translate3d(${distance}px, 24px, 0) rotate(${direction * 16}deg)`;
     stage?.classList.add("is-animating");
     stage?.style.setProperty("--pull", "1");
+    stage?.style.setProperty("--intent", "1");
+    if (stage) stage.dataset.lean = direction === 1 ? "right" : "left";
     window.setTimeout(commit, duration);
   };
 
@@ -282,8 +287,21 @@ export function InstantCreatorDeck({
                       <i /> Available now
                     </span>
                   </div>
-                  <span className="deck3-stamp yes">REQUEST</span>
-                  <span className="deck3-stamp no">SKIP</span>
+                  {/* Swipe intent: a soft tint from the side plus a badge, both following the drag */}
+                  <span className="deck3-tint yes" aria-hidden="true" />
+                  <span className="deck3-tint no" aria-hidden="true" />
+                  <span className="deck3-intent yes" aria-hidden="true">
+                    <i>
+                      <Icon name="check" size={26} />
+                    </i>
+                    <b>Send request</b>
+                  </span>
+                  <span className="deck3-intent no" aria-hidden="true">
+                    <i>
+                      <Icon name="close" size={24} />
+                    </i>
+                    <b>Skip</b>
+                  </span>
                   <div className="deck3-info">
                     <span className="deck3-chip">
                       <Icon name="pin" size={12} /> {current.city} · {current.distance}

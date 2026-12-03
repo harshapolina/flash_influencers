@@ -127,6 +127,8 @@ export const api = {
       body: JSON.stringify({ email, code }),
     }),
   me: () => request<{ user: ApiUser }>("/auth/me"),
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    request<{ changed: boolean }>("/auth/me/password", { method: "POST", body: JSON.stringify(body) }),
   saveOnboardingProgress: (body: Record<string, unknown>) =>
     request<{ user: ApiUser }>("/onboarding/progress", {
       method: "PATCH",

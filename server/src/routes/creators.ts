@@ -187,26 +187,16 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
     }
     const byMatchThenDistance = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
       b.match - a.match || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9);
-    let matched = scored
+    // The brand's radius is a hard limit. Creators without a known location can't be
+    // shown to be inside it, so they're left out when we know where the brand is.
+    // If nobody is inside, the client offers "schedule" or "increase radius" instead.
+    const matched = scored
       .filter((c) => {
         if (!center) return true;
-        // Keep Instant creators with unknown coords; only drop known far ones.
-        if (c.distanceKm === null) return mode === "instant";
-        return c.distanceKm <= q.radiusKm;
+        return c.distanceKm !== null && c.distanceKm <= q.radiusKm;
       })
       .sort(byMatchThenDistance);
-
-    let radiusExpanded = false;
-    // Instant: if nobody is inside the preferred radius, still show the nearest live creators.
-    if (mode === "instant" && center && matched.length === 0 && scored.length > 0) {
-      radiusExpanded = true;
-      matched = [...scored]
-        .sort(
-          (a, b) =>
-            (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9) || b.match - a.match,
-        )
-        .slice(0, Math.max(q.count, 5));
-    }
+    const radiusExpanded = false;
 
     const replies = matched
       .map((c) => c.replyMinutes)

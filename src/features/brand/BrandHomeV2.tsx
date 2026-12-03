@@ -1034,6 +1034,9 @@ export function BrandHomeV2({
             (day) => !(searchMode === "schedule" && day.iso === scheduledDay),
           )}
           onSchedule={(iso) => lastPrefs && runMatch(lastPrefs, { mode: "schedule", date: iso })}
+          onWidenRadius={(km) =>
+            lastPrefs && runMatch({ ...lastPrefs, radiusKm: km }, { mode: searchMode, date: scheduledDay })
+          }
           result={matchResult}
           error={matchError}
           radiusKm={matchRadius}
