@@ -4,10 +4,11 @@ import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
-import { distanceKm, formatAccuracy, formatDistance, locatePrecisely } from "../../lib/location";
+import { formatDistance } from "../../lib/location";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import type { Booking, BookingStatus } from "../../types";
 import { DemoCheckout } from "./DemoCheckout";
+import { isRemoteBooking, ShootPanel, ShootSpot } from "./ShootPanel";
 import "./bookings.css";
 
 type Role = "brand" | "creator";
@@ -26,10 +27,19 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   refunded: "Refunded",
 };
 
-const STEPS: { key: string; label: string; done: (b: Booking) => boolean }[] = [
+type Step = { key: string; label: string; done: (b: Booking) => boolean };
+const confirmed = (b: Booking) => Boolean(b.acceptedAt) || ["accepted", "in_progress", "delivered", "completed"].includes(b.status);
+/** On-site: start codes → end codes → paid. Remote: content is delivered and reviewed instead. */
+const ONSITE_STEPS: Step[] = [
   { key: "req", label: "Requested", done: () => true },
-  { key: "ok", label: "Confirmed", done: (b) => Boolean(b.acceptedAt) || ["accepted", "in_progress", "delivered", "completed"].includes(b.status) },
-  { key: "shoot", label: "Shoot", done: (b) => Boolean(b.startedAt) },
+  { key: "ok", label: "Accepted", done: confirmed },
+  { key: "shoot", label: "Started", done: (b) => Boolean(b.startedAt) },
+  { key: "paid", label: "Ended & paid", done: (b) => b.status === "completed" },
+];
+const REMOTE_STEPS: Step[] = [
+  { key: "req", label: "Requested", done: () => true },
+  { key: "ok", label: "Accepted", done: confirmed },
+  { key: "shoot", label: "Started", done: (b) => Boolean(b.startedAt) },
   { key: "review", label: "Review", done: (b) => Boolean(b.deliveredAt) },
   { key: "paid", label: "Paid", done: (b) => b.status === "completed" },
 ];
@@ -68,9 +78,6 @@ export function BookingDetailSheet({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
-  const [otp, setOtp] = useState<{ code: string; expiresAt: string } | null>(null);
-  const [otpInput, setOtpInput] = useState("");
-  const [gpsNote, setGpsNote] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -122,23 +129,19 @@ export function BookingDetailSheet({
   const closed = CLOSED.includes(b.status);
   const peer = role === "brand" ? b.creatorName || "Creator" : b.brandName || "Brand";
   const revisionsLeft = (b.revisionsIncluded ?? 1) - (b.revisionsUsed ?? 0);
-
-  const checkIn = async () => {
-    setBusy("checkin");
-    setError("");
-    setGpsNote("Getting a precise GPS fix…");
-    try {
-      const fix = await locatePrecisely((f) => setGpsNote(`GPS ${formatAccuracy(f.accuracy)} — improving…`), { targetM: 25, maxWaitMs: 12000 })
-        .promise;
-      setGpsNote(
-        b.geo ? `You're ${formatDistance(distanceKm(fix, b.geo))} from the shoot pin (${formatAccuracy(fix.accuracy)})` : "",
-      );
-      await run("checkin", () => api.bookingAction(b.id, "check-in", fix), "Checked in — ask the brand for the start OTP.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't get your location");
-      setBusy("");
-    }
-  };
+  const remote = isRemoteBooking(b);
+  const steps = remote ? REMOTE_STEPS : ONSITE_STEPS;
+  const shoot = (
+    <ShootPanel
+      bookingId={b.id}
+      booking={b}
+      role={role}
+      onBooking={(nb) => {
+        setB(nb);
+        onChanged?.(nb);
+      }}
+    />
+  );
 
   // ── what each side should do next ──
   let next: React.ReactNode = null;
@@ -161,27 +164,20 @@ export function BookingDetailSheet({
         </NextCard>
       );
     else if (b.status === "accepted")
-      next = b.checkIn || !b.geo ? (
-        <NextCard tone="act" title={b.otpIssued ? "Enter the start OTP" : "Waiting for the start OTP"}
-          body={b.otpIssued ? `${peer} has your 6-digit code. It expires in ${hoursLeft(b.startOtpExpiresAt)}.` : `Ask ${peer} to generate the code once you're together.`}>
-          <div className="ob-otp-entry">
-            <input inputMode="numeric" maxLength={6} placeholder="••••••" value={otpInput}
-              onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))} aria-label="Start OTP" />
-            <button className="apply-button" type="button" disabled={otpInput.length < 6 || !!busy}
-              onClick={() => run("otp", () => api.verifyBookingStart(b.id, otpInput), "Shoot started!").then(() => setOtpInput(""))}>
-              {busy === "otp" ? "Checking…" : "Start shoot"}
-            </button>
-          </div>
+      next = remote ? (
+        <NextCard tone="act" title="You're booked" body={`Swap start codes with ${peer} (on a call is fine) to begin.`}>
+          {shoot}
         </NextCard>
       ) : (
-        <NextCard tone="act" title="Check in when you arrive" body={`Your GPS must be within 150 m of the shoot pin: ${b.location}.`}>
-          <button className="apply-button" type="button" disabled={!!busy} onClick={checkIn}>
-            {busy === "checkin" ? "Locating…" : "I've arrived — check in"}
-          </button>
-          {gpsNote && <p className="ob-small">{gpsNote}</p>}
-          <a className="ob-link" href={`https://www.google.com/maps/dir/?api=1&destination=${b.geo.lat},${b.geo.lon}`} target="_blank" rel="noreferrer">
-            Get directions
-          </a>
+        <NextCard tone="act" title={`Go to ${peer}'s location`} body="When you meet, swap start codes — the shoot starts once both match.">
+          <ShootSpot booking={b} role="creator" />
+          {shoot}
+        </NextCard>
+      );
+    else if (b.status === "in_progress" && !remote)
+      next = (
+        <NextCard tone="act" title="Shoot in progress" body={`Done shooting? Swap end codes with ${peer} to get paid.`}>
+          {shoot}
         </NextCard>
       );
     else if (b.status === "in_progress")
@@ -211,37 +207,19 @@ export function BookingDetailSheet({
         <NextCard tone="wait" title={`Waiting for ${peer}`} body={`Your ${inr(m?.held)} token is held safely. If ${peer} doesn't respond in ${hoursLeft(b.expiresAt)}, it's refunded in full.`} />
       );
     else if (b.status === "accepted")
-      next = b.geo && !b.checkIn ? (
-        <NextCard tone="wait" title={`Waiting for ${peer} to arrive`} body="The start OTP unlocks once their GPS confirms they're at the shoot spot." />
-      ) : (
-        <NextCard tone="act" title={otp ? "Share this code in person" : `${peer} is ready to start`}
-          body={otp ? `Valid until ${when(otp.expiresAt)}. Only share it face to face.` : b.checkIn ? `Checked in ${formatDistance((b.checkIn.distanceM || 0) / 1000)} from the pin.` : "Generate the start OTP when you're together."}>
-          {otp ? (
-            <div className="ob-otp-code" aria-label={`Start code ${otp.code}`}>
-              {otp.code.split("").map((d, i) => <span key={i}>{d}</span>)}
-            </div>
-          ) : (
-            <button className="apply-button" type="button" disabled={!!busy}
-              onClick={async () => {
-                setBusy("otp");
-                setError("");
-                try {
-                  const data = await api.issueBookingStartOtp(b.id);
-                  setOtp({ code: data.code, expiresAt: data.expiresAt });
-                  setB(data.booking);
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Could not generate OTP");
-                } finally {
-                  setBusy("");
-                }
-              }}>
-              {busy === "otp" ? "Generating…" : "Generate start OTP"}
-            </button>
-          )}
+      next = (
+        <NextCard tone="act" title={`${peer} is booked`} body={remote ? "Swap start codes to begin." : `${peer} can see your location now. Swap start codes when you meet.`}>
+          {shoot}
         </NextCard>
       );
     else if (b.status === "in_progress")
-      next = <NextCard tone="wait" title="Shoot in progress" body={`${peer} will submit the content here for your review.`} />;
+      next = remote ? (
+        <NextCard tone="wait" title="Shoot in progress" body={`${peer} will submit the content here for your review.`} />
+      ) : (
+        <NextCard tone="act" title="Shoot in progress" body={`When it's done, swap end codes with ${peer}. The ${inr(m?.balanceDue)} balance is charged automatically.`}>
+          {shoot}
+        </NextCard>
+      );
     else if (b.status === "delivered")
       next = (
         <NextCard tone="act" title="Review the content" body={`Approve to pay the ${inr(m?.balanceDue)} balance. Auto-approves in ${hoursLeft(b.autoApproveAt)}.`}>
@@ -261,7 +239,7 @@ export function BookingDetailSheet({
       );
     else if (b.status === "completed")
       next = (
-        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : `You paid ${inr(m?.paid)} in total.`}>
+        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : `You paid ${inr(m?.paid)} in total${b.handshake?.phase === "end" ? " — balance charged when the shoot ended" : ""}.`}>
           <div className="ob-stars" role="radiogroup" aria-label="Rate the creator">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" aria-label={`${n} stars`} className={(b.rating ?? 0) >= n ? "on" : ""}
@@ -310,7 +288,7 @@ export function BookingDetailSheet({
 
         {!["rejected", "declined", "expired", "cancelled", "refunded"].includes(b.status) && (
           <ol className="ob-steps" aria-label="Progress">
-            {STEPS.map((s) => (
+            {steps.map((s) => (
               <li key={s.key} className={s.done(b) ? "done" : ""}>
                 <i>{s.done(b) ? <Icon name="check" size={10} /> : null}</i>
                 <span>{s.label}</span>
@@ -357,8 +335,7 @@ export function BookingDetailSheet({
 
         <section className="ob-card">
           <Line label="When" value={`${b.date}${b.time ? ` · ${b.time}` : ""}`} />
-          <Line label="Where" value={b.location} />
-          {b.geo && <Line label="Shoot pin" value={`${b.geo.lat.toFixed(5)}, ${b.geo.lon.toFixed(5)}`} />}
+          <Line label="Where" value={b.locationHidden ? `${b.location} · exact spot after you accept` : b.location} />
           {b.checkIn && <Line label="Checked in" value={`${when(b.checkIn.at)} · ${formatDistance((b.checkIn.distanceM || 0) / 1000)} from pin`} />}
           {b.brief && <Line label="Brief" value={b.brief} />}
           {(b.offers?.length ?? 0) > 0 && (

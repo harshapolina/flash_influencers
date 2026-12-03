@@ -59,7 +59,7 @@ Statuses: `Not started` · `In progress` · `Partial` · `Awaiting config` · `A
 |---------|--------|----------|
 | Booking escrow (demo payments) | Completed | 20% token at request, balance on approval, auto-approve 72h, tiered fees, refunds, cancellation rules, disputes — `server/src/services/escrow.ts` (26 tests) |
 | Razorpay / payments | Not started | Gateway keys — swap `DemoCheckout` for Razorpay Checkout |
-| Start OTP (in-app) | Completed | Brand generates → creator verifies → `in_progress` |
+| Two-way start / end codes | Completed | Each side reads its own 6-digit code and types the other's. Both start codes → shoot starts; both end codes → shoot ends, balance charged, creator paid. Brand location revealed to the creator only after accepting |
 | Precise location + GPS check-in | Completed | High-accuracy GPS / street search, 1–100 km radius with 1–25 km chips, creator checks in within 150 m of the shoot pin before OTP |
 | Live GPS tracking | Not started | Maps + FCM |
 | Collaboration timer | Not started | |

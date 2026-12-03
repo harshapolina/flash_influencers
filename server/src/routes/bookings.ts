@@ -1,5 +1,4 @@
 import { Router, type Response } from "express";
-import { randomInt } from "node:crypto";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { store } from "../db/store.js";
@@ -13,20 +12,26 @@ import {
 import * as escrow from "../services/escrow.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { ensurePairThread } from "../services/threads.js";
-import { hashOtp } from "../utils/crypto.js";
 import { fail, ok } from "../utils/http.js";
 
 export const bookingsRouter = Router();
 
 bookingsRouter.use(requireAuth);
 
-const MAX_OTP_ATTEMPTS = 5;
-
-/** What clients see: no OTP secrets, plus the computed money breakdown. */
-function present(b: Booking) {
-  const { startOtpHash, otpAttempts: _attempts, ...rest } = b;
+/**
+ * What one side sees: only its own shoot code, the money breakdown, and — for a creator who hasn't
+ * accepted yet — just the area, not the brand's street or pin.
+ */
+function present(b: Booking, role: Role) {
+  const { startOtpHash: _hash, startOtpExpiresAt: _exp, otpAttempts: _attempts, handshake, ...rest } = b;
   delete (rest as { _id?: unknown })._id;
-  return { ...rest, otpIssued: Boolean(startOtpHash), money: escrow.moneyOf(b) };
+  const locationHidden = role === "creator" && !b.acceptedAt;
+  return {
+    ...rest,
+    ...(locationHidden ? { location: b.locationArea || escrow.areaOf(b.location), geo: undefined, locationHidden } : {}),
+    handshake: handshake ? escrow.viewHandshake(handshake, role) : undefined,
+    money: escrow.moneyOf(b),
+  };
 }
 
 function sendError(res: Response, error: unknown) {
@@ -68,7 +73,7 @@ async function withTimeRules(b: Booking) {
       work: { status: "Expired", progress: 100, bucket: "completed", needsAccept: false },
     });
   }
-  if (saved.status === "completed") await onCompleted(saved, true);
+  if (saved.status === "completed") await onCompleted(saved, "auto");
   return saved;
 }
 
@@ -133,7 +138,7 @@ async function announce(
   }
 }
 
-async function onCompleted(b: Booking, auto = false) {
+async function onCompleted(b: Booking, how: "approved" | "auto" | "shoot" = "approved") {
   const m = escrow.moneyOf(b);
   const creator = await store.findCreator(b.creatorId);
   const creatorUserId = b.creatorUserId || creator?.userId;
@@ -150,9 +155,12 @@ async function onCompleted(b: Booking, auto = false) {
     });
   }
   await announce(b, {
-    brand: auto
-      ? `72 hours passed — content auto-approved and balance ${escrow.formatInr(m.balance)} charged.`
-      : `You approved ${b.deliverable}. Balance paid, booking complete.`,
+    brand:
+      how === "auto"
+        ? `72 hours passed — content auto-approved and balance ${escrow.formatInr(m.balance)} charged.`
+        : how === "shoot"
+          ? `Shoot complete. ${escrow.formatInr(m.balance)} balance charged — booking closed.`
+          : `You approved ${b.deliverable}. Balance paid, booking complete.`,
     creator: `${escrow.formatInr(m.payout)} released to you for ${b.deliverable}.`,
     work: { status: "Paid", progress: 100, bucket: "completed", needsAccept: false },
   });
@@ -162,7 +170,7 @@ bookingsRouter.get("/", async (req: AuthedRequest, res) => {
   try {
     const bookings = await bookingsForUser(req.user!.id, req.user!.role);
     const fresh = await Promise.all(bookings.map(withTimeRules));
-    return ok(res, { bookings: fresh.map(present) });
+    return ok(res, { bookings: fresh.map((b) => present(b, req.user!.role)) });
   } catch (error) {
     return fail(res, error);
   }
@@ -190,7 +198,7 @@ bookingsRouter.get("/:id", async (req: AuthedRequest, res) => {
   try {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
-    return ok(res, { booking: present(a.booking) });
+    return ok(res, { booking: present(a.booking, req.user!.role) });
   } catch (error) {
     return fail(res, error);
   }
@@ -259,6 +267,7 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
       date: dateIso,
       time: body.time,
       location: body.location,
+      locationArea: escrow.areaOf(body.location),
       geo: body.geo,
       bookingType: body.bookingType,
       brief: body.brief?.trim() || undefined,
@@ -315,12 +324,12 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
         mode: body.bookingType === "instant" ? "instant" : "schedule",
         needsAccept: true,
         pay: escrow.formatInr(m.payout),
-        location: body.location,
+        location: escrow.areaOf(body.location),
         brief: body.brief,
       });
     }
 
-    return ok(res, { booking: present(booking) }, 201);
+    return ok(res, { booking: present(booking, req.user!.role) }, 201);
   } catch (error) {
     return sendError(res, error);
   }
@@ -352,7 +361,7 @@ bookingsRouter.post("/:id/open-chat", async (req: AuthedRequest, res) => {
         ...(role === "creator" ? { creatorUserId: req.user!.id } : {}),
       })) || { ...booking, threadId };
 
-    return ok(res, { threadId, booking: present(updated) });
+    return ok(res, { threadId, booking: present(updated, req.user!.role) });
   } catch (error) {
     return fail(res, error);
   }
@@ -377,7 +386,7 @@ bookingsRouter.post("/:id/offer", async (req: AuthedRequest, res) => {
       },
       a.role === "brand" ? "creator" : "brand",
     );
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -399,9 +408,10 @@ bookingsRouter.post("/:id/offer/accept", async (req: AuthedRequest, res) => {
         bucket: "active",
         needsAccept: false,
         pay: escrow.formatInr(escrow.moneyOf(saved).payout),
+        location: saved.location,
       },
     });
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -431,85 +441,66 @@ bookingsRouter.post("/:id/check-in", async (req: AuthedRequest, res) => {
       },
       "brand",
     );
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
 });
 
-bookingsRouter.post("/:id/start-otp", async (req: AuthedRequest, res) => {
+/** One side types the code the other read out. Both start codes → shoot starts; both end codes → shoot closes and the balance is charged. */
+bookingsRouter.post("/:id/handshake", async (req: AuthedRequest, res) => {
   try {
-    if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
+    const body = z.object({ code: z.string().min(4).max(12) }).parse(req.body);
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
-    escrow.requireReadyForOtp(a.booking);
-    const code = String(randomInt(100000, 999999));
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    const updated = await store.updateBooking(a.booking.id, {
-      startOtpHash: hashOtp(code),
-      startOtpExpiresAt: expiresAt,
-      otpAttempts: 0,
-    });
-    if (!updated) return fail(res, new Error("Unable to issue start OTP"), 500);
-    await announce(
-      updated,
-      {
-        brand: `Start OTP generated for ${updated.deliverable}. Share it with the creator in person.`,
-        creator: "The brand generated your start OTP — ask them for it.",
-      },
-      "creator",
-    );
-    return ok(res, { booking: present(updated), code, expiresAt });
-  } catch (error) {
-    return sendError(res, error);
-  }
-});
-
-bookingsRouter.post("/:id/verify-start", async (req: AuthedRequest, res) => {
-  try {
-    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
-    const body = z.object({ code: z.string().min(4).max(8) }).parse(req.body);
-    const a = await access(req, req.params.id);
-    if ("error" in a) return fail(res, new Error(a.error), a.status);
-    const booking = a.booking;
-    if (booking.status !== "accepted") return fail(res, new Error("Booking is not ready to start"), 400);
-    if (!booking.startOtpHash || !booking.startOtpExpiresAt) {
-      return fail(res, new Error("Brand has not generated a start OTP yet"), 400);
-    }
-    if (new Date(booking.startOtpExpiresAt).getTime() < Date.now()) {
-      return fail(res, new Error("Start OTP expired — ask the brand to generate a new one"), 400);
-    }
-    if (hashOtp(body.code.trim()) !== booking.startOtpHash) {
-      const attempts = (booking.otpAttempts ?? 0) + 1;
-      const locked = attempts >= MAX_OTP_ATTEMPTS;
-      await store.updateBooking(booking.id, {
-        otpAttempts: attempts,
-        ...(locked ? { startOtpHash: undefined, startOtpExpiresAt: undefined } : {}),
-      });
+    const before = a.booking;
+    const result = escrow.verifyHandshake(before, a.role, body.code, Date.now());
+    const saved = await save(before, result.booking);
+    if (!result.matched) {
       return fail(
         res,
         new Error(
-          locked
-            ? "Too many wrong codes — ask the brand to generate a new OTP"
-            : `Invalid start OTP · ${MAX_OTP_ATTEMPTS - attempts} tries left`,
+          result.attemptsLeft > 0
+            ? `That code doesn't match · ${result.attemptsLeft} ${result.attemptsLeft === 1 ? "try" : "tries"} left`
+            : `Too many wrong codes. Ask ${a.role === "brand" ? "the creator" : "the brand"} to refresh their code.`,
         ),
         400,
       );
     }
-    const updated = await store.updateBooking(booking.id, {
-      status: "in_progress",
-      startedAt: new Date().toISOString(),
-      startOtpHash: undefined,
-      startOtpExpiresAt: undefined,
-      otpAttempts: undefined,
-    });
-    if (!updated) return fail(res, new Error("Unable to start booking"), 500);
-    await announce(updated, {
-      brand: `${updated.creatorName || "Creator"} started the shoot for ${updated.deliverable}.`,
-      creator: "Shoot started. Submit your content when it's ready.",
-      work: { status: "In progress", progress: 60, bucket: "active" },
-    });
-    return ok(res, { booking: present(updated) });
+    const creator = saved.creatorName || "The creator";
+    const brand = saved.brandName || "The brand";
+    if (before.status === "accepted" && saved.status === "in_progress") {
+      await announce(saved, {
+        brand: `Both start codes matched — the shoot with ${creator} has started.`,
+        creator: `Both start codes matched — the shoot for ${brand} has started.`,
+        work: { status: "Shoot in progress", progress: 60, bucket: "active" },
+      });
+    } else if (saved.status === "completed" && before.status !== "completed") {
+      await onCompleted(saved, "shoot");
+    } else {
+      const phase = saved.handshake?.phase === "end" ? "end" : "start";
+      await announce(
+        saved,
+        {
+          brand: a.role === "brand" ? `You entered ${creator}'s ${phase} code.` : `${creator} entered your ${phase} code — now enter theirs.`,
+          creator: a.role === "creator" ? `You entered ${brand}'s ${phase} code.` : `${brand} entered your ${phase} code — now enter theirs.`,
+        },
+        a.role === "brand" ? "creator" : "brand",
+      );
+    }
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+/** New code for the caller (when the other side ran out of tries). */
+bookingsRouter.post("/:id/handshake/refresh", async (req: AuthedRequest, res) => {
+  try {
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const saved = await save(a.booking, escrow.refreshHandshakeCode(a.booking, a.role, Date.now()));
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -536,7 +527,7 @@ bookingsRouter.post("/:id/deliver", async (req: AuthedRequest, res) => {
       },
       "brand",
     );
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -558,7 +549,7 @@ bookingsRouter.post("/:id/revision", async (req: AuthedRequest, res) => {
       },
       "creator",
     );
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -571,7 +562,7 @@ bookingsRouter.post("/:id/approve", async (req: AuthedRequest, res) => {
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     const saved = await save(a.booking, escrow.approve(a.booking, Date.now()));
     await onCompleted(saved);
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -585,7 +576,7 @@ bookingsRouter.post("/:id/rate", async (req: AuthedRequest, res) => {
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     if (a.booking.status !== "completed") return fail(res, new Error("Rate after the booking completes"));
     const saved = await save(a.booking, { ...a.booking, rating: body.rating });
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -618,7 +609,7 @@ bookingsRouter.post("/:id/cancel", async (req: AuthedRequest, res) => {
         (m.paidOut > 0 ? ` ${escrow.formatInr(m.paidOut)} late-cancellation fee paid to you.` : ""),
       work: { status: "Cancelled", progress: 100, bucket: "completed", needsAccept: false },
     });
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -632,7 +623,7 @@ bookingsRouter.post("/:id/dispute", async (req: AuthedRequest, res) => {
     const saved = await save(a.booking, escrow.openDispute(a.booking, a.role, body.reason, Date.now()));
     const text = "Issue raised — payment is frozen while Orbitly support reviews it (usually within 24h).";
     await announce(saved, { brand: text, creator: text, work: { status: "Under review" } });
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -652,7 +643,7 @@ bookingsRouter.post("/:id/resolve", async (req: AuthedRequest, res) => {
         creator: "Support reviewed the issue and refunded the brand.",
         work: { status: "Refunded", progress: 100, bucket: "completed" },
       });
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }
@@ -678,7 +669,7 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
     if (body.status === "completed") {
       const saved = await save(booking, escrow.approve(booking, now));
       await onCompleted(saved);
-      return ok(res, { booking: present(saved) });
+      return ok(res, { booking: present(saved, req.user!.role) });
     }
 
     const next = body.status === "accepted" ? escrow.accept(booking, now) : escrow.decline(booking, now);
@@ -725,15 +716,15 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
           : `${booking.creatorName || "Creator"} declined. Your ${escrow.formatInr(m.refunded)} token is refunded.`,
       creator:
         body.status === "accepted"
-          ? `You accepted ${booking.brandName || "Brand"}'s ${typeLabel} booking.`
+          ? `You accepted ${booking.brandName || "Brand"}'s ${typeLabel} booking. Shoot spot: ${saved.location}.`
           : `You declined ${booking.brandName || "Brand"}'s ${typeLabel} booking.`,
       work:
         body.status === "accepted"
-          ? { status: "Confirmed", progress: 35, bucket: "active", threadId, needsAccept: false }
+          ? { status: "Confirmed", progress: 35, bucket: "active", threadId, needsAccept: false, location: saved.location }
           : { status: "Declined", progress: 100, bucket: "completed", threadId, needsAccept: false },
     });
 
-    return ok(res, { booking: present(saved) });
+    return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
   }

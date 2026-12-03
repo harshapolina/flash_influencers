@@ -5,8 +5,9 @@
 //   The balance is paid when the brand approves the delivered content (or auto-approved after 72h).
 //   The platform keeps the brand fee + the creator commission, both taken from what it already holds,
 //   so paying the creator outside the app saves nobody money.
+import { randomInt } from "node:crypto";
 import { nanoid } from "nanoid";
-import type { Booking, BookingOffer, BookingPayment, Role } from "../db/types.js";
+import type { Booking, BookingOffer, BookingPayment, Handshake, Role } from "../db/types.js";
 
 export const TOKEN_RATE = 0.2;
 export const REVISIONS_INCLUDED = 1;
@@ -15,6 +16,7 @@ export const HOUR = 60 * 60 * 1000;
 export const AUTO_APPROVE_MS = 72 * HOUR;
 export const RESPONSE_WINDOW_MS = { instant: 15 * 60 * 1000, scheduled: 24 * HOUR } as const;
 export const MIN_OFFER_RATE = 0.5;
+export const HANDSHAKE_MAX_ATTEMPTS = 5;
 
 export class EscrowError extends Error {
   status = 400;
@@ -143,6 +145,7 @@ export function acceptOffer(b: Booking, by: Role, now: number): Booking {
     offers: (b.offers || []).map((o) => (o.id === offer!.id ? { ...o, status: "accepted" as const } : o)),
     status: "accepted",
     acceptedAt: new Date(now).toISOString(),
+    handshake: newHandshake("start", now),
   };
 }
 
@@ -152,7 +155,7 @@ export function accept(b: Booking, now: number): Booking {
   if (b.status !== "pending") deny("Booking already reviewed");
   if (openOffer(b)?.by === "creator") deny("You have a counter-offer out — wait for the brand to respond");
   const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "accepted" as const } : o));
-  return { ...b, offers, status: "accepted", acceptedAt: new Date(now).toISOString() };
+  return { ...b, offers, status: "accepted", acceptedAt: new Date(now).toISOString(), handshake: newHandshake("start", now) };
 }
 
 const refundAll = (b: Booking, label: string, now: number): BookingPayment[] => {
@@ -201,9 +204,92 @@ export function checkIn(b: Booking, fix: { lat: number; lon: number; accuracy: n
   return { ...b, checkIn: { at: new Date(now).toISOString(), ...fix, distanceM: d } };
 }
 
-export function requireReadyForOtp(b: Booking) {
-  if (b.status !== "accepted") deny("Start OTP is only for accepted bookings");
-  if (b.geo && !b.checkIn) deny("The creator hasn't checked in at the shoot location yet");
+// ── two-way shoot codes ──────────────────────────────
+//
+// Start: the creator reads their code to the brand, the brand types it in; the brand reads theirs to the
+// creator, the creator types it in. When both match the shoot starts and fresh end codes are issued.
+// End: the same swap closes the shoot, charges the brand's balance and pays the creator.
+
+const otherSide = (r: Role): Role => (r === "brand" ? "creator" : "brand");
+const shootCode = () => String(randomInt(100000, 1000000));
+
+export function newHandshake(phase: Handshake["phase"], now: number): Handshake {
+  const brand = shootCode();
+  let creator = shootCode();
+  while (creator === brand) creator = shootCode();
+  return { phase, codes: { brand, creator }, enteredBy: {}, attempts: { brand: 0, creator: 0 }, issuedAt: new Date(now).toISOString() };
+}
+
+/** Makes sure an accepted booking has start codes and a started one has end codes. */
+export function ensureHandshake(b: Booking, now: number): Booking {
+  if (b.status === "accepted" && b.handshake?.phase !== "start") return { ...b, handshake: newHandshake("start", now) };
+  if (b.status === "in_progress" && b.handshake?.phase !== "end") return { ...b, handshake: newHandshake("end", now) };
+  return b;
+}
+
+/** What one side may see: its own code and who has entered what — never the other side's code. */
+export function viewHandshake(h: Handshake, role: Role) {
+  return {
+    phase: h.phase,
+    myCode: h.codes[role],
+    iEntered: Boolean(h.enteredBy[role]),
+    theyEntered: Boolean(h.enteredBy[otherSide(role)]),
+    attemptsLeft: Math.max(0, HANDSHAKE_MAX_ATTEMPTS - h.attempts[role]),
+  };
+}
+
+/**
+ * `role` types the code the other side read out. Wrong codes count against a 5-try limit and come back
+ * with `matched: false` so the caller can persist the attempt.
+ */
+export function verifyHandshake(b: Booking, role: Role, code: string, now: number) {
+  const ready = ensureHandshake(b, now);
+  const h = ready.handshake;
+  const live = h && ((h.phase === "start" && ready.status === "accepted") || (h.phase === "end" && ready.status === "in_progress"));
+  if (!h || !live) deny("There's no shoot code to enter right now");
+  const other = otherSide(role);
+  const who = other === "brand" ? "the brand" : "the creator";
+  if (h!.enteredBy[role]) return { booking: ready, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
+  if (h!.attempts[role] >= HANDSHAKE_MAX_ATTEMPTS) deny(`Too many wrong codes. Ask ${who} to refresh their code.`);
+  if (code.replace(/\D/g, "") !== h!.codes[other]) {
+    const attempts = { ...h!.attempts, [role]: h!.attempts[role] + 1 };
+    return {
+      booking: { ...ready, handshake: { ...h!, attempts } },
+      matched: false,
+      attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - attempts[role],
+    };
+  }
+  const at = new Date(now).toISOString();
+  const enteredBy = { ...h!.enteredBy, [role]: at };
+  let next: Booking = { ...ready, handshake: { ...h!, enteredBy } };
+  if (enteredBy.brand && enteredBy.creator) {
+    next =
+      h!.phase === "start"
+        ? { ...next, status: "in_progress", startedAt: at, handshake: newHandshake("end", now) }
+        : approve(next, now, false, "Balance charged when the shoot ended");
+  }
+  return { booking: next, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
+}
+
+/** Issues a new code for `role` (e.g. after the other side used up their tries). */
+export function refreshHandshakeCode(b: Booking, role: Role, now: number): Booking {
+  const ready = ensureHandshake(b, now);
+  const h = ready.handshake;
+  if (!h || !["accepted", "in_progress"].includes(ready.status)) deny("There's no shoot code to refresh");
+  const other = otherSide(role);
+  if (h!.enteredBy[other]) deny("Your code was already confirmed");
+  let code = shootCode();
+  while (code === h!.codes[other]) code = shootCode();
+  return {
+    ...ready,
+    handshake: { ...h!, codes: { ...h!.codes, [role]: code }, attempts: { ...h!.attempts, [other]: 0 } },
+  };
+}
+
+/** "Bandra West, Mumbai" → "Mumbai": what the creator sees before accepting. */
+export function areaOf(location: string) {
+  const parts = location.split(",").map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : location.trim();
 }
 
 // ── delivery & approval ──────────────────────────────
@@ -236,12 +322,14 @@ export function requestRevision(b: Booking, note: string, now: number): Booking 
 }
 
 /** Brand approves → balance charged (demo), creator paid the fee minus commission. */
-export function approve(b: Booking, now: number, auto = false): Booking {
+export function approve(b: Booking, now: number, auto = false, balanceLabel?: string): Booking {
   if (b.status !== "delivered" && !(b.status === "in_progress" && !auto)) deny("Nothing to approve yet");
   const m = moneyOf(b);
   const payments = [...(b.payments || [])];
   if (m.balanceDue > 0)
-    payments.push(pay("balance", m.balanceDue, auto ? "Balance auto-charged after 72h" : "Balance paid on approval", now));
+    payments.push(
+      pay("balance", m.balanceDue, balanceLabel || (auto ? "Balance auto-charged after 72h" : "Balance paid on approval"), now),
+    );
   payments.push(pay("payout", m.payout, `Creator payout (fee minus ${Math.round((b.commissionRate ?? 0) * 100)}% commission)`, now));
   return { ...b, status: "completed", payments, completedAt: new Date(now).toISOString(), autoApproved: auto || undefined };
 }
@@ -320,7 +408,7 @@ export function resolveDispute(b: Booking, outcome: "refund" | "release", now: n
 
 /** Time-based rules; call whenever bookings are read. */
 export function applyTimeRules(b: Booking, now: number): Booking {
-  return autoApproveIfDue(expireIfDue(b, now), now);
+  return ensureHandshake(autoApproveIfDue(expireIfDue(b, now), now), now);
 }
 
 // ── chat safety ──────────────────────────────────────

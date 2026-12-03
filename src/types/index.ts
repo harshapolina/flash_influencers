@@ -210,8 +210,10 @@ export type Booking = {
   acceptedAt?: string;
   geo?: { lat: number; lon: number };
   checkIn?: { at: string; lat: number; lon: number; accuracy: number; distanceM: number };
-  otpIssued?: boolean;
-  startOtpExpiresAt?: string;
+  /** Two-way shoot codes: your own code to read out, and whether each side has entered the other's. */
+  handshake?: BookingHandshake;
+  /** True while the creator hasn't accepted: `location` is only the area and `geo` is withheld. */
+  locationHidden?: boolean;
   delivery?: { at: string; link?: string; note?: string };
   deliveredAt?: string;
   autoApproveAt?: string;
@@ -237,6 +239,14 @@ export type BookingStatus =
   | "cancelled"
   | "disputed"
   | "refunded";
+
+export type BookingHandshake = {
+  phase: "start" | "end";
+  myCode: string;
+  iEntered: boolean;
+  theyEntered: boolean;
+  attemptsLeft: number;
+};
 
 export type BookingOffer = {
   id: string;

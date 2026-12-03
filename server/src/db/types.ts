@@ -159,6 +159,22 @@ export type Booking = {
   statusBeforeDispute?: BookingStatus;
   closedReason?: string;
   rating?: number;
+  /** Two-way shoot codes for the start and the end of an on-site shoot (see escrow.verifyHandshake). */
+  handshake?: Handshake;
+  /** Area-level place the creator sees before accepting; the street and pin are revealed on accept. */
+  locationArea?: string;
+};
+
+/**
+ * Each side has its own 6-digit code and reads it out to the other, who types it in.
+ * `codes.brand` is shown to the brand; `enteredBy.brand` means the brand typed the creator's code.
+ */
+export type Handshake = {
+  phase: "start" | "end";
+  codes: { brand: string; creator: string };
+  enteredBy: { brand?: string; creator?: string };
+  attempts: { brand: number; creator: number };
+  issuedAt: string;
 };
 
 export type BookingStatus =

@@ -174,6 +174,8 @@ const BookingSchema = new Schema(
     statusBeforeDispute: String,
     closedReason: String,
     rating: Number,
+    handshake: { type: Schema.Types.Mixed, default: undefined },
+    locationArea: String,
   },
   { versionKey: false },
 );

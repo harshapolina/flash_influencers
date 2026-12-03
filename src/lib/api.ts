@@ -299,16 +299,14 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ status: "rejected" }),
     }),
-  issueBookingStartOtp: (id: string) =>
-    request<{ booking: import("../types").Booking; code: string; expiresAt: string }>(
-      `/bookings/${id}/start-otp`,
-      { method: "POST" },
-    ),
-  verifyBookingStart: (id: string, code: string) =>
-    request<{ booking: import("../types").Booking }>(`/bookings/${id}/verify-start`, {
+  /** Type the shoot code the other side read out (start or end, whichever is live). */
+  enterShootCode: (id: string, code: string) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/handshake`, {
       method: "POST",
       body: JSON.stringify({ code }),
     }),
+  refreshShootCode: (id: string) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/handshake/refresh`, { method: "POST" }),
   listMessages: (tab = "all") =>
     request<{ messages: import("../types").InboxMessage[]; unreadCount: number }>(
       `/messages?tab=${tab}`,

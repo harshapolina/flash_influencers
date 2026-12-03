@@ -143,9 +143,68 @@ describe("check-in", () => {
     }
   });
 
-  it("OTP needs a check-in when the booking has a pin", () => {
-    expect(() => E.requireReadyForOtp(E.accept(make({ geo: spot }), NOW))).toThrow(/checked in/);
-    expect(() => E.requireReadyForOtp(E.accept(make(), NOW))).not.toThrow();
+});
+
+describe("two-way shoot codes", () => {
+  const codes = (b: Booking) => b.handshake!.codes;
+
+  it("issues separate start codes on accept, each side sees only its own", () => {
+    const b = E.accept(make(), NOW);
+    expect(b.handshake?.phase).toBe("start");
+    expect(codes(b).brand).toMatch(/^\d{6}$/);
+    expect(codes(b).creator).not.toBe(codes(b).brand);
+    const brandView = E.viewHandshake(b.handshake!, "brand");
+    expect(brandView.myCode).toBe(codes(b).brand);
+    expect(JSON.stringify(brandView)).not.toContain(codes(b).creator);
+  });
+
+  it("starts the shoot only after both sides enter each other's code", () => {
+    let b = E.accept(make(), NOW);
+    const start = codes(b);
+    const first = E.verifyHandshake(b, "brand", start.creator, NOW);
+    expect(first.matched).toBe(true);
+    expect(first.booking.status).toBe("accepted");
+    b = E.verifyHandshake(first.booking, "creator", start.brand, NOW).booking;
+    expect(b.status).toBe("in_progress");
+    expect(b.startedAt).toBeDefined();
+    expect(b.handshake?.phase).toBe("end");
+    expect(codes(b).brand).not.toBe(start.brand);
+  });
+
+  it("rejects the wrong code, counts tries and locks after 5", () => {
+    let b = E.accept(make(), NOW);
+    for (let i = 0; i < 5; i++) {
+      const r = E.verifyHandshake(b, "creator", "000000", NOW);
+      expect(r.matched).toBe(false);
+      b = r.booking;
+    }
+    expect(() => E.verifyHandshake(b, "creator", codes(b).brand, NOW)).toThrow(/refresh their code/);
+    b = E.refreshHandshakeCode(b, "brand", NOW);
+    expect(E.verifyHandshake(b, "creator", codes(b).brand, NOW).matched).toBe(true);
+  });
+
+  it("end codes close the shoot, charge the balance and pay the creator", () => {
+    let b = E.accept(make(), NOW);
+    b = E.verifyHandshake(b, "brand", codes(b).creator, NOW).booking;
+    b = E.verifyHandshake(b, "creator", codes(b).brand, NOW).booking;
+    b = E.verifyHandshake(b, "creator", codes(b).brand, NOW + 2 * H).booking;
+    expect(b.status).toBe("in_progress");
+    b = E.verifyHandshake(b, "brand", codes(b).creator, NOW + 2 * H).booking;
+    const m = E.moneyOf(b);
+    expect(b.status).toBe("completed");
+    expect(m.paid).toBe(10800);
+    expect(m.paidOut).toBe(8500);
+    expect(b.payments!.find((p) => p.kind === "balance")?.label).toMatch(/shoot ended/);
+  });
+
+  it("older accepted bookings get codes when read", () => {
+    const legacy = { ...E.accept(make(), NOW), handshake: undefined };
+    expect(E.applyTimeRules(legacy, NOW).handshake?.phase).toBe("start");
+  });
+
+  it("shows only the area before the creator accepts", () => {
+    expect(E.areaOf("Hill Road, Bandra West, Mumbai")).toBe("Mumbai");
+    expect(E.areaOf("Remote")).toBe("Remote");
   });
 });
 

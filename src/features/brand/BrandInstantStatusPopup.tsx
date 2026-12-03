@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { formatInr } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
-import type { Creator } from "../../types";
+import { ShootPanel } from "../bookings/ShootPanel";
+import "../bookings/bookings.css";
+import type { Booking, Creator } from "../../types";
 
-/** Brand-side status sheet after an instant booking: wait → OTP → chat from the button only. */
+const CLOSED = ["rejected", "declined", "expired", "cancelled", "refunded"];
+
+/**
+ * Brand-side status popup for a booking: waiting → accepted (swap start codes, chat) →
+ * shoot running (swap end codes) → complete (balance charged).
+ */
 export function BrandInstantStatusPopup({
   bookingId,
   creator,
@@ -20,27 +28,17 @@ export function BrandInstantStatusPopup({
   onOpenChat: (threadId: string) => void;
 }) {
   useOrbitOverlay();
-  const [status, setStatus] = useState<"pending" | "accepted" | "rejected">("pending");
+  const [booking, setBooking] = useState<Booking | null>(null);
   const [threadId, setThreadId] = useState(initialThreadId || "");
-  const [otpCode, setOtpCode] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpError, setOtpError] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api.listBookings();
-      const booking = (data.bookings || []).find((b) => b.id === bookingId);
-      if (!booking) return;
-      if (booking.threadId) setThreadId(booking.threadId);
-      if (booking.status === "accepted" || booking.status === "in_progress") {
-        setStatus("accepted");
-      } else if (booking.status === "rejected") {
-        setStatus("rejected");
-      } else {
-        setStatus("pending");
-      }
+      const { booking: fresh } = await api.getBooking(bookingId);
+      setBooking(fresh);
+      if (fresh.threadId) setThreadId(fresh.threadId);
     } catch {
-      /* keep last known status */
+      /* keep the last known state */
     }
   }, [bookingId]);
 
@@ -50,26 +48,75 @@ export function BrandInstantStatusPopup({
     return () => window.clearInterval(id);
   }, [refresh]);
 
-  const generateOtp = async () => {
-    setOtpBusy(true);
-    setOtpError("");
+  const status = booking?.status ?? "pending";
+  const closed = CLOSED.includes(status);
+  const accepted = !closed && status !== "pending";
+  const done = status === "completed";
+  const started = status === "in_progress";
+  const firstName = creator.name.split(" ")[0];
+  const m = booking?.money;
+
+  const openChat = async () => {
+    setChatBusy(true);
     try {
-      const data = await api.issueBookingStartOtp(bookingId);
-      setOtpCode(data.code);
-      if (data.booking.threadId) setThreadId(data.booking.threadId);
-      setStatus("accepted");
-    } catch (err) {
-      setOtpError(err instanceof Error ? err.message : "Could not generate OTP");
+      const data = await api.openBookingChat(bookingId);
+      const next = data.threadId || threadId;
+      if (!next) return;
+      onOpenChat(next);
+      onClose();
+    } catch {
+      if (threadId) {
+        onOpenChat(threadId);
+        onClose();
+      }
     } finally {
-      setOtpBusy(false);
+      setChatBusy(false);
     }
   };
 
-  const accepted = status === "accepted";
-  const firstName = creator.name.split(" ")[0];
+  const eyebrow = closed
+    ? status === "expired"
+      ? "NO RESPONSE"
+      : "REQUEST DECLINED"
+    : done
+      ? "SHOOT COMPLETE"
+      : started
+        ? "SHOOT IN PROGRESS"
+        : accepted
+          ? "REQUEST ACCEPTED"
+          : "REQUEST SENT";
+  const title = closed
+    ? status === "expired"
+      ? `${firstName} didn't respond in time.`
+      : `${firstName} declined your request.`
+    : done
+      ? `Shoot with ${firstName} is complete.`
+      : started
+        ? `Shooting with ${firstName}.`
+        : accepted
+          ? `${firstName} accepted your request.`
+          : `Your request is with ${firstName}.`;
+  const body = closed
+    ? `Your ${formatInr(m?.refunded ?? 0)} token is refunded in full. Keep swiping for another creator.`
+    : done
+      ? `${formatInr(m?.balance ?? 0)} balance charged — ${formatInr(m?.paid ?? 0)} paid in total.`
+      : started
+        ? "When the shoot is done, swap end codes. The balance is charged when both match."
+        : accepted
+          ? `${firstName} can now see your location and is on the way. Swap start codes when you meet.`
+          : "We'll update this the moment they respond. Your token is held safely until then.";
+
+  const step = (label: string, on: boolean, icon: "check" | "clock" | "camera" | "wallet") => (
+    <div className={on ? "done" : "waiting"}>
+      <span>
+        <Icon name={on ? "check" : icon} size={10} />
+      </span>
+      <small>{label}</small>
+    </div>
+  );
 
   const sheet = (
-    <div className="request-status-layer" role="dialog" aria-label="Instant booking status">
+    <div className="request-status-layer" role="dialog" aria-label="Booking status">
       <section className={`request-status-popup ${accepted ? "accepted" : ""}`}>
         <button className="request-popup-close" type="button" aria-label="Dismiss" onClick={onClose}>
           <Icon name="close" size={15} />
@@ -77,120 +124,38 @@ export function BrandInstantStatusPopup({
         <div className="request-popup-person">
           <img src={creator.image} alt={creator.name} />
           <span>
-            <Icon name={accepted ? "check" : status === "rejected" ? "close" : "clock"} size={18} />
+            <Icon name={done ? "wallet" : accepted ? "check" : closed ? "close" : "clock"} size={18} />
           </span>
         </div>
-        <small>
-          {status === "rejected"
-            ? "REQUEST DECLINED"
-            : accepted
-              ? "REQUEST ACCEPTED"
-              : "REQUEST SENT"}
-        </small>
-        <h2>
-          {status === "rejected"
-            ? `${firstName} declined your request.`
-            : accepted
-              ? `${firstName} accepted your request.`
-              : `Your request is with ${firstName}.`}
-        </h2>
-        <p>
-          {status === "rejected"
-            ? "You can keep swiping for another creator."
-            : accepted
-              ? "Generate a start OTP for the shoot, then chat to align on the brief."
-              : "We’ll notify you when they respond. Chat stays locked until they accept."}
-        </p>
+        <small>{eyebrow}</small>
+        <h2>{title}</h2>
+        <p>{body}</p>
 
-        <div className="request-progress">
-          <div className="done">
-            <span>
-              <Icon name="check" size={10} />
-            </span>
-            <small>Sent</small>
+        {!closed && (
+          <div className="request-progress">
+            {step(accepted ? "Accepted" : "Waiting", accepted, "clock")}
+            <i className={started || done ? "done" : ""} />
+            {step("Started", started || done, "camera")}
+            <i className={done ? "done" : ""} />
+            {step("Paid", done, "wallet")}
           </div>
-          <i className={accepted || status === "rejected" ? "done" : ""} />
-          <div className={accepted ? "done" : status === "rejected" ? "locked" : "waiting"}>
-            <span>
-              <Icon
-                name={accepted ? "check" : status === "rejected" ? "close" : "clock"}
-                size={10}
-              />
-            </span>
-            <small>
-              {accepted ? "Accepted" : status === "rejected" ? "Declined" : "Waiting"}
-            </small>
-          </div>
-          <i className={accepted ? "done" : ""} />
-          <div className={accepted ? "done" : "locked"}>
-            <span>
-              <Icon name="message" size={10} />
-            </span>
-            <small>Chat</small>
-          </div>
+        )}
+
+        {accepted && booking && (
+          <ShootPanel bookingId={bookingId} booking={booking} role="brand" onBooking={setBooking} />
+        )}
+
+        <div className="ibp-shoot-actions">
+          {!closed && !done && (
+            <button type="button" className="request-chat-button" disabled={!accepted || chatBusy} onClick={() => void openChat()}>
+              <Icon name={accepted ? "message" : "shield"} size={15} />
+              {accepted ? (chatBusy ? "Opening chat…" : `Chat with ${firstName}`) : "Chat unlocks after acceptance"}
+            </button>
+          )}
+          <button type="button" className="request-keep-swiping" onClick={onClose}>
+            {status === "pending" ? "Keep swiping" : "Done"}
+          </button>
         </div>
-
-        {accepted ? (
-          <div className="ibp-otp-card">
-            <label>Start OTP for creator</label>
-            {otpCode ? (
-              <div className="brand-otp-display">
-                <strong>{otpCode}</strong>
-                <small>Share this code with {firstName} on-site</small>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="incoming-accept brand-otp-generate"
-                disabled={otpBusy}
-                onClick={() => void generateOtp()}
-              >
-                {otpBusy ? "Generating…" : "Generate start OTP"}
-              </button>
-            )}
-            {otpError ? <p className="booking-error ibp-error">{otpError}</p> : null}
-            {otpCode ? (
-              <button
-                type="button"
-                className="request-keep-swiping brand-otp-regen"
-                disabled={otpBusy}
-                onClick={() => void generateOtp()}
-              >
-                {otpBusy ? "Refreshing…" : "Generate new OTP"}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        <button
-          type="button"
-          className="request-chat-button"
-          disabled={!accepted}
-          onClick={() => {
-            if (!accepted) return;
-            void (async () => {
-              try {
-                const data = await api.openBookingChat(bookingId);
-                const nextThread = data.threadId || threadId;
-                if (data.threadId) setThreadId(data.threadId);
-                if (!nextThread) return;
-                onOpenChat(nextThread);
-                onClose();
-              } catch {
-                if (threadId) {
-                  onOpenChat(threadId);
-                  onClose();
-                }
-              }
-            })();
-          }}
-        >
-          <Icon name={accepted ? "message" : "shield"} size={15} />
-          {accepted ? "Start chatting" : "Chat unlocks after acceptance"}
-        </button>
-        <button type="button" className="request-keep-swiping" onClick={onClose}>
-          {status === "pending" ? "Keep swiping" : "Done"}
-        </button>
       </section>
     </div>
   );

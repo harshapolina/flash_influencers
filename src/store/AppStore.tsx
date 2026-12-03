@@ -119,8 +119,6 @@ type AppStoreValue = {
     id: string,
     status: "accepted" | "rejected" | "completed",
   ) => Promise<Booking>;
-  issueBookingStartOtp: (id: string) => Promise<{ booking: Booking; code: string; expiresAt: string }>;
-  verifyBookingStart: (id: string, code: string) => Promise<Booking>;
   refreshBookings: () => Promise<Booking[]>;
   filterCreators: (query: string) => Creator[];
   refreshCreators: (query?: string, filterOverride?: Partial<ExploreFilters>) => Promise<Creator[]>;
@@ -574,22 +572,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       syncCampaignPrefs,
       updateBookingStatus: async (id, status) => {
         const { booking } = await api.updateBookingStatus(id, status);
-        setState((s) => ({
-          ...s,
-          bookings: s.bookings.map((b) => (b.id === id ? booking : b)),
-        }));
-        return booking;
-      },
-      issueBookingStartOtp: async (id) => {
-        const data = await api.issueBookingStartOtp(id);
-        setState((s) => ({
-          ...s,
-          bookings: s.bookings.map((b) => (b.id === id ? data.booking : b)),
-        }));
-        return data;
-      },
-      verifyBookingStart: async (id, code) => {
-        const { booking } = await api.verifyBookingStart(id, code);
         setState((s) => ({
           ...s,
           bookings: s.bookings.map((b) => (b.id === id ? booking : b)),

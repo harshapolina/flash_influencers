@@ -847,3 +847,226 @@
     animation: none;
   }
 }
+
+/* ── shoot spot + two-way shoot codes ───────────────── */
+.ob-spot-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  text-align: left;
+  margin: 10px 0 0;
+}
+.ob-spot-card.locked {
+  border-style: dashed;
+}
+.ob-spot-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--lime);
+  color: #0b1b26;
+}
+.ob-spot-card.locked .ob-spot-icon {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.ob-spot-card p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.ob-spot-card small {
+  font: 800 9.5px/1 Manrope, sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.ob-spot-card strong {
+  font: 800 13.5px/1.3 Manrope, sans-serif;
+  color: var(--black);
+  overflow-wrap: anywhere;
+}
+.ob-spot-card em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ob-spot-go {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--black);
+  color: var(--paper);
+  font: 800 11.5px/1 Manrope, sans-serif;
+  text-decoration: none;
+}
+
+.ob-hs {
+  margin: 12px 0 0;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  text-align: left;
+  box-sizing: border-box;
+  width: 100%;
+}
+.ob-hs-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ob-hs-head > div {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.ob-hs-head small {
+  font: 800 9.5px/1 Manrope, sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.ob-hs-head strong {
+  font: 800 15px/1.2 Manrope, sans-serif;
+  color: var(--black);
+}
+.ob-hs-head em {
+  font: 800 11px/1 Manrope, sans-serif;
+  font-style: normal;
+  padding: 6px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.ob-hs-head em.ok {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #0b1b26;
+}
+.ob-hs-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--black);
+  color: var(--paper);
+  flex: none;
+}
+.ob-hs-badge.done {
+  background: var(--lime);
+  color: #0b1b26;
+}
+.ob-hs-sub {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ob-hs-steps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.ob-hs-step {
+  padding: 11px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--black) 4%, transparent);
+}
+.ob-hs-step.ok {
+  background: color-mix(in srgb, var(--lime) 18%, transparent);
+}
+.ob-hs-step-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ob-hs-step-head > span {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 800 11px/1 Manrope, sans-serif;
+  border: 1px solid var(--line);
+  color: var(--black);
+}
+.ob-hs-step.ok .ob-hs-step-head > span {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #0b1b26;
+}
+.ob-hs-step-head p {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.ob-hs-step-head strong {
+  font: 800 13px/1.2 Manrope, sans-serif;
+  color: var(--black);
+}
+.ob-hs-step-head small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ob-hs-code {
+  margin-top: 10px;
+}
+.ob-hs-code span {
+  width: 38px;
+  height: 46px;
+  font-size: 22px;
+}
+.ob-hs-code.used span {
+  opacity: 0.45;
+}
+.ob-hs-step .ob-otp-entry {
+  margin-top: 10px;
+}
+.ob-hs-step .ob-link {
+  display: block;
+  margin: 8px auto 0;
+}
+.ob-hs-step .booking-error,
+.ob-hs-step .ob-small {
+  margin: 6px 0 0;
+}
+
+/* inside the light request popups */
+.request-status-popup .ob-spot-card,
+.request-status-popup .ob-hs {
+  max-width: var(--ibp-stack, 340px);
+  margin-left: auto;
+  margin-right: auto;
+}
+.ibp-shoot-actions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--ibp-stack, 340px);
+  margin: 12px auto 0;
+}
+@media (max-width: 360px) {
+  .ob-hs-code span {
+    width: 34px;
+    height: 42px;
+    font-size: 20px;
+  }
+}
