@@ -34139,3 +34139,12 @@ html[data-theme="dark"] .brand-v2 .bv2-creators:empty::before {
     display: none !important;
   }
 }
+
+/* Brand Profile header: "Business verified" + "Edit business profile" sit on one
+   line on wider phones (~380px+) and stack on narrow ones. Keep an 8px gap when
+   side by side, stay centred when stacked, and line up their middles. */
+.brand-profile-hero .verified-account,
+.brand-profile-hero .brand-profile-edit {
+  margin-inline: 4px !important;
+  vertical-align: middle;
+}
