@@ -295,6 +295,17 @@ export function FullOnboarding({
   };
 
   if (phase === "login" && loginOnly && !roleChosen) {
+    const enterDemo = async (nextRole: OnboardingRole) => {
+      setBusy(true);
+      setError("");
+      try {
+        await demoEnter(nextRole);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Demo login failed");
+        setBusy(false);
+      }
+    };
+
     return (
       <div className="flow-screen account-pick-screen">
         <StatusBar />
@@ -322,6 +333,18 @@ export function FullOnboarding({
             </span>
             <Icon name="chevron" size={16} />
           </button>
+          <div className="account-pick-demo">
+            <p>Quick start for testing</p>
+            {error && <div className="account-pick-demo-error">{error}</div>}
+            <div className="account-pick-demo-row">
+              <button type="button" disabled={busy} onClick={() => void enterDemo("brand")}>
+                {busy ? "Starting…" : "Start Brand demo"}
+              </button>
+              <button type="button" disabled={busy} onClick={() => void enterDemo("creator")}>
+                {busy ? "Starting…" : "Start Influencer demo"}
+              </button>
+            </div>
+          </div>
         </main>
       </div>
     );

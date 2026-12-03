@@ -28879,6 +28879,41 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
 .account-pick > button > svg {
   color: #93a1aa;
 }
+.account-pick-demo {
+  margin-top: auto;
+  padding-top: 28px;
+}
+.account-pick-demo > p {
+  margin: 0 0 10px;
+  font: 700 12px/1.2 "Manrope", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7a8b96;
+}
+.account-pick-demo-error {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff1f1;
+  color: #b42318;
+  font: 500 13px/1.35 "DM Sans", sans-serif;
+}
+.account-pick-demo-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.account-pick-demo-row > button {
+  padding: 12px 10px;
+  border: 1px dashed #c5d5e0;
+  border-radius: 14px;
+  background: #eef6fb;
+  color: #1d5f82;
+  font: 700 13px/1.2 "Manrope", sans-serif;
+}
+.account-pick-demo-row > button:disabled {
+  opacity: 0.6;
+}
 
 .creator-market-banner .brand-market-mode-actions > button {
   border-color: #d8e7ef;

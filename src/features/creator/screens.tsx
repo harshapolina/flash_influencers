@@ -426,8 +426,9 @@ export function CreatorAppProfile({
   onBack?: () => void;
   onOpenPage?: (page: ProfilePage) => void;
 }) {
-  const { state, resetSession, refreshSession } = useAppStore();
+  const { state, resetSession, refreshSession, demoEnter } = useAppStore();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
   useEffect(() => {
     refreshSession().catch(() => {});
   }, [refreshSession]);
@@ -617,6 +618,20 @@ export function CreatorAppProfile({
       <div className="cprof-group">
         <ProfileRow icon="message" tint="slate" label="Creator support" onClick={() => open("Creator support")} />
         <ProfileRow icon="user" tint="slate" label="About Orbitly" onClick={() => open("About Orbitly")} />
+      </div>
+
+      <h2 className="cprof-group-title">Testing</h2>
+      <div className="cprof-group">
+        <ProfileRow
+          icon="briefcase"
+          tint="slate"
+          label={demoBusy ? "Starting Brand demo…" : "Start Brand demo"}
+          onClick={() => {
+            if (demoBusy) return;
+            setDemoBusy(true);
+            void demoEnter("brand").catch(() => setDemoBusy(false));
+          }}
+        />
       </div>
 
       <div className="cprof-group">
