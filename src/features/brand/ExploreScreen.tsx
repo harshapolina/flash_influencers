@@ -50,9 +50,13 @@ export function ExploreScreen({
   const save = onSave || (() => {});
   const [sortOpen, setSortOpen] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [localPill, setLocalPill] = useState<string>(
-    state.filters.niche === "Available now" ? "Available" : state.filters.niche || "For you",
-  );
+  // Start from Explore's own pill. Home's Instant search shares these filters and sets
+  // niche "available now"; that must not carry over and empty the Explore list.
+  const [localPill, setLocalPill] = useState<string>(() => {
+    const niche = state.filters.niche || "";
+    if (niche === "Available now") return "Available";
+    return (PILLS as readonly string[]).includes(niche) ? niche : "For you";
+  });
   const [collection, setCollection] = useState<"all" | "liked" | "saved">(
     state.filters.savedOnly ? "saved" : "all",
   );

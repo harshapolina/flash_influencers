@@ -32144,7 +32144,7 @@ body.orbit-overlay-open .creator-bottom-nav {
 
 /* Shared sky-blue bubble · home / discover / work / earn / explore / campaigns */
 .mobile-app .screen.sky-page {
-  --sky-h: 220px;
+  --sky-h: 238px;
   position: relative;
   isolation: isolate;
 }
@@ -32227,17 +32227,14 @@ body.orbit-overlay-open .creator-bottom-nav {
     filter: none;
   }
 }
-/* Page heights stay close so the bubble feels consistent across tabs. */
+/* One bubble height on every tab (creator Discover/Work/Earn, brand Explore/Campaigns),
+   so the blue ends at the same place whichever tab you switch to. */
 .mobile-app .creator-opportunities-screen.sky-page,
-.mobile-app .explore-screen.sky-page {
-  --sky-h: 238px;
-}
+.mobile-app .explore-screen.sky-page,
 .mobile-app .creator-work-screen.sky-page,
-.mobile-app .brand-campaigns-screen.sky-page {
-  --sky-h: 220px;
-}
+.mobile-app .brand-campaigns-screen.sky-page,
 .mobile-app .creator-earnings-screen.sky-page {
-  --sky-h: 210px;
+  --sky-h: 238px;
 }
 
 /* White chrome on the blue */
@@ -32795,29 +32792,27 @@ body.orbit-overlay-open .creator-bottom-nav {
 
 /* Dark mode */
 html[data-theme="dark"] .cprof {
-  --cp-ink: #eef2f6;
-  --cp-muted: #98a2ae;
-  --cp-line: #252b33;
-  --cp-card: #161a20;
-  --cp-canvas: #0d1014;
+  --cp-ink: var(--black);
+  --cp-muted: var(--muted);
+  --cp-line: var(--line);
+  --cp-card: var(--paper);
+  --cp-canvas: #0b0c0b;
   --cp-blue: #6fcafb;
 }
 html[data-theme="dark"] .cprof-hero {
-  background:
-    radial-gradient(circle at 88% 6%, #3a8fc066 0, transparent 34%),
-    linear-gradient(150deg, #155f8a 0%, #1d77aa 55%, #2a8cc4 100%);
+  background: var(--sky-dark);
 }
 html[data-theme="dark"] .cprof-edit,
-html[data-theme="dark"] .cprof-photo { background: #0d1014; }
+html[data-theme="dark"] .cprof-photo { background: #0b0c0b; }
 html[data-theme="dark"] .cprof-edit { color: #6fcafb; }
-html[data-theme="dark"] .cprof-verified { background: #0d1014; color: #6fcafb; }
+html[data-theme="dark"] .cprof-verified { background: #0b0c0b; color: #6fcafb; }
 html[data-theme="dark"] .cprof-stats,
 html[data-theme="dark"] .cprof-complete,
 html[data-theme="dark"] .cprof-group { box-shadow: none; }
-html[data-theme="dark"] .cprof-progress { background: #252b33; }
+html[data-theme="dark"] .cprof-progress { background: var(--line); }
 html[data-theme="dark"] .cprof-next { border-color: #1f3a4d; background: #12222e; }
 html[data-theme="dark"] .cprof-complete-head b { background: #12304a; }
-html[data-theme="dark"] .cprof-row:active { background: #1c2129; }
+html[data-theme="dark"] .cprof-row:active { background: var(--dark-raised); }
 html[data-theme="dark"] .cprof-signout { color: #ff6b62; }
 html[data-theme="dark"] .cprof-signout:active { background: #2a1716; }
 html[data-theme="dark"] .tint-blue { background: #12304a; color: #6fcafb; }
@@ -32829,8 +32824,8 @@ html[data-theme="dark"] .tint-red { background: #3a1513; color: #ff7a72; }
 html[data-theme="dark"] .tint-slate { background: #232a33; color: #b3bdc9; }
 html[data-theme="dark"] .cprof-sheet-card,
 html[data-theme="dark"] .cprof-sheet-cancel,
-html[data-theme="dark"] .cprof-sheet-card button { background: #1b2027; }
-html[data-theme="dark"] .cprof-sheet-card p { border-color: #2a313a; color: #98a2ae; }
+html[data-theme="dark"] .cprof-sheet-card button { background: var(--dark-raised); }
+html[data-theme="dark"] .cprof-sheet-card p { border-color: var(--line); color: var(--muted); }
 html[data-theme="dark"] .cprof-photo span { background: #12304a; color: #6fcafb; }
 
 /* ── Brand swipe deck · home-style sky header, clean card + action row ─────── */
@@ -33547,5 +33542,600 @@ html[data-theme="dark"] .cprof-photo span { background: #12304a; color: #6fcafb;
   .deck3-round,
   .deck3-actions button {
     transition: none;
+  }
+}
+
+/* ── Dark mode for the sky-blue system (bubble, home header, inbox, deck, cards) ──
+   Uses the app's dark tokens: canvas #0b0c0b, --paper #121512, raised #1a1e1a,
+   --black (text) #f1f4ef, --muted #9aa398, --line #2c322c. The blue gets deeper and
+   muted so it doesn't glare on a dark screen, and white text stays above 4.5:1. */
+html[data-theme="dark"] {
+  --sky-dark:
+    radial-gradient(circle at 88% 8%, #2f8fc438 0, transparent 45%),
+    linear-gradient(135deg, #0f4a6e 0%, #16618f 55%, #1f78ab 100%);
+  --dark-raised: #1a1e1a;
+}
+
+/* Shared bubble + home headers */
+html[data-theme="dark"] .mobile-app .screen.sky-page::before,
+html[data-theme="dark"] .brand-v2::before {
+  background: var(--sky-dark);
+  box-shadow: 0 10px 26px #00000066;
+}
+html[data-theme="dark"] .brand-market-sticky {
+  background: var(--sky-dark);
+  box-shadow: 0 10px 26px #00000066;
+}
+
+/* Controls sitting on the bubble: white surfaces become raised dark surfaces */
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen.sky-page .mobile-search,
+html[data-theme="dark"] .mobile-app .explore-screen.sky-page .explore-search {
+  background: var(--dark-raised);
+  color: var(--black);
+  box-shadow: 0 8px 20px #00000059;
+}
+html[data-theme="dark"] .mobile-app .sky-page .mobile-search input,
+html[data-theme="dark"] .mobile-app .sky-page .explore-search input {
+  color: var(--black);
+}
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen.sky-page .creator-pills button.active,
+html[data-theme="dark"] .mobile-app .explore-screen.sky-page .explore-pills > button.active {
+  background: var(--black) !important;
+  color: #0f4a6e !important;
+  border-color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .creator-work-screen.sky-page .creator-work-tabs,
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen.sky-page .brand-campaign-tabs,
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen.sky-page .campaign-tabs {
+  background: var(--dark-raised) !important;
+  box-shadow: 0 10px 24px #00000059 !important;
+}
+html[data-theme="dark"] .mobile-app .creator-work-screen.sky-page .creator-work-tabs button:not(.active),
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen.sky-page .campaign-tabs button:not(.active) {
+  color: var(--muted) !important;
+}
+html[data-theme="dark"] .mobile-app .creator-work-screen.sky-page .creator-work-tabs span {
+  background: #ffffff14 !important;
+  color: var(--muted) !important;
+}
+html[data-theme="dark"] .mobile-app .sky-page > .creator-section-head .round-button.active,
+html[data-theme="dark"] .mobile-app .sky-page > .explore-head .round-button.active {
+  background: var(--black) !important;
+  color: #0f4a6e !important;
+}
+html[data-theme="dark"] .work-inline-notice {
+  border-color: #23435a;
+  background: #12222e;
+  color: #cfe6f4;
+}
+html[data-theme="dark"] .work-inline-notice.is-error {
+  border-color: #4a2320;
+  background: #2a1513;
+  color: #ffb4ac;
+}
+
+/* Earn balance card */
+html[data-theme="dark"] .creator-app .creator-earnings-screen.sky-page .earnings-balance {
+  border-color: #ffffff1f;
+  background:
+    radial-gradient(circle at 92% 6%, #2f8fc44d 0, transparent 38%),
+    linear-gradient(145deg, #0d3f5f 0%, #145a85 55%, #1c6f9f 100%);
+  box-shadow: 0 18px 34px #00000073, inset 0 1px 0 #ffffff14;
+}
+html[data-theme="dark"] .creator-app .creator-earnings-screen.sky-page .earnings-balance > button,
+html[data-theme="dark"] .creator-app .creator-earnings-screen.sky-page .earnings-balance > button:disabled {
+  background: var(--black);
+  color: #0f4a6e !important;
+  -webkit-text-fill-color: #0f4a6e !important;
+}
+
+/* Inbox v2 */
+html[data-theme="dark"] .inbox-v2 {
+  --inbox-sky: var(--sky-dark);
+  --inbox-ink: var(--black);
+  --inbox-muted: var(--muted);
+  --inbox-line: var(--line);
+  --inbox-blue-deep: #6fcafb;
+  --inbox-blue-soft: #12304a;
+  background: #0b0c0b;
+}
+html[data-theme="dark"] .inbox-v2-favs {
+  background-color: #1f78ab;
+  box-shadow: 0 10px 26px #00000066;
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-row {
+  border-color: var(--line);
+  background: var(--paper);
+  box-shadow: none;
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-row.is-unread {
+  border-color: #23435a;
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-row:active {
+  background: var(--dark-raised);
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-avatar.md {
+  background: #12304a;
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-line b,
+html[data-theme="dark"] .inbox-v2 .inbox-v2-menu button span {
+  background: #278fc5;
+}
+html[data-theme="dark"] .inbox-v2-menu,
+html[data-theme="dark"] .inbox-v2-sheet {
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--black);
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-menu button {
+  color: var(--black);
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-menu button:hover,
+html[data-theme="dark"] .inbox-v2 .inbox-v2-menu button.active {
+  background: var(--dark-raised);
+}
+html[data-theme="dark"] .inbox-v2-sheet header strong,
+html[data-theme="dark"] .inbox-v2-sheet-list strong {
+  color: var(--black);
+}
+html[data-theme="dark"] .inbox-v2-sheet header small,
+html[data-theme="dark"] .inbox-v2-sheet-list > button,
+html[data-theme="dark"] .inbox-v2-sheet-note {
+  color: var(--muted);
+}
+html[data-theme="dark"] .inbox-v2-sheet .inbox-v2-icon,
+html[data-theme="dark"] .inbox-v2-sheet .inbox-v2-search.wide {
+  border-color: var(--line);
+  background: var(--dark-raised);
+  color: var(--black);
+}
+html[data-theme="dark"] .inbox-v2-sheet .inbox-v2-search.wide input {
+  color: var(--black);
+}
+html[data-theme="dark"] .inbox-v2-sheet-list > button {
+  border-bottom-color: var(--line);
+}
+html[data-theme="dark"] .inbox-v2-sheet-grab {
+  background: var(--line);
+}
+
+/* Swipe deck */
+html[data-theme="dark"] .instant-deck-layer.deck3-layer {
+  background: #0b0c0b !important;
+}
+html[data-theme="dark"] .deck3 {
+  background: linear-gradient(180deg, #0f2a3b 0%, #0d1a22 45%, #0b0c0b 100%);
+  color: var(--black);
+}
+html[data-theme="dark"] .deck3-head .status-bar,
+html[data-theme="dark"] .deck3-title strong {
+  color: var(--black);
+}
+html[data-theme="dark"] .deck3-title small {
+  color: var(--muted);
+}
+html[data-theme="dark"] .deck3-round,
+html[data-theme="dark"] .deck3-actions .skip,
+html[data-theme="dark"] .deck3-actions .details {
+  background: var(--dark-raised);
+  color: var(--black);
+  box-shadow: 0 6px 16px #00000059;
+}
+html[data-theme="dark"] .deck3-actions .skip {
+  color: #ff7a72;
+}
+html[data-theme="dark"] .deck3-sheet,
+html[data-theme="dark"] .deck3-details {
+  background: var(--paper);
+  color: var(--black);
+}
+html[data-theme="dark"] .deck3-sheet {
+  box-shadow: 0 20px 44px #00000080;
+}
+html[data-theme="dark"] .deck3-back {
+  background: #16384d;
+}
+html[data-theme="dark"] .deck3-back.two {
+  background: #102a3a;
+}
+html[data-theme="dark"] .deck3-grip {
+  background: var(--line);
+}
+html[data-theme="dark"] .deck3-stats {
+  background: var(--dark-raised);
+}
+html[data-theme="dark"] .deck3-stats > div + div {
+  border-left-color: var(--line);
+}
+html[data-theme="dark"] .deck3-stats span,
+html[data-theme="dark"] .deck3-facts small,
+html[data-theme="dark"] .deck3-ghost {
+  color: var(--muted);
+}
+html[data-theme="dark"] .deck3-facts > div {
+  border-color: var(--line);
+}
+html[data-theme="dark"] .deck3-reasons span {
+  background: #12301f;
+  color: #5fd398;
+}
+html[data-theme="dark"] .deck3-tags.light span {
+  border-color: #23435a;
+  background: #12222e;
+  color: #9fd6f5;
+}
+
+/* ── Dark mode: pages under the bubble (brand Explore/Campaigns, Earn, Discover) ── */
+html[data-theme="dark"] .mobile-app .screen.sky-page {
+  background: #0b0c0b !important;
+  color: var(--black);
+}
+/* Title rows sit on the bubble: no solid band behind them */
+html[data-theme="dark"] .mobile-app .sky-page > .creator-section-head,
+html[data-theme="dark"] .mobile-app .sky-page > .explore-head,
+html[data-theme="dark"] .mobile-app .sky-page > .brand-campaigns-head,
+html[data-theme="dark"] .mobile-app .sky-page > .simple-head {
+  background: transparent !important;
+}
+/* Light cards and controls → raised dark surfaces with the app's tokens */
+html[data-theme="dark"] .mobile-app .sky-page .sort-dropdown-trigger,
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .active-campaign,
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .brand-task-list,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-kpi-btn,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-chart-card,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .transaction-list,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-incoming-request {
+  border-color: var(--line) !important;
+  background: var(--paper) !important;
+  color: var(--black) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .active-campaign *,
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .brand-task-list strong,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-kpi-btn strong,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-chart-card strong,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-incoming-request strong,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-incoming-request h3,
+html[data-theme="dark"] .mobile-app .sky-page .sort-dropdown-trigger {
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .brand-task-list small,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-kpi-btn small,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-chart-card span,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-incoming-request p,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-incoming-request small {
+  color: var(--muted) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .brand-task-list > * + * {
+  border-color: var(--line) !important;
+}
+/* Orbitly AI banner: pastel gradient → deep tinted gradient */
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-ai-match-banner {
+  border-color: #2a2f4a !important;
+  background: linear-gradient(120deg, #1c1a33, #12262b) !important;
+}
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-ai-match-banner strong {
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-ai-match-banner small {
+  color: #a99cff !important;
+}
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-ai-match-banner > button {
+  background: var(--dark-raised) !important;
+  color: var(--black) !important;
+}
+
+/* Dark mode: nested light pieces inside those cards */
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .task-list > button {
+  background: transparent !important;
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .campaign-body > button,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-period-trigger,
+html[data-theme="dark"] .mobile-app .explore-screen .empty > span,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .incoming-request-copy,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .incoming-decline,
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-incoming-request header button {
+  border-color: var(--line) !important;
+  background: var(--dark-raised) !important;
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .task-icon,
+html[data-theme="dark"] .mobile-app .creator-earnings-screen .earnings-kpi-btn > span {
+  background: #12304a !important;
+  color: #6fcafb !important;
+}
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .task-icon.yellow {
+  background: #3a2a10 !important;
+  color: #f0b351 !important;
+}
+/* Accept on a dark card: the app's blue instead of near-black */
+html[data-theme="dark"] .mobile-app .creator-opportunities-screen .incoming-accept {
+  background: linear-gradient(160deg, #1f80bb, #3ea3da) !important;
+  color: #fff !important;
+}
+html[data-theme="dark"] .inbox-v2 .inbox-v2-search input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Dark mode: composite fields (a container holding an input plus an icon or button,
+   e.g. search bars, the AI prompt box, login fields). The container is the visible
+   field, so it takes the raised dark surface and the input inside stays transparent. */
+html[data-theme="dark"] .mobile-app :is(div, label):has(> input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"])):has(> svg, > button):not(.inbox-v2-search) {
+  border-color: var(--line) !important;
+  background: var(--dark-raised) !important;
+  color: var(--black) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .mobile-app :is(div, label):has(> svg, > button) > input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--black) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .mobile-app :is(div, label):has(> svg, > button) > input::placeholder {
+  color: var(--muted);
+}
+
+/* ── Dark mode: brand Home (brand-v2) ─────────────────────────────────────── */
+html[data-theme="dark"] .brand-v2 {
+  background: #0b0c0b !important;
+  color: var(--black);
+}
+/* Cards → dark surface */
+html[data-theme="dark"] .brand-v2 > .brand-market-banner,
+html[data-theme="dark"] .brand-v2 > .bv2-activity,
+html[data-theme="dark"] .brand-v2 > .bv2-list,
+html[data-theme="dark"] .brand-v2 > .bv2-performance,
+html[data-theme="dark"] .brand-v2 .bv2-creators > article,
+html[data-theme="dark"] .brand-v2 .bv2-applications > article,
+html[data-theme="dark"] .brand-v2 .bv2-stat-scroll > button {
+  border-color: var(--line) !important;
+  background: var(--paper) !important;
+  color: var(--black) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .brand-v2 :is(.brand-market-banner, .bv2-activity, .bv2-list, .bv2-performance, .bv2-creators > article, .bv2-applications > article, .bv2-stat-scroll > button, .bv2-insight) :is(h1, h2, h3, h4, strong) {
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .brand-v2 :is(.brand-market-banner, .bv2-activity, .bv2-list, .bv2-performance, .bv2-creators > article, .bv2-applications > article, .bv2-stat-scroll > button, .bv2-insight) :is(p, small, time) {
+  color: var(--muted) !important;
+}
+html[data-theme="dark"] .brand-v2 .bv2-activity > button + button,
+html[data-theme="dark"] .brand-v2 .bv2-list > button + button {
+  border-color: var(--line) !important;
+}
+/* Small controls → raised dark surface (gradients such as Instant are kept) */
+html[data-theme="dark"] .brand-v2 .brand-online-status,
+html[data-theme="dark"] .brand-v2 .brand-market-ready > button,
+html[data-theme="dark"] .brand-v2 .bv2-chips > button,
+html[data-theme="dark"] .brand-v2 .bv2-insight-actions > button:not(:last-child) {
+  border-color: var(--line) !important;
+  background-color: var(--dark-raised) !important;
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .brand-v2 .brand-market-mode-actions > button {
+  border-color: var(--line) !important;
+  background-color: var(--dark-raised);
+  color: var(--black);
+}
+html[data-theme="dark"] .brand-v2 .bv2-insight-actions > button:last-child {
+  border-color: transparent !important;
+  background: linear-gradient(160deg, #1f80bb, #3ea3da) !important;
+  color: #fff !important;
+}
+/* Insight card (green tint) */
+html[data-theme="dark"] .brand-v2 > .bv2-insight {
+  border-color: #1e3a2a !important;
+  background: #102419 !important;
+  color: var(--black) !important;
+}
+/* Tinted icon tiles keep their colour family */
+html[data-theme="dark"] .brand-v2 .brand-market-search > button,
+html[data-theme="dark"] .brand-v2 :is(.bv2-activity, .bv2-list, .bv2-stat-scroll, .bv2-performance, .bv2-applications, .bv2-creators) :is(button, header) > :is(span, b):not(.lavender, .orange, .tone-1, .tone-2, .green) {
+  background: #12304a !important;
+  color: #6fcafb !important;
+}
+html[data-theme="dark"] .brand-v2 :is(.bv2-activity, .bv2-list, .bv2-stat-scroll, .bv2-performance, .bv2-applications, .bv2-creators) button > span:is(.lavender, .tone-1) {
+  background: #241f4a !important;
+  color: #a99cff !important;
+}
+html[data-theme="dark"] .brand-v2 :is(.bv2-activity, .bv2-list, .bv2-stat-scroll, .bv2-performance, .bv2-applications, .bv2-creators) button > span:is(.orange, .tone-2) {
+  background: #3a2410 !important;
+  color: #f0a35b !important;
+}
+html[data-theme="dark"] .brand-v2 :is(.bv2-activity, .bv2-list, .bv2-stat-scroll, .bv2-performance, .bv2-applications, .bv2-creators) button > span.green {
+  background: #12301f !important;
+  color: #5fd398 !important;
+}
+/* "Needs attention" stat tile */
+html[data-theme="dark"] .brand-v2 .bv2-stat-scroll > button.attention {
+  border-color: #4a2a1c !important;
+  background: #24150f !important;
+}
+html[data-theme="dark"] .brand-v2 .bv2-stat-scroll > button.attention > span {
+  background: #3a2116 !important;
+  color: #ffb08a !important;
+}
+
+/* ── Dark mode: brand Campaigns booking cards + brand Profile ─────────────── */
+html[data-theme="dark"] .mobile-app .brand-booking-card {
+  border-color: var(--line) !important;
+  background: var(--paper) !important;
+  color: var(--black) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .mobile-app .brand-booking-card :is(h2, h3, h4, strong) {
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-booking-card :is(p, small, time) {
+  color: var(--muted) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen {
+  background: #0b0c0b !important;
+  color: var(--black);
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen .profile-top {
+  background: var(--sky-dark) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen .verified-account {
+  border-color: #ffffff2e !important;
+  background: #ffffff1f !important;
+  color: #fff !important;
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen .profile-menu button > span:first-child {
+  background: #12304a !important;
+  color: #6fcafb !important;
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen .brand-profile-signout > span {
+  background: #3a1513 !important;
+  color: #ff7a72 !important;
+}
+
+/* Dark mode: text that was hard-coded dark on these pages */
+html[data-theme="dark"] .mobile-app .brand-profile-screen :is(strong, h1, h2, h3) {
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen :is(small, span:not(.verified-account)) {
+  color: var(--muted);
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen .brand-profile-signout strong {
+  color: #ff7a72 !important;
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen :is(.brand-profile-stats, .brand-profile-section, .profile-menu) {
+  border-color: var(--line) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-profile-screen .profile-menu > button + button {
+  border-color: var(--line) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-section-head .small-title,
+html[data-theme="dark"] .mobile-app .explore-screen .empty h3 {
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .brand-section-head .brand-view-all {
+  color: #6fcafb !important;
+}
+html[data-theme="dark"] .mobile-app .brand-campaigns-screen .campaign-tabs button span {
+  color: var(--muted) !important;
+}
+/* Green "96% MATCH" labels on the application cards: brighter green on dark */
+html[data-theme="dark"] .brand-v2 .bv2-applications > article > div > span {
+  color: #5fd398 !important;
+}
+html[data-theme="dark"] .mobile-app .screen.inbox-v2 {
+  background: #0b0c0b !important;
+}
+
+/* ── Dark mode: Orbitly login (brand + creator) ───────────────────────────── */
+html[data-theme="dark"] .mobile-app .flow-screen:has(.orbitly-login-form) {
+  background: #0b0c0b !important;
+}
+html[data-theme="dark"] .mobile-app .orbitly-login-form {
+  background: var(--paper) !important;
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .orbitly-login-form :is(h1, h2, strong, label) {
+  color: var(--black);
+}
+html[data-theme="dark"] .mobile-app .orbitly-login-form :is(p, small) {
+  color: var(--muted);
+}
+html[data-theme="dark"] .mobile-app .orbitly-login-socials > button {
+  border-color: var(--line) !important;
+  background: var(--dark-raised) !important;
+  color: var(--black) !important;
+}
+html[data-theme="dark"] .mobile-app .orbitly-login-socials > button > span.google {
+  background: #fff !important;
+}
+
+/* ── Responsive layout fixes ─────────────────────────────────────────────── */
+/* Brand Home command-centre card: let the copy use the full card width (as the
+   creator Home already does) so the Instant / Schedule buttons and the status
+   pill never get squeezed into the left half on narrow or wide screens. */
+.brand-v2 .brand-market-banner:not(.creator-market-banner) {
+  height: auto;
+  min-height: 0;
+}
+.brand-v2 .brand-market-banner:not(.creator-market-banner) .brand-market-banner-copy {
+  position: relative;
+  inset: auto;
+  padding: 18px 16px 16px;
+}
+.brand-v2 .brand-market-banner:not(.creator-market-banner) .brand-market-banner-copy p {
+  max-width: 34ch;
+}
+.brand-v2 .brand-market-banner:not(.creator-market-banner) .brand-market-mode-actions {
+  width: 100%;
+  margin-top: 12px;
+  gap: 8px;
+}
+.brand-v2 .brand-online-status {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 6px;
+}
+.brand-v2 .brand-online-status > span,
+.brand-v2 .brand-online-status strong {
+  white-space: nowrap;
+}
+/* Brand Home: an empty creators row shows a short note instead of a blank gap */
+.brand-v2 .bv2-creators:empty {
+  height: auto;
+  padding: 0 var(--app-gutter, 16px);
+}
+.brand-v2 .bv2-creators:empty::before {
+  content: "No creators are available right now. Check back soon or schedule a day.";
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px dashed #cfe3ef;
+  border-radius: 16px;
+  color: #6b7a86;
+  font: 600 12px/1.4 "Manrope", sans-serif;
+  text-align: center;
+}
+html[data-theme="dark"] .brand-v2 .bv2-creators:empty::before {
+  border-color: var(--line);
+  color: var(--muted);
+}
+/* Sideways-scrolling pill rows fade at the edge so a cut-off pill reads as "scroll for more" */
+.mobile-app .explore-toolbar .explore-pills,
+.mobile-app .creator-opportunities-screen .creator-pills {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+}
+/* Explore feed: one card per row on phones, two from tablet width */
+@media (min-width: 600px) {
+  .mobile-app .explore-grid.explore-grid-vertical {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablet (768px+): the bottom bar becomes a left rail. Tab pages now live inside
+   .tab-switch, so the old ".mobile-app > .screen" padding no longer reaches them;
+   give the wrapper the same room so no page slides under the rail. */
+@media (min-width: 768px) {
+  .mobile-app > .tab-switch {
+    padding-left: 112px;
+    padding-right: 30px;
+  }
+  .mobile-app > .tab-switch > .screen {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
+/* Narrow phones (< 360px): the Instant button holds a label and a switch; drop the
+   small decorative icons and trim padding so "Instant" is never cut off. */
+@media (max-width: 359px) {
+  .brand-market-mode-actions > button {
+    padding-inline: 10px !important;
+    gap: 6px !important;
+  }
+  .brand-market-mode-actions > button > svg,
+  .brand-market-mode-actions .instant-avail-label > svg {
+    display: none !important;
   }
 }
