@@ -252,6 +252,7 @@ export const creators = [
     name: "Aarohi Mehta",
     handle: "@aarohi.edits",
     city: "Mumbai",
+    area: "Bandra West",
     niche: "Fashion · Beauty",
     followers: "248K",
     engagement: "5.8%",
@@ -266,6 +267,7 @@ export const creators = [
     name: "Rhea Kapoor",
     handle: "@rheatravels",
     city: "Delhi",
+    area: "Hauz Khas",
     niche: "Travel · Lifestyle",
     followers: "186K",
     engagement: "7.2%",
@@ -280,6 +282,7 @@ export const creators = [
     name: "Maya Sharma",
     handle: "@mayamakes",
     city: "Bengaluru",
+    area: "Indiranagar",
     niche: "UGC · Wellness",
     followers: "92K",
     engagement: "8.4%",
@@ -294,6 +297,7 @@ export const creators = [
     name: "Kiara Rao",
     handle: "@kiaraonfilm",
     city: "Pune",
+    area: "Koregaon Park",
     niche: "Beauty · Video",
     followers: "312K",
     engagement: "4.9%",
@@ -308,6 +312,7 @@ export const creators = [
 export const campaigns = [
   {
     title: "Monsoon Skin Reset",
+    area: "Khar West",
     brand: "Nura Beauty",
     pay: "₹24K",
     type: "2 Reels + Stories",
@@ -324,6 +329,7 @@ export const campaigns = [
   },
   {
     title: "Mumbai Food Trail",
+    area: "Lower Parel",
     brand: "Zesty",
     pay: "₹16K",
     type: "1 Reel + Visit",

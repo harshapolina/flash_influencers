@@ -3,6 +3,7 @@ import type React from "react";
 import { creators } from "../shared";
 import * as E from "./engine";
 import type { Booking, Party } from "./engine";
+import type { SavedPlace } from "../location";
 
 export type Notice = {
   id: string;
@@ -28,6 +29,8 @@ export type DemoState = {
   applications: { creatorId: number; campaign: string; at: number }[];
   savedCampaigns: { creatorId: number; campaign: string }[];
   settings: Record<string, boolean>;
+  /** Saved precise locations + discovery radius. Optional so older saved demos still load. */
+  places?: { brand?: SavedPlace; creators?: Record<number, SavedPlace> };
 };
 
 const KEY = "orbitly-demo-v1";

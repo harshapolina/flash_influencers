@@ -67,6 +67,8 @@ export type Booking = {
   shootTime: string; // HH:MM
   area: string;
   address: string;
+  /** Exact shoot spot (from GPS or map pin) — used for distance and check-in. */
+  geo?: { lat: number; lng: number };
   brief: string;
   listPrice: number; // creator's package price
   creatorFee: number; // currently agreed creator fee
@@ -222,6 +224,8 @@ export type NewBookingInput = {
   shootTime: string;
   area: string;
   address: string;
+  /** Exact shoot spot (from GPS or map pin) — used for distance and check-in. */
+  geo?: { lat: number; lng: number };
   brief: string;
   completedTogether: number;
   welcomeOffer: boolean;
@@ -277,6 +281,7 @@ export function createBooking(input: NewBookingInput, now: number): Booking {
     shootTime: input.shootTime,
     area: input.area,
     address: input.address,
+    geo: input.geo,
     brief: input.brief,
     listPrice: input.listPrice,
     creatorFee: q.creatorFee,
@@ -664,6 +669,7 @@ export function replacementInput(
     shootTime: original.shootTime,
     area: original.area,
     address: original.address,
+    geo: original.geo,
     brief: original.brief,
     completedTogether,
     welcomeOffer: original.welcomeOfferApplied,

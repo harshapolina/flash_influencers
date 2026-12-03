@@ -4,6 +4,7 @@ import { Icon, creators, type Creator, type IconName } from "../shared";
 import * as E from "./engine";
 import { ago, creatorName, fmtDate, useBookings } from "./store";
 import { Sheet, packagesFor } from "./ui";
+import { LocationSheet, usePlaces } from "./location";
 
 /* ───────────── notifications ───────────── */
 
@@ -225,8 +226,15 @@ export function MenuSheet({ item, onClose }: { item: string; onClose: () => void
   const me = creators.find((c) => c.id === creatorId) ?? creators[0];
   const [invite, setInvite] = useState("");
   const [faq, setFaq] = useState<number | null>(0);
+  const [locOpen, setLocOpen] = useState(false);
+  const places = usePlaces();
+  const myPlace = places.placeFor(role, creatorId);
+  const placeText = `${myPlace.label}${myPlace.label.includes(myPlace.area) ? "" : `, ${myPlace.area}`} · ${myPlace.radiusKm} km`;
+  if (locOpen) return <LocationSheet onClose={() => setLocOpen(false)} />;
 
   switch (item) {
+    case "Location & radius":
+      return <LocationSheet onClose={onClose} />;
     case "Business profile":
       return (
         <Sheet eyebrow="BRAND ACCOUNT" title="Business profile" onClose={onClose}>
@@ -235,10 +243,14 @@ export function MenuSheet({ item, onClose }: { item: string; onClose: () => void
               ["Business name", state.brand.name],
               ["Industry", "Fashion & apparel"],
               ["Headquarters", "Mumbai, Maharashtra"],
+              ["Exact location", placeText],
               ["Website", "theloom.in"],
               ["Verification", "Business verified ✓"],
             ]}
           />
+          <button className="bk-ghost" onClick={() => setLocOpen(true)}>
+            <Icon name="pin" size={13} /> Set exact location
+          </button>
           <button className="apply-button" onClick={() => (toast("Profile saved", "success"), onClose())}>
             Save changes
           </button>
@@ -436,10 +448,14 @@ export function MenuSheet({ item, onClose }: { item: string; onClose: () => void
               ["Name", me.name],
               ["Handle", me.handle],
               ["City", me.city],
+              ["Exact location", placeText],
               ["Niche", me.niche],
               ["Followers", me.followers],
             ]}
           />
+          <button className="bk-ghost" onClick={() => setLocOpen(true)}>
+            <Icon name="pin" size={13} /> Set exact location
+          </button>
           <button className="apply-button" onClick={() => (toast("Profile updated", "success"), onClose())}>
             Save
           </button>
@@ -561,7 +577,7 @@ export function WithdrawSheet({ onClose }: { onClose: () => void }) {
 
 /* ───────────── campaign brief (creator opportunities) ───────────── */
 
-export type Campaign = { title: string; brand: string; pay: string; type: string; color: string; icon: string };
+export type Campaign = { title: string; area?: string; brand: string; pay: string; type: string; color: string; icon: string };
 
 export function BriefSheet({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
   const { state, update, creatorId, toast, now } = useBookings();

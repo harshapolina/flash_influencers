@@ -3,6 +3,8 @@ import type React from "react";
 import { Icon, creators, type Creator, type IconName } from "../shared";
 import * as E from "./engine";
 import type { Booking, Party } from "./engine";
+import * as G from "../location";
+import { TileMap, usePlaces, usePlaceSearch, usePreciseLocate } from "./location";
 import {
   ago,
   creatorName,
@@ -346,7 +348,14 @@ export function BookingComposer({
   const days = useMemo(() => Array.from({ length: 14 }, (_, i) => isoDay(i, now())), [now]);
   const [date, setDate] = useState(() => replacing?.shootDate ?? days.find((d, i) => i >= 2 && !isBusy(creator.id, d)) ?? days[2]);
   const [time, setTime] = useState(replacing?.shootTime ?? "11:00");
-  const [area, setArea] = useState(replacing?.area ?? `${creator.city}`);
+  const places = usePlaces();
+  const [geo, setGeo] = useState<{ lat: number; lng: number }>(() => replacing?.geo ?? places.brandPlace);
+  const [area, setArea] = useState(replacing?.area ?? places.brandPlace.area ?? creator.city);
+  const [areaQuery, setAreaQuery] = useState("");
+  const areaSearch = usePlaceSearch(areaQuery, places.brandPlace);
+  const gps = usePreciseLocate();
+  const creatorBase = places.creatorPlace(creator.id);
+  const shootKm = G.distanceKm(geo, creatorBase);
   const [address, setAddress] = useState(replacing?.address ?? "The Loom Studio, 2nd floor, 14 Hill Road, Bandra West");
   const [brief, setBrief] = useState(replacing?.brief ?? "Summer collection try-on. Natural light, 2–3 outfits, upbeat edit.");
   const [paying, setPaying] = useState(false);
@@ -368,7 +377,13 @@ export function BookingComposer({
   const minOffer = Math.round(pkg.price * 0.5);
   const offerError =
     offerMode && (offerAmount ?? 0) < minOffer ? `Minimum offer is ${E.formatINR(minOffer)} (50% of listed price)` : "";
-  const travel = mode === "onsite" && area.trim() && !area.toLowerCase().includes(creator.city.toLowerCase());
+  const travel = mode === "onsite" && shootKm > creatorBase.radiusKm;
+  const pickSpot = (p: G.Place) => {
+    setGeo({ lat: p.lat, lng: p.lng });
+    setArea(p.area || p.city);
+    if (p.label && p.label !== p.area) setAddress((a) => (a.trim() ? a : p.label));
+    setAreaQuery("");
+  };
 
   const input: E.NewBookingInput = {
     creatorId: creator.id,
@@ -383,6 +398,7 @@ export function BookingComposer({
     shootTime: time,
     area: area.trim() || creator.city,
     address: mode === "onsite" ? address : "Product shipped to creator",
+    geo: mode === "onsite" ? geo : undefined,
     brief,
     completedTogether: together,
     welcomeOffer: replacing ? replacing.welcomeOfferApplied : state.brand.welcomeOffer,
@@ -572,17 +588,61 @@ export function BookingComposer({
                   ))}
                 </div>
                 <label className="bk-label" htmlFor="bk-area">
-                  AREA
+                  SHOOT LOCATION
                 </label>
                 <div className="location-input">
                   <Icon name="pin" />
-                  <input id="bk-area" value={area} onChange={(e) => setArea(e.target.value)} placeholder="City or area" />
+                  <input
+                    id="bk-area"
+                    value={areaQuery || area}
+                    onChange={(e) => {
+                      setAreaQuery(e.target.value);
+                      setArea(e.target.value);
+                    }}
+                    placeholder="Search area, street or landmark"
+                    autoComplete="off"
+                  />
+                  {areaSearch.loading && <i className="bk-spin dark" />}
                 </div>
-                {travel && (
-                  <small className="bk-hint warn">
-                    <Icon name="alert" size={12} /> Outside {creator.city} — {creator.name.split(" ")[0]} may ask for travel costs in chat.
-                  </small>
+                {areaQuery.trim() && areaSearch.results.length > 0 && (
+                  <div className="bk-loc-results">
+                    {areaSearch.results.map((r) => (
+                      <button key={`${r.lat},${r.lng},${r.label}`} onClick={() => pickSpot(r)}>
+                        <Icon name="pin" size={14} />
+                        <p>
+                          <strong>{r.label}</strong>
+                          <small>
+                            {r.area !== r.label ? `${r.area}, ` : ""}
+                            {r.city} · {G.formatDistance(G.distanceKm(r, creatorBase))} from {creator.name.split(" ")[0]}
+                          </small>
+                        </p>
+                      </button>
+                    ))}
+                  </div>
                 )}
+                <button
+                  className="bk-loc-inline"
+                  disabled={gps.busy}
+                  onClick={async () => {
+                    const p = await gps.locate();
+                    if (p) {
+                      pickSpot(p);
+                      setAddress(p.label);
+                      toast(`Shoot spot set${p.accuracy ? ` · ${G.formatAccuracy(p.accuracy)}` : ""}`, "success");
+                    }
+                  }}
+                >
+                  {gps.busy ? <i className="bk-spin dark" /> : <Icon name="send" size={13} />}
+                  {gps.busy
+                    ? `Locating${gps.fix ? ` · ${G.formatAccuracy(gps.fix.accuracy)}` : "…"}`
+                    : "Use my current location as the shoot spot"}
+                </button>
+                {gps.error && <small className="bk-error">{gps.error}</small>}
+                <small className={`bk-hint ${travel ? "warn" : ""}`}>
+                  <Icon name={travel ? "alert" : "pin"} size={12} />
+                  {G.formatDistance(shootKm)} from {creator.name.split(" ")[0]}'s base ({creatorBase.area})
+                  {travel ? ` — beyond their ${creatorBase.radiusKm} km radius, they may ask for travel costs in chat.` : ` · within their ${creatorBase.radiusKm} km radius`}
+                </small>
                 <label className="bk-label" htmlFor="bk-address">
                   FULL ADDRESS
                 </label>
@@ -1143,27 +1203,96 @@ function Watermarked({ src }: { src: string }) {
   );
 }
 
-function ArrivalCheck({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
-  const [ok, setOk] = useState(false);
+/** Max distance (metres, before GPS error) at which the creator counts as "at the shoot". */
+const CHECKIN_RADIUS_M = 150;
+
+function ArrivalCheck({
+  target,
+  onDone,
+  onCancel,
+}: {
+  target?: { lat: number; lng: number };
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const [phase, setPhase] = useState<"checking" | "ok" | "far" | "error">("checking");
+  const [fix, setFix] = useState<G.Fix | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const away = fix && target ? G.distanceKm(fix, target) * 1000 : null;
+
   useEffect(() => {
-    const a = window.setTimeout(() => setOk(true), 1500);
-    const b = window.setTimeout(onDone, 2300);
-    return () => {
-      window.clearTimeout(a);
-      window.clearTimeout(b);
-    };
-  }, [onDone]);
+    setPhase("checking");
+    setError("");
+    setFix(null);
+    if (!target) {
+      const a = window.setTimeout(() => setPhase("ok"), 1500);
+      return () => window.clearTimeout(a);
+    }
+    const job = G.locatePrecisely(setFix, { targetM: 25, maxWaitMs: 12000 });
+    job.promise.then(
+      (f) => {
+        const d = G.distanceKm(f, target) * 1000;
+        setFix(f);
+        setPhase(d <= CHECKIN_RADIUS_M + Math.min(f.accuracy, 500) ? "ok" : "far");
+      },
+      (e: Error) => {
+        if (e.message === "cancelled") return;
+        setError(e.message);
+        setPhase("error");
+      },
+    );
+    return job.cancel;
+  }, [target?.lat, target?.lng, attempt]);
+
+  useEffect(() => {
+    if (phase !== "ok") return;
+    const t = window.setTimeout(onDone, 900);
+    return () => window.clearTimeout(t);
+  }, [phase, onDone]);
+
+  const ok = phase === "ok";
+  const title = ok ? "You're at the location" : phase === "far" ? "You're not at the shoot spot yet" : phase === "error" ? "Couldn't confirm your location" : "Checking your location";
   return (
-    <Sheet title={ok ? "You're at the location" : "Checking your location"} eyebrow="CHECK-IN" onClose={onCancel} dismissable={!ok}>
+    <Sheet title={title} eyebrow="CHECK-IN" onClose={onCancel} dismissable={!ok}>
       <div className="bk-geo">
-        <div className={`bk-geo-map ${ok ? "ok" : ""}`}>
-          <i />
-          <i />
-          <span>
-            <Icon name={ok ? "check" : "pin"} size={20} />
-          </span>
-        </div>
-        <p>{ok ? "Location matched. Generating the brand's start code…" : "Matching your GPS with the shoot address (demo)…"}</p>
+        {target && fix && phase !== "checking" ? (
+          <TileMap center={target} radiusKm={Math.max(0.2, Math.min(5, ((away ?? 0) / 1000) * 1.3))} accuracy={null} dots={[{ ...fix, label: "You" }]} height={170} />
+        ) : (
+          <div className={`bk-geo-map ${ok ? "ok" : ""}`}>
+            <i />
+            <i />
+            <span>
+              <Icon name={ok ? "check" : "pin"} size={20} />
+            </span>
+          </div>
+        )}
+        <p>
+          {ok
+            ? `Location matched${away != null ? ` · ${G.formatDistance(away / 1000)} from the pin` : ""}. Generating the brand's start code…`
+            : phase === "far"
+              ? `GPS puts you ${G.formatDistance((away ?? 0) / 1000)} from the shoot address (±${Math.round(fix?.accuracy ?? 0)} m). Check-in opens within ${CHECKIN_RADIUS_M} m.`
+              : phase === "error"
+                ? error
+                : target
+                  ? `Matching your GPS with the shoot pin${fix ? ` · ${G.formatAccuracy(fix.accuracy)}` : "…"}`
+                  : "Matching your GPS with the shoot address (demo)…"}
+        </p>
+        {(phase === "far" || phase === "error") && (
+          <>
+            <button className="apply-button" onClick={() => setAttempt((n) => n + 1)}>
+              <Icon name="refresh" size={14} /> Check again
+            </button>
+            {target && (
+              <a className="bk-ghost bk-ghost-link" href={`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`} target="_blank" rel="noreferrer">
+                Get directions
+              </a>
+            )}
+            <button className="bk-ghost" onClick={() => setPhase("ok")}>
+              Check in anyway (demo only)
+            </button>
+          </>
+        )}
       </div>
     </Sheet>
   );
@@ -1541,7 +1670,7 @@ export function BookingDetail({
               <Icon name="pin" size={13} /> {b.address}
             </p>
             <div className="bk-btn-row">
-              <a className="bk-btn" href={`https://www.google.com/maps/search/${encodeURIComponent(`${b.address}, ${b.area}`)}`} target="_blank" rel="noreferrer">
+              <a className="bk-btn" href={b.geo ? `https://www.google.com/maps/dir/?api=1&destination=${b.geo.lat},${b.geo.lng}` : `https://www.google.com/maps/search/${encodeURIComponent(`${b.address}, ${b.area}`)}`} target="_blank" rel="noreferrer">
                 <Icon name="pin" size={13} /> Directions
               </a>
               <button className="bk-btn dark" onClick={() => onChat(b.id)}>
@@ -1749,6 +1878,7 @@ export function BookingDetail({
       {overlay?.kind === "call" && <CallSheet name={counterpart(b, role)} onClose={close} />}
       {overlay?.kind === "arrive" && (
         <ArrivalCheck
+          target={b.geo}
           onCancel={close}
           onDone={() => {
             close();

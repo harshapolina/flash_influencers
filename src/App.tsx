@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type React from "react";
 import { BookingProvider, useBookings } from "./booking/store";
 import type { Booking } from "./booking/engine";
 import * as BE from "./booking/engine";
@@ -24,6 +25,8 @@ import {
 } from "./booking/extras";
 
 import { Icon, creators, campaigns, type Creator, type IconName } from "./shared";
+import { usePlaces, campaignPlace, usePreciseLocate } from "./booking/location";
+import * as Geo from "./location";
 
 type Tab = "Home" | "Explore" | "Campaigns" | "Inbox" | "Profile";
 type CreatorTab = "Home" | "Opportunities" | "Work" | "Earnings" | "Profile";
@@ -58,17 +61,23 @@ function AppShell({ skipOnboarding }: { skipOnboarding: boolean }) {
   const [brief, setBrief] = useState<Campaign | null>(null);
   const [archived, setArchived] = useState<{ creator: Creator; text: string; campaign: string } | null>(null);
   const me = creators.find((c) => c.id === creatorId) ?? creators[0];
+  const places = usePlaces();
+  const brandPlace = places.brandPlace;
+  const kmOf = (c: Creator) => places.creatorKm(c);
 
   const filtered = useMemo(
     () =>
       applyExploreFilters(
         creators.filter((c) =>
-          `${c.name} ${c.city} ${c.niche}`.toLowerCase().includes(query.toLowerCase()),
+          `${c.name} ${c.city} ${c.area} ${c.niche}`.toLowerCase().includes(query.toLowerCase()),
         ),
         filters,
         liked,
+        kmOf,
+        brandPlace.radiusKm,
       ),
-    [query, filters, liked],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query, filters, liked, brandPlace, state.places],
   );
 
   const toggleLike = (id: number) =>
@@ -170,7 +179,7 @@ function AppShell({ skipOnboarding }: { skipOnboarding: boolean }) {
               onTab={setCreatorTab}
             />
           )}
-          {creatorTab === "Opportunities" && <CreatorOpportunitiesScreen onBrief={setBrief} />}
+          {creatorTab === "Opportunities" && <CreatorOpportunitiesScreen onBrief={setBrief} onLocation={() => setMenu("Location & radius")} />}
           {creatorTab === "Work" && <CreatorWorkScreen onOpenBooking={showBooking} onMenu={setMenu} onBrief={setBrief} />}
           {creatorTab === "Earnings" && <CreatorEarningsScreen onMenu={setMenu} onOpenBooking={showBooking} />}
           {creatorTab === "Profile" && (
@@ -211,6 +220,9 @@ function AppShell({ skipOnboarding }: { skipOnboarding: boolean }) {
             onFilter={() => setFilterOpen(true)}
             filters={filters}
             setFilters={setFilters}
+            kmOf={kmOf}
+            near={brandPlace}
+            onLocation={() => setMenu("Location & radius")}
           />
         )}
         {tab === "Campaigns" && (
@@ -233,6 +245,7 @@ function AppShell({ skipOnboarding }: { skipOnboarding: boolean }) {
           onClose={() => setSelected(null)}
           onBook={(pkg) => book(selected, pkg)}
           onPortfolio={() => setMenu("Portfolio")}
+          km={kmOf(selected)}
         />
       )}
       {filterOpen && (
@@ -241,6 +254,12 @@ function AppShell({ skipOnboarding }: { skipOnboarding: boolean }) {
           setFilters={setFilters}
           count={filtered.length}
           onClose={() => setFilterOpen(false)}
+          near={brandPlace}
+          onRadius={(km) => places.save("brand", { ...brandPlace, radiusKm: km })}
+          onLocation={() => {
+            setFilterOpen(false);
+            setMenu("Location & radius");
+          }}
         />
       )}
       {overlays}
@@ -2056,10 +2075,30 @@ function AnimatedLocationMap({
     },
   ];
   const [activeCity, setActiveCity] = useState(cities[0]);
+  const { toast } = useBookings();
+  const places = usePlaces();
+  const party = creatorMode ? "creator" : "brand";
+  const saved = places.placeFor(party);
+  const gps = usePreciseLocate();
+  const [exact, setExact] = useState<Geo.SavedPlace | null>(places.isSet(party) ? saved : null);
+  const radius = exact?.radiusKm ?? saved.radiusKm;
+  const store = (p: Geo.SavedPlace) => {
+    setExact(p);
+    places.save(party, p);
+  };
   const chooseCity = (city: (typeof cities)[0]) => {
     setActiveCity(city);
     onSelect(city.name);
   };
+  const locateMe = async () => {
+    const p = await gps.locate();
+    if (!p) return;
+    store({ ...p, radiusKm: radius });
+    const match = cities.find((c) => p.city.toLowerCase().includes(c.name.split(" ")[0].toLowerCase()));
+    if (match) chooseCity(match);
+    toast(`Located · ${p.area || p.city}${p.accuracy ? ` · ${Geo.formatAccuracy(p.accuracy)}` : ""}`, "success");
+  };
+  const setRadius = (km: number) => store({ ...(exact ?? saved), radiusKm: km });
 
   return (
     <div className="animated-location">
@@ -2097,8 +2136,8 @@ function AnimatedLocationMap({
         <div className="map-live-badge">
           <i /> LIVE CREATOR MAP
         </div>
-        <button className="map-locate" aria-label="Use current location">
-          <Icon name="pin" size={17} />
+        <button className="map-locate" aria-label="Use my precise location" onClick={locateMe} disabled={gps.busy}>
+          {gps.busy ? <i className="bk-spin" /> : <Icon name="pin" size={17} />}
         </button>
 
         <span className="district-label district-one">{activeCity.districts[0]}</span>
@@ -2155,9 +2194,15 @@ function AnimatedLocationMap({
           <Icon name="pin" size={16} />
         </span>
         <p>
-          <small>SELECTED LOCATION</small>
+          <small>
+            {gps.status === "locating"
+              ? `LOCATING${gps.fix ? ` · ${Geo.formatAccuracy(gps.fix.accuracy)}` : "…"}`
+              : exact
+                ? `EXACT LOCATION${exact.accuracy ? ` · ${Geo.formatAccuracy(exact.accuracy)}` : ""}`
+                : "SELECTED LOCATION"}
+          </small>
           <strong>
-            {activeCity.name}, {activeCity.state}
+            {exact ? `${exact.label}${exact.area && exact.area !== exact.label ? `, ${exact.area}` : ""}` : `${activeCity.name}, ${activeCity.state}`}
           </strong>
         </p>
         <b>
@@ -2182,15 +2227,30 @@ function AnimatedLocationMap({
       <div className="radius-control">
         <div>
           <span>DISCOVERY RADIUS</span>
-          <strong>25 km</strong>
+          <strong>{radius} km</strong>
         </div>
-        <div className="radius-track">
-          <i />
+        <input
+          type="range"
+          min={1}
+          max={Geo.MAX_RADIUS_KM}
+          value={radius}
+          onChange={(e) => setRadius(Number(e.target.value))}
+          style={{ "--p": `${((radius - 1) / (Geo.MAX_RADIUS_KM - 1)) * 100}%` } as React.CSSProperties}
+          aria-label="Discovery radius in kilometres"
+        />
+        <div className="option-pills bk-radius-pills">
+          {Geo.RADIUS_CHOICES.map((km) => (
+            <button key={km} className={radius === km ? "active" : ""} onClick={() => setRadius(km)}>
+              {km} km
+            </button>
+          ))}
         </div>
         <small>
-          {creatorMode
-            ? "Brands within this radius can discover your profile."
-            : "We’ll prioritise creators within this campaign area."}
+          {gps.error
+            ? gps.error
+            : creatorMode
+              ? "Brands within this radius can discover your profile. Tap the pin on the map for your exact GPS location."
+              : "We’ll prioritise creators within this campaign area. Tap the pin on the map for your exact GPS location."}
         </small>
       </div>
     </div>
@@ -2585,6 +2645,9 @@ function CreatorHomeScreen({
   const urgent = mine.filter((b) => needsAction(b, "creator", t));
   const active = mine.filter((b) => BE.isActive(b.status));
   const monthEarned = mine.reduce((sum, b) => sum + BE.sum(b, "payout"), 0);
+  const places = usePlaces();
+  const place = places.creatorPlace(me.id);
+  const placeSet = places.isSet("creator", me.id);
   const greeting = new Date(t).getHours() < 12 ? "GOOD MORNING" : new Date(t).getHours() < 17 ? "GOOD AFTERNOON" : "GOOD EVENING";
   return (
     <div className="screen creator-home-screen">
@@ -2608,6 +2671,21 @@ function CreatorHomeScreen({
           {unread > 0 && <i />}
         </button>
       </header>
+
+      <button className={`bk-workarea ${placeSet ? "" : "unset"}`} onClick={() => onMenu("Location & radius")}>
+        <span>
+          <Icon name="pin" size={16} />
+        </span>
+        <p>
+          <small>{placeSet ? "YOUR EXACT WORK LOCATION" : "SET YOUR EXACT LOCATION"}</small>
+          <strong>
+            {placeSet
+              ? `${place.label}${place.label.includes(place.area) ? "" : `, ${place.area}`}`
+              : "Brands nearby can find & book you faster"}
+          </strong>
+        </p>
+        <b>{placeSet ? `${place.radiusKm} km` : "Set"}</b>
+      </button>
 
       {urgent.length > 0 && (
         <section className="bk-creator-alerts">
@@ -2810,7 +2888,7 @@ const opportunityTags: Record<string, string[]> = {
   "Glow From Within": ["UGC", "Fashion"],
 };
 
-function CreatorOpportunitiesScreen({ onBrief }: { onBrief: (c: Campaign) => void }) {
+function CreatorOpportunitiesScreen({ onBrief, onLocation }: { onBrief: (c: Campaign) => void; onLocation: () => void }) {
   const { state, update, creatorId, toast } = useBookings();
   const [pill, setPill] = useState("For you");
   const [query, setQuery] = useState("");
@@ -2831,13 +2909,29 @@ function CreatorOpportunitiesScreen({ onBrief }: { onBrief: (c: Campaign) => voi
     }));
     toast(on ? "Removed from saved" : "Saved for later", "success");
   };
+  const places = usePlaces();
+  const home = places.creatorPlace(creatorId);
+  const kmTo = (c: Campaign) => {
+    const p = campaignPlace(c);
+    return p ? Geo.distanceKm(home, p) : null;
+  };
   const feed = allOpportunities
     .map((c, index) => ({ c, index }))
-    .filter(({ c }) => pill === "For you" || (opportunityTags[c.title] ?? []).includes(pill))
+    .filter(({ c }) =>
+      pill === "Nearby"
+        ? (kmTo(c) ?? Infinity) <= home.radiusKm
+        : pill === "For you" || (opportunityTags[c.title] ?? []).includes(pill),
+    )
     .filter(({ c }) => `${c.title} ${c.brand}`.toLowerCase().includes(query.toLowerCase()))
     .filter(({ c }) => !savedOnly || isSaved(c.title))
-    .filter(({ c }) => !remoteOnly || c.title !== "Mumbai Food Trail")
-    .sort((a, b) => (byPay ? BE.parsePrice(b.c.pay) - BE.parsePrice(a.c.pay) : a.index - b.index));
+    .filter(({ c }) => !remoteOnly || !c.area)
+    .sort((a, b) =>
+      byPay
+        ? BE.parsePrice(b.c.pay) - BE.parsePrice(a.c.pay)
+        : pill === "Nearby"
+          ? (kmTo(a.c) ?? 0) - (kmTo(b.c) ?? 0)
+          : a.index - b.index,
+    );
   return (
     <div className="screen creator-opportunities-screen">
       <StatusBar />
@@ -2881,6 +2975,15 @@ function CreatorOpportunitiesScreen({ onBrief }: { onBrief: (c: Campaign) => voi
           </button>
         ))}
       </div>
+      {pill === "Nearby" && (
+        <button className="bk-near-chip" onClick={onLocation}>
+          <Icon name="pin" size={13} />
+          <span>
+            Within <b>{home.radiusKm} km</b> of {home.area || home.label}
+          </span>
+          <em>Change</em>
+        </button>
+      )}
       <section className="creator-ai-match-banner">
         <span>
           <Icon name="sparkles" size={20} />
@@ -2940,7 +3043,13 @@ function CreatorOpportunitiesScreen({ onBrief }: { onBrief: (c: Campaign) => voi
                 <div className="campaign-tags">
                   <b>Paid</b>
                   <b>Usage: 3 months</b>
-                  <b>Remote</b>
+                  {campaign.area ? (
+                    <b>
+                      On-site · {campaign.area} · {Geo.formatDistance(kmTo(campaign) ?? 0)}
+                    </b>
+                  ) : (
+                    <b>Remote</b>
+                  )}
                 </div>
                 <footer>
                   <div>
@@ -3262,6 +3371,7 @@ function CreatorAppProfile({
   onMenu: (item: string) => void;
 }) {
   const { state } = useBookings();
+  const place = usePlaces().creatorPlace(me.id);
   const done = state.bookings.filter((b) => b.creatorId === me.id && b.status === "completed").length;
   return (
     <div className="screen creator-app-profile">
@@ -3279,7 +3389,7 @@ function CreatorAppProfile({
         </div>
         <h1>{me.name}</h1>
         <p>
-          {me.handle} · {me.city}
+          {me.handle} · <Icon name="pin" size={11} /> {place.area}, {place.city} · {place.radiusKm} km
         </p>
         <div className="creator-profile-tags">
           <span>Fashion</span>
@@ -3318,6 +3428,7 @@ function CreatorAppProfile({
         {[
           ["Public profile", "user"],
           ["Portfolio", "camera"],
+          ["Location & radius", "pin"],
           ["Social accounts", "instagram"],
           ["Pricing & packages", "wallet"],
           ["Availability", "calendar"],
@@ -3540,7 +3651,7 @@ function SectionTitle({
 
 type ExploreFilters = {
   pill: string;
-  sort: "Best match" | "Lowest price" | "Engagement";
+  sort: "Best match" | "Nearest" | "Lowest price" | "Engagement";
   savedOnly: boolean;
   category: string;
   city: string;
@@ -3561,13 +3672,19 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-function applyExploreFilters(list: Creator[], f: ExploreFilters, liked: number[]) {
+function applyExploreFilters(
+  list: Creator[],
+  f: ExploreFilters,
+  liked: number[],
+  kmOf: (c: Creator) => number,
+  radiusKm: number,
+) {
   const today = todayIso();
   const out = list.filter((c) => {
     if (f.savedOnly && !liked.includes(c.id)) return false;
     if (f.pill === "Fashion" && !c.niche.includes("Fashion")) return false;
     if (f.pill === "UGC" && !c.niche.includes("UGC")) return false;
-    if (f.pill === "Nearby" && c.city !== "Mumbai") return false;
+    if (f.pill === "Nearby" && kmOf(c) > radiusKm) return false;
     if ((f.pill === "Available now" || f.availableOnly) && isBusy(c.id, today)) return false;
     if (f.category === "UGC creator" && !c.niche.includes("UGC")) return false;
     if (f.category === "Influencer" && c.niche.includes("UGC")) return false;
@@ -3575,7 +3692,8 @@ function applyExploreFilters(list: Creator[], f: ExploreFilters, liked: number[]
     return true;
   });
   const num = (v: string) => parseFloat(v);
-  if (f.sort === "Lowest price") out.sort((a, b) => BE.parsePrice(a.price) - BE.parsePrice(b.price));
+  if (f.sort === "Nearest" || (f.pill === "Nearby" && f.sort === "Best match")) out.sort((a, b) => kmOf(a) - kmOf(b));
+  else if (f.sort === "Lowest price") out.sort((a, b) => BE.parsePrice(a.price) - BE.parsePrice(b.price));
   else if (f.sort === "Engagement") out.sort((a, b) => num(b.engagement) - num(a.engagement));
   else out.sort((a, b) => b.match - a.match);
   return out;
@@ -3594,6 +3712,9 @@ function ExploreScreen({
   onFilter,
   filters,
   setFilters,
+  kmOf,
+  near,
+  onLocation,
 }: {
   creators: typeof creators;
   query: string;
@@ -3604,8 +3725,11 @@ function ExploreScreen({
   onFilter: () => void;
   filters: ExploreFilters;
   setFilters: (f: ExploreFilters) => void;
+  kmOf: (c: Creator) => number;
+  near: Geo.SavedPlace;
+  onLocation: () => void;
 }) {
-  const sorts: ExploreFilters["sort"][] = ["Best match", "Lowest price", "Engagement"];
+  const sorts: ExploreFilters["sort"][] = ["Best match", "Nearest", "Lowest price", "Engagement"];
   const today = todayIso();
   const count = activeFilterCount(filters);
   return (
@@ -3651,6 +3775,15 @@ function ExploreScreen({
           </button>
         ))}
       </div>
+      {filters.pill === "Nearby" && (
+        <button className="bk-near-chip" onClick={onLocation}>
+          <Icon name="pin" size={13} />
+          <span>
+            Within <b>{near.radiusKm} km</b> of {near.area || near.label}
+          </span>
+          <em>Change</em>
+        </button>
+      )}
       <div className="result-line">
         <span>
           {list.length ? `${list.length} creator${list.length === 1 ? "" : "s"}` : "No creators"}
@@ -3692,7 +3825,7 @@ function ExploreScreen({
               </h3>
               <p>
                 <Icon name="pin" size={11} />
-                {c.city} · {c.niche}
+                <b className="bk-dist">{Geo.formatDistance(kmOf(c))}</b> · {c.niche}
               </p>
               <div>
                 <span>
@@ -4028,6 +4161,7 @@ function ProfileScreen({
       <div className="profile-menu">
         {[
           ["Business profile", "user"],
+          ["Location & radius", "pin"],
           ["Payments & billing", "wallet"],
           ["Team management", "user"],
           ["Subscription", "sparkles"],
@@ -4094,7 +4228,9 @@ function CreatorDetail({
   onClose,
   onBook,
   onPortfolio,
+  km,
 }: {
+  km: number;
   creator: (typeof creators)[0];
   liked: boolean;
   onLike: () => void;
@@ -4130,7 +4266,7 @@ function CreatorDetail({
             </h1>
             <p>
               {creator.handle} · <Icon name="pin" size={12} />
-              {creator.city}
+              {creator.area}, {creator.city} · {Geo.formatDistance(km)} away
             </p>
           </div>
         </div>
@@ -4229,11 +4365,17 @@ function FilterSheet({
   setFilters,
   count,
   onClose,
+  near,
+  onRadius,
+  onLocation,
 }: {
   filters: ExploreFilters;
   setFilters: (f: ExploreFilters) => void;
   count: number;
   onClose: () => void;
+  near: Geo.SavedPlace;
+  onRadius: (km: number) => void;
+  onLocation: () => void;
 }) {
   const cities = ["All India", "Mumbai", "Delhi", "Bengaluru", "Pune"];
   return (
@@ -4268,6 +4410,24 @@ function FilterSheet({
             }
           >
             Change
+          </button>
+        </div>
+        <label>DISTANCE FROM {(near.area || near.label).toUpperCase()}</label>
+        <div className="option-pills">
+          {Geo.RADIUS_CHOICES.map((km) => (
+            <button
+              key={km}
+              className={near.radiusKm === km && filters.pill === "Nearby" ? "active" : ""}
+              onClick={() => {
+                onRadius(km);
+                setFilters({ ...filters, pill: "Nearby" });
+              }}
+            >
+              {km} km
+            </button>
+          ))}
+          <button onClick={onLocation}>
+            <Icon name="pin" size={11} /> Set exact location
           </button>
         </div>
         <label>FOLLOWER RANGE</label>
