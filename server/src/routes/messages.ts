@@ -6,6 +6,7 @@ import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok } from "../utils/http.js";
 import { ensurePairThread } from "../services/threads.js";
 import { broadcastThreadMessage } from "../ws/chatHub.js";
+import { maskContactInfo } from "../services/escrow.js";
 
 export const messagesRouter = Router();
 
@@ -143,7 +144,7 @@ messagesRouter.post("/thread/:threadId/send", async (req: AuthedRequest, res) =>
     if (isNumericId(threadId)) {
       return fail(res, new Error("Use legacy creator send for numeric ids"), 400);
     }
-    const body = z.object({ text: z.string().min(1).max(2000) }).parse(req.body);
+    const body = z.object({ text: z.string().min(1).max(2000).transform((t) => maskContactInfo(t).text) }).parse(req.body);
     const inbox = await store.findMessageByThread(req.user!.id, threadId);
     if (!inbox) return fail(res, new Error("Thread not found"), 404);
 
@@ -243,7 +244,7 @@ messagesRouter.get("/thread/:id", async (req: AuthedRequest, res) => {
 messagesRouter.post("/thread/:id", async (req: AuthedRequest, res) => {
   try {
     const id = req.params.id;
-    const body = z.object({ text: z.string().trim().min(1).max(2000) }).parse(req.body);
+    const body = z.object({ text: z.string().trim().min(1).max(2000).transform((t) => maskContactInfo(t).text) }).parse(req.body);
 
     // Prefer thread-id send path for non-numeric ids.
     if (!isNumericId(id)) {

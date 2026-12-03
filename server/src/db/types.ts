@@ -120,7 +120,7 @@ export type Booking = {
   bookingType: BookingType;
   mode?: "instant" | "schedule";
   brief?: string;
-  status: "pending" | "accepted" | "rejected" | "in_progress" | "completed" | "declined";
+  status: BookingStatus;
   creatorName?: string;
   campaignId?: string;
   workItemId?: string;
@@ -128,8 +128,68 @@ export type Booking = {
   createdAt: string;
   startOtpHash?: string;
   startOtpExpiresAt?: string;
+  otpAttempts?: number;
   startedAt?: string;
   completedAt?: string;
+
+  // ── payment protection (see services/escrow.ts) ──
+  /** Creator's listed price for the package. */
+  listPrice?: number;
+  /** Agreed creator fee (after any negotiation). `price` stays the brand's all-in total. */
+  creatorFee?: number;
+  brandFeeRate?: number;
+  commissionRate?: number;
+  offers?: BookingOffer[];
+  payments?: BookingPayment[];
+  expiresAt?: string;
+  acceptedAt?: string;
+  /** Exact shoot spot. */
+  geo?: { lat: number; lon: number };
+  checkIn?: { at: string; lat: number; lon: number; accuracy: number; distanceM: number };
+  delivery?: { at: string; link?: string; note?: string };
+  deliveredAt?: string;
+  autoApproveAt?: string;
+  autoApproved?: boolean;
+  revisionsUsed?: number;
+  revisionsIncluded?: number;
+  revisionNote?: string;
+  lastRevisionAt?: string;
+  cancel?: { by: Role; reason: string; at: string };
+  dispute?: { by: Role; reason: string; at: string; resolution?: string; resolvedAt?: string };
+  statusBeforeDispute?: BookingStatus;
+  closedReason?: string;
+  rating?: number;
+};
+
+export type BookingStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "in_progress"
+  | "delivered"
+  | "completed"
+  | "declined"
+  | "expired"
+  | "cancelled"
+  | "disputed"
+  | "refunded";
+
+export type BookingOffer = {
+  id: string;
+  by: Role;
+  amount: number;
+  note: string;
+  at: string;
+  status: "open" | "accepted" | "countered";
+};
+
+export type BookingPayment = {
+  id: string;
+  kind: "token" | "topup" | "balance" | "refund" | "payout" | "cancellation_fee";
+  amount: number;
+  label: string;
+  at: string;
+  method: "demo" | "razorpay";
 };
 
 export type Message = {

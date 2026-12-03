@@ -1,0 +1,215 @@
+import { describe, expect, it } from "vitest";
+import type { Booking } from "../db/types.js";
+import * as E from "./escrow.js";
+
+const NOW = Date.parse("2026-12-03T06:30:00Z"); // 12:00 IST
+const H = E.HOUR;
+
+function make(over: Partial<Booking> = {}, opts: { offer?: number; together?: number; type?: "instant" | "scheduled" } = {}) {
+  const money = E.newBookingMoney({
+    listPrice: 10000,
+    offerAmount: opts.offer ?? null,
+    completedTogether: opts.together ?? 0,
+    now: NOW,
+    bookingType: opts.type ?? "scheduled",
+  });
+  return {
+    id: "ORB-TEST",
+    brandUserId: "b1",
+    brandName: "The Loom",
+    creatorId: 1,
+    creatorName: "Aarohi",
+    deliverable: "Instagram Reel",
+    date: "2026-12-06",
+    time: "11:00",
+    location: "Bandra West",
+    bookingType: opts.type ?? "scheduled",
+    status: "pending",
+    createdAt: new Date(NOW).toISOString(),
+    ...money,
+    ...over,
+  } as Booking;
+}
+
+const started = (b: Booking): Booking => ({ ...b, status: "in_progress" });
+
+describe("fees and tokens", () => {
+  it("charges a 20% token on the all-in total and holds it in escrow", () => {
+    const b = make();
+    const m = E.moneyOf(b);
+    expect(m.total).toBe(10800); // 10,000 + 8% brand fee
+    expect(m.token).toBe(2160);
+    expect(m.held).toBe(2160);
+    expect(m.balanceDue).toBe(8640);
+    expect(m.payout).toBe(8500); // minus 15% commission
+  });
+
+  it("drops fees for repeat partners", () => {
+    expect(E.feeTier(0)).toMatchObject({ brandFeeRate: 0.08, commissionRate: 0.15 });
+    expect(E.feeTier(1)).toMatchObject({ brandFeeRate: 0.05, commissionRate: 0.1 });
+    expect(E.feeTier(5)).toMatchObject({ brandFeeRate: 0.03, commissionRate: 0.05 });
+  });
+
+  it("platform cut never depends on the balance being paid in-app", () => {
+    const m = E.moneyOf(make());
+    // what Orbitly keeps (brand fee + commission) is smaller than the token it already holds
+    expect(m.brandFee + m.commission).toBeLessThanOrEqual(m.token + m.balance);
+    expect(m.token).toBeGreaterThan(m.brandFee);
+  });
+
+  it("rejects lowball offers", () => {
+    expect(() => make({}, { offer: 4000 })).toThrow(/Minimum offer/);
+  });
+});
+
+describe("negotiation", () => {
+  it("counter then accept trues the token up to 20% of the new total", () => {
+    let b = make({}, { offer: 8000 });
+    expect(E.moneyOf(b).token).toBe(1728);
+    b = E.makeOffer(b, "creator", 9000, "Includes 2 outfits", NOW + 1000);
+    expect(() => E.acceptOffer(b, "creator", NOW)).toThrow(/other side/);
+    b = E.acceptOffer(b, "brand", NOW + 2000);
+    expect(b.status).toBe("accepted");
+    expect(b.creatorFee).toBe(9000);
+    expect(E.moneyOf(b).held).toBe(E.moneyOf(b).token);
+    expect(b.payments!.some((p) => p.kind === "topup")).toBe(true);
+  });
+
+  it("creator can't accept while their own counter is open", () => {
+    const b = E.makeOffer(make(), "creator", 11000, "", NOW);
+    expect(() => E.accept(b, NOW)).toThrow(/counter-offer/);
+  });
+});
+
+describe("decline, expiry and cancellation refunds", () => {
+  it("decline refunds the full token", () => {
+    const b = E.decline(make(), NOW);
+    expect(b.status).toBe("rejected");
+    expect(E.moneyOf(b).held).toBe(0);
+    expect(E.moneyOf(b).refunded).toBe(2160);
+  });
+
+  it("expires after the response window and refunds", () => {
+    const b = make();
+    expect(E.expireIfDue(b, NOW + 23 * H)).toBe(b);
+    const x = E.expireIfDue(b, NOW + 25 * H);
+    expect(x.status).toBe("expired");
+    expect(E.moneyOf(x).refunded).toBe(2160);
+    const instant = make({}, { type: "instant" });
+    expect(E.expireIfDue(instant, NOW + 16 * 60 * 1000).status).toBe("expired");
+  });
+
+  it("brand cancelling 24h+ ahead gets everything back", () => {
+    const b = E.cancel(E.accept(make(), NOW), "brand", "Plans changed", NOW);
+    expect(E.moneyOf(b).refunded).toBe(2160);
+    expect(E.moneyOf(b).paidOut).toBe(0);
+  });
+
+  it("brand cancelling inside 24h pays the creator half the token", () => {
+    const b = E.accept(make({ date: "2026-12-03", time: "20:00" }), NOW);
+    const c = E.cancel(b, "brand", "", NOW);
+    expect(E.moneyOf(c).paidOut).toBe(1080);
+    expect(E.moneyOf(c).refunded).toBe(1080);
+    expect(c.cancel?.by).toBe("brand");
+  });
+
+  it("creator cancelling always refunds the brand in full", () => {
+    const b = E.accept(make({ date: "2026-12-03", time: "20:00" }), NOW);
+    expect(E.moneyOf(E.cancel(b, "creator", "", NOW)).refunded).toBe(2160);
+  });
+
+  it("can't cancel once the shoot has started", () => {
+    expect(() => E.cancel(started(E.accept(make(), NOW)), "brand", "", NOW)).toThrow(/raise an issue/);
+  });
+});
+
+describe("check-in", () => {
+  const spot = { lat: 19.0596, lon: 72.8295 };
+  it("passes within 150 m of the pin", () => {
+    const b = E.checkIn(E.accept(make({ geo: spot }), NOW), { lat: 19.0604, lon: 72.8295, accuracy: 10 }, NOW);
+    expect(b.checkIn?.distanceM).toBeGreaterThan(80);
+    expect(b.checkIn?.distanceM).toBeLessThan(100);
+  });
+
+  it("rejects a creator 2 km away with the distance", () => {
+    const b = E.accept(make({ geo: spot }), NOW);
+    try {
+      E.checkIn(b, { lat: 19.078, lon: 72.8295, accuracy: 15 }, NOW);
+      throw new Error("should have failed");
+    } catch (e) {
+      expect(e).toBeInstanceOf(E.EscrowError);
+      expect((e as E.EscrowError).distanceM).toBeGreaterThan(1900);
+      expect((e as Error).message).toMatch(/2\.0 km/);
+    }
+  });
+
+  it("OTP needs a check-in when the booking has a pin", () => {
+    expect(() => E.requireReadyForOtp(E.accept(make({ geo: spot }), NOW))).toThrow(/checked in/);
+    expect(() => E.requireReadyForOtp(E.accept(make(), NOW))).not.toThrow();
+  });
+});
+
+describe("delivery, approval and payout", () => {
+  it("approve charges the balance and pays the creator minus commission", () => {
+    let b = started(E.accept(make(), NOW));
+    b = E.deliver(b, { link: "https://instagram.com/reel/x" }, NOW);
+    expect(b.status).toBe("delivered");
+    b = E.approve(b, NOW + H);
+    const m = E.moneyOf(b);
+    expect(b.status).toBe("completed");
+    expect(m.paid).toBe(10800);
+    expect(m.paidOut).toBe(8500);
+    expect(m.held).toBe(2300); // brand fee 800 + commission 1,500 = Orbitly revenue
+  });
+
+  it("limits revisions to what was included", () => {
+    let b = E.deliver(started(E.accept(make(), NOW)), { note: "v1" }, NOW);
+    b = E.requestRevision(b, "Brighter edit", NOW);
+    expect(b.status).toBe("in_progress");
+    b = E.deliver(b, { note: "v2" }, NOW);
+    expect(() => E.requestRevision(b, "Again", NOW)).toThrow(/revisions are used/);
+  });
+
+  it("auto-approves 72h after delivery", () => {
+    const b = E.deliver(started(E.accept(make(), NOW)), { note: "done" }, NOW);
+    expect(E.autoApproveIfDue(b, NOW + 71 * H)).toBe(b);
+    const done = E.autoApproveIfDue(b, NOW + 73 * H);
+    expect(done.status).toBe("completed");
+    expect(done.autoApproved).toBe(true);
+  });
+});
+
+describe("disputes", () => {
+  it("freezes auto-approval and support can refund", () => {
+    const b = E.deliver(started(E.accept(make(), NOW)), { note: "done" }, NOW);
+    const d = E.openDispute(b, "brand", "Wrong product shown", NOW);
+    expect(d.autoApproveAt).toBeUndefined();
+    expect(E.applyTimeRules(d, NOW + 100 * H).status).toBe("disputed");
+    const r = E.resolveDispute(d, "refund", NOW);
+    expect(r.status).toBe("refunded");
+    expect(E.moneyOf(r).held).toBe(0);
+  });
+
+  it("support can release payment to the creator", () => {
+    const d = E.openDispute(E.deliver(started(E.accept(make(), NOW)), { note: "x" }, NOW), "creator", "Brand silent", NOW);
+    expect(E.resolveDispute(d, "release", NOW).status).toBe("completed");
+  });
+});
+
+describe("chat safety", () => {
+  it.each([
+    ["call me on 98765 43210", "[number hidden]"],
+    ["+91-9876543210", "[number hidden]"],
+    ["mail aarohi@gmail.com", "[email hidden]"],
+    ["pay aarohi@okaxis", "[UPI hidden]"],
+    ["ping me on WhatsApp", "[off-app contact hidden]"],
+  ])("masks %s", (input, label) => {
+    const r = E.maskContactInfo(input);
+    expect(r.masked).toBe(true);
+    expect(r.text).toContain(label);
+  });
+
+  it("leaves normal messages alone", () => {
+    expect(E.maskContactInfo("Shoot at 11, bring 3 outfits. Budget ₹25,000").masked).toBe(false);
+  });
+});

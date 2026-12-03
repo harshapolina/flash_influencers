@@ -254,12 +254,31 @@ export const api = {
     bookingType?: import("../types").BookingType;
     brief?: string;
     multiplier?: number;
+    offerAmount?: number;
+    geo?: { lat: number; lon: number };
+    paymentMethod?: "upi" | "card" | "netbanking";
   }) =>
     request<{ booking: import("../types").Booking }>("/bookings", {
       method: "POST",
       body: JSON.stringify(body),
     }),
   listBookings: () => request<{ bookings: import("../types").Booking[] }>("/bookings"),
+  getBooking: (id: string) => request<{ booking: import("../types").Booking }>(`/bookings/${id}`),
+  bookingQuote: (creatorId: number, amount?: number) =>
+    request<{ quote: import("../types").BookingQuote }>(
+      `/bookings/quote/${creatorId}${amount ? `?amount=${Math.round(amount)}` : ""}`,
+    ),
+  bookingAction: (
+    id: string,
+    action: "offer" | "offer/accept" | "check-in" | "deliver" | "revision" | "approve" | "rate" | "cancel" | "dispute" | "resolve",
+    body: Record<string, unknown> = {},
+  ) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/${action}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  cancelPreview: (id: string) =>
+    request<{ outcome: { refund: number; toCreator: number; rule: string } }>(`/bookings/${id}/cancel-preview`),
   updateBookingStatus: (id: string, status: "accepted" | "rejected" | "completed") =>
     request<{ booking: import("../types").Booking }>(`/bookings/${id}`, {
       method: "PATCH",

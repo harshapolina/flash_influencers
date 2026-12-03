@@ -22,6 +22,7 @@ import {
 import type { Booking, Creator, ExploreFilters, OnboardingRole } from "../types";
 import {
   loadCachedLocation,
+  saveCachedLocation,
   resolveDeviceLocation,
   type AppLocation,
   type LocationStatus,
@@ -75,6 +76,8 @@ type AppStoreValue = {
   resetSession: () => void;
   setUser: (user: ApiUser | null, token?: string | null) => void;
   refreshLocation: (force?: boolean) => Promise<AppLocation | null>;
+  /** Saves an exact spot (precise GPS fix or a searched / pinned place) as the user's location. */
+  setExactLocation: (location: AppLocation) => void;
   refreshCreatorInstant: () => Promise<boolean>;
   setCreatorInstant: (next: boolean) => Promise<boolean>;
   toggleLike: (id: number) => Promise<void>;
@@ -108,6 +111,9 @@ type AppStoreValue = {
     bookingType?: import("../types").BookingType;
     brief?: string;
     multiplier?: number;
+    offerAmount?: number;
+    geo?: { lat: number; lon: number };
+    paymentMethod?: "upi" | "card" | "netbanking";
   }) => Promise<Booking>;
   updateBookingStatus: (
     id: string,
@@ -397,7 +403,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         typeof error === "object" &&
         error &&
         "code" in error &&
-        (error as GeolocationPositionError).code === 1;
+        ((error as GeolocationPositionError).code === 1 || (error as { code?: unknown }).code === "denied");
       setState((s) => ({
         ...s,
         locationStatus: denied ? "denied" : "error",
@@ -405,6 +411,27 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }));
       return null;
     }
+  }, []);
+
+  const setExactLocation = useCallback((location: AppLocation) => {
+    saveCachedLocation(location);
+    setState((s) => ({
+      ...s,
+      location,
+      locationStatus: "ready",
+      filters: { ...s.filters, city: location.city || s.filters.city },
+    }));
+    void api
+      .updateMyLocation({
+        city: location.city || location.label,
+        label: location.street ? `${location.street}, ${location.city}` : location.label,
+        lat: location.lat,
+        lon: location.lon,
+      })
+      .then(({ user }) => {
+        if (user) setState((s) => ({ ...s, user }));
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -512,6 +539,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }));
       },
       refreshLocation,
+      setExactLocation,
       refreshCreatorInstant,
       setCreatorInstant,
       setTheme: (theme) => updatePreferences({ theme }),
@@ -653,6 +681,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     refreshSession,
     refreshCreators,
     refreshLocation,
+    setExactLocation,
     refreshCreatorInstant,
     setCreatorInstant,
     syncCampaignPrefs,

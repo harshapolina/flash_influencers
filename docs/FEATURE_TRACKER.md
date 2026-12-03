@@ -51,14 +51,16 @@ Statuses: `Not started` · `In progress` · `Partial` · `Awaiting config` · `A
 | Inbox list + mark-read | Completed | |
 | Thread send/list API | Completed | Polling-based; WebSocket still open |
 | Real-time WebSocket chat | Not started | |
-| Negotiation / agreements | Not started | |
+| Negotiation / agreements | Completed | Offer / counter / accept on bookings (min 50% of list); chat masks phone, email, UPI, WhatsApp |
 
 ## Phase 5–6 — Payments & physical OTP tracking
 
 | Feature | Status | Blockers |
 |---------|--------|----------|
-| Razorpay / payments | Not started | Gateway keys |
+| Booking escrow (demo payments) | Completed | 20% token at request, balance on approval, auto-approve 72h, tiered fees, refunds, cancellation rules, disputes — `server/src/services/escrow.ts` (26 tests) |
+| Razorpay / payments | Not started | Gateway keys — swap `DemoCheckout` for Razorpay Checkout |
 | Start OTP (in-app) | Completed | Brand generates → creator verifies → `in_progress` |
+| Precise location + GPS check-in | Completed | High-accuracy GPS / street search, 1–100 km radius with 1–25 km chips, creator checks in within 150 m of the shoot pin before OTP |
 | Live GPS tracking | Not started | Maps + FCM |
 | Collaboration timer | Not started | |
 

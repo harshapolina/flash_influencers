@@ -14,6 +14,7 @@ import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { istScheduleOptions } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
+import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
 import {
   loadBookingSearchMode,
   saveBookingSearchMode,
@@ -141,8 +142,9 @@ export function BrandHomeV2({
   onBookInstant?: (creator: Creator) => void;
 }) {
   const openFlow = onOpen;
-  const { state, setFilters, refreshCreators, refreshLocation, toggleSaveCreator, toggleSaveCampaign } =
+  const { state, setFilters, refreshCreators, setExactLocation, toggleSaveCreator, toggleSaveCampaign } =
     useAppStore();
+  const [exactOpen, setExactOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const instantFillRef = useRef<HTMLSpanElement>(null);
 
@@ -331,11 +333,19 @@ export function BrandHomeV2({
             <button className="brand-market-avatar" type="button" onClick={onProfile} aria-label="Open profile">
               {initials}
             </button>
+            {exactOpen && (
+              <PreciseLocationSheet
+                current={state.location}
+                subtitle="Creators are ranked by distance from this exact spot."
+                onSave={setExactLocation}
+                onClose={() => setExactOpen(false)}
+              />
+            )}
             <button
               type="button"
               className="creator-location-chip"
-              onClick={() => void refreshLocation(true)}
-              aria-label="Refresh location"
+              onClick={() => setExactOpen(true)}
+              aria-label="Set exact location"
             >
               <small>
                 <Icon name="pin" size={12} /> BRAND WORKSPACE
@@ -473,11 +483,19 @@ export function BrandHomeV2({
       </div>
 
       <header className="bv2-header">
+        {exactOpen && (
+          <PreciseLocationSheet
+            current={state.location}
+            subtitle="Creators are ranked by distance from this exact spot."
+            onSave={setExactLocation}
+            onClose={() => setExactOpen(false)}
+          />
+        )}
         <button
           type="button"
           className="bv2-location"
-          onClick={() => void refreshLocation(true)}
-          aria-label="Refresh location"
+          onClick={() => setExactOpen(true)}
+          aria-label="Set exact location"
         >
           <small>WORKSPACE</small>
           <strong>

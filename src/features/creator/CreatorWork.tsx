@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
+import { BookingDetailSheet } from "../bookings/BookingDetailSheet";
 import {
   buildMonthCells,
   parseBookingDate,
@@ -565,7 +566,23 @@ export function CreatorWorkScreen({
         )}
       </div>
 
+      {openItem?.bookingId && (
+        <BookingDetailSheet
+          bookingId={openItem.bookingId}
+          role="creator"
+          onClose={() => {
+            setOpenId(null);
+            void refresh(tab).catch(() => undefined);
+          }}
+          onChat={(threadId) => {
+            setOpenId(null);
+            onChat?.(threadId);
+          }}
+        />
+      )}
+
       {openItem &&
+        !openItem.bookingId &&
         createPortal(
         <div className="sheet-layer work-detail-layer" onClick={() => setOpenId(null)}>
           <div
