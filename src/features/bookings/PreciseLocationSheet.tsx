@@ -14,6 +14,7 @@ import {
   type GpsFix,
 } from "../../lib/location";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
+import { MapPin } from "./MapPin";
 import "./bookings.css";
 
 /** Live GPS: keeps refining until the fix is sharp, exposes progress for the UI. */
@@ -121,6 +122,34 @@ export function PreciseLocationSheet({
   const gps = usePreciseGps();
   const search = usePlaceSearch(query);
   const low = draft?.source === "gps" && accuracyLevel(draft.accuracy) === "low";
+  const [naming, setNaming] = useState(false);
+  const nameSeq = useRef(0);
+
+  /** Pin dragged on the map: take the exact point at once, then fill in the street name. */
+  const pinMoved = async (point: { lat: number; lon: number }) => {
+    const seq = ++nameSeq.current;
+    setDraft((d) => ({
+      label: d?.label || "Pinned on map",
+      city: d?.city || "",
+      region: d?.region || "",
+      country: d?.country || "",
+      street: "Pinned on map",
+      lat: point.lat,
+      lon: point.lon,
+      source: "manual",
+      updatedAt: Date.now(),
+    }));
+    setNaming(true);
+    try {
+      const { place } = await api.reversePlace(point.lat, point.lon);
+      if (seq !== nameSeq.current) return;
+      setDraft({ ...placeToLocation({ ...place, lat: point.lat, lon: point.lon }), lat: point.lat, lon: point.lon });
+    } catch {
+      /* keep the raw point */
+    } finally {
+      if (seq === nameSeq.current) setNaming(false);
+    }
+  };
 
   return createPortal(
     <div className="sheet-layer" onClick={onClose}>
@@ -147,8 +176,10 @@ export function PreciseLocationSheet({
                 ? "Finding you…"
                 : gps.status === "naming"
                   ? "Getting the address…"
-                  : draft
-                    ? draft.street || draft.label
+                  : naming
+                    ? "Getting the address…"
+                    : draft
+                      ? draft.street || draft.label
                     : "No location set"}
             </strong>
             <small>
@@ -159,6 +190,10 @@ export function PreciseLocationSheet({
           </p>
           {draft && <AccuracyChip location={draft} />}
         </div>
+
+        {draft && !gps.busy && (
+          <MapPin lat={draft.lat} lon={draft.lon} accuracy={draft.source === "gps" ? draft.accuracy : undefined} onMove={pinMoved} />
+        )}
 
         <button
           type="button"

@@ -1070,3 +1070,55 @@
     font-size: 20px;
   }
 }
+
+/* ── map pin ───────────────────────────────────────── */
+.ob-map {
+  margin: 10px 0 2px;
+}
+.ob-map-canvas {
+  height: 190px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #e9eef1;
+  z-index: 0;
+}
+.ob-map-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+.ob-map-pin {
+  background: none;
+  border: 0;
+}
+.ob-map-pin-head {
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: #0f1a22;
+  border: 3px solid #5cbcf0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.ob-map-pin-tail {
+  position: absolute;
+  left: 11px;
+  bottom: 0;
+  width: 8px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+}
+.ob-map .leaflet-control-attribution {
+  font-size: 9px;
+}
+/* hide hairline gaps between map tiles on fractional pixel ratios */
+.ob-map .leaflet-tile-container img {
+  width: 256.5px !important;
+  height: 256.5px !important;
+}
