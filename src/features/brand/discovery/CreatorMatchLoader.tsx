@@ -115,6 +115,7 @@ export function CreatorMatchLoader({
   prefs,
   scheduleDays = [],
   onSchedule,
+  onWidenRadius,
   liveMapCreators = [],
 }: {
   stage: number;
@@ -129,6 +130,8 @@ export function CreatorMatchLoader({
   prefs?: SearchPrefs | null;
   scheduleDays?: ScheduleDay[];
   onSchedule?: (iso: string) => void;
+  /** Rerun the same search with a bigger radius. */
+  onWidenRadius?: (radiusKm: number) => void;
   /** Live Instant creators with coords — shown as map icons while match is in flight. */
   liveMapCreators?: MatchedCreator[];
 }) {
@@ -259,6 +262,14 @@ export function CreatorMatchLoader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noMatch, dayKey, centerKey, prefs]);
   const bestDay = scheduleDays.find((d) => (dayCounts[d.iso] ?? 0) > 0);
+  // Offer a bigger radius only when it would actually reach someone (and stays
+  // within the app's 100 km search limit): round up to the next 5 km.
+  const MAX_SEARCH_KM = 100;
+  const nearestKm = result?.nearestOutsideKm ?? null;
+  const widenTo =
+    nearestKm !== null && nearestKm <= MAX_SEARCH_KM
+      ? Math.min(MAX_SEARCH_KM, Math.max(5, Math.ceil(nearestKm / 5) * 5))
+      : null;
   const countsLoaded = scheduleDays.every((d) => d.iso in dayCounts);
 
   const scanLabel =
@@ -406,8 +417,26 @@ export function CreatorMatchLoader({
                 </h2>
                 <p>
                   No creators within {formatKm(radius)} are available
-                  {mode === "instant" ? " for an instant booking" : " that day"}. Schedule for another day instead.
+                  {mode === "instant" ? " for an instant booking" : " that day"}.{" "}
+                  {widenTo ? "Widen your search or schedule for another day." : "Schedule for another day instead."}
                 </p>
+
+                {onWidenRadius && widenTo && nearestKm !== null && (
+                  <section className="match-widen">
+                    <span className="match-widen-icon" aria-hidden="true">
+                      <Icon name="pin" size={16} />
+                    </span>
+                    <div>
+                      <strong>Increase radius</strong>
+                      <small>
+                        The nearest available creator is {formatKm(nearestKm)} away.
+                      </small>
+                    </div>
+                    <button type="button" onClick={() => onWidenRadius(widenTo)}>
+                      Search {widenTo} km
+                    </button>
+                  </section>
+                )}
 
                 {onSchedule && prefs && scheduleDays.length > 0 && (
                   <section className="match-schedule">
@@ -446,9 +475,11 @@ export function CreatorMatchLoader({
                   </button>
                 ) : countsLoaded && scheduleDays.length > 0 ? (
                   <p className="match-schedule-empty">
-                    {result?.nearestOutsideKm
-                      ? `No one in this area for the next ${scheduleDays.length} days. The nearest creator is ${formatKm(result.nearestOutsideKm)} away — widen the radius to include them.`
-                      : `No one in this area for the next ${scheduleDays.length} days.`}
+                    {widenTo
+                      ? `No one in this area for the next ${scheduleDays.length} days. Increase the radius to include the nearest creator.`
+                      : nearestKm
+                        ? `No one in this area for the next ${scheduleDays.length} days. The nearest available creator is ${formatKm(nearestKm)} away, beyond the ${MAX_SEARCH_KM} km search limit.`
+                        : `No one in this area for the next ${scheduleDays.length} days.`}
                   </p>
                 ) : null}
                 <button className="refine-results" onClick={onClose}>
