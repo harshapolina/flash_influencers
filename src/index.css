@@ -34148,3 +34148,157 @@ html[data-theme="dark"] .brand-v2 .bv2-creators:empty::before {
   margin-inline: 4px !important;
   vertical-align: middle;
 }
+
+/* Brand settings · location from the device (no typing) */
+.bs-location {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--bs-line, #e3e8e1);
+  border-radius: 14px;
+  background: var(--bs-field, #f7f9f6);
+}
+.bs-location-pin {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #ddf3ff;
+  color: #278fc5;
+}
+.bs-location p {
+  min-width: 0;
+  margin: 0;
+}
+.bs-location strong {
+  display: block;
+  overflow: hidden;
+  font: 700 13px/1.3 "Manrope", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bs-location small {
+  display: block;
+  margin-top: 2px;
+  color: #6b7a86;
+  font: 500 11px/1.3 "Manrope", sans-serif;
+}
+.bs-location button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #278fc5;
+  color: #fff;
+  font: 700 12px/1 "Manrope", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bs-location button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+html[data-theme="dark"] .bs-location {
+  border-color: var(--line);
+  background: var(--dark-raised);
+}
+html[data-theme="dark"] .bs-location-pin {
+  background: #12304a;
+  color: #6fcafb;
+}
+html[data-theme="dark"] .bs-location strong {
+  color: var(--black);
+}
+html[data-theme="dark"] .bs-location small {
+  color: var(--muted);
+}
+
+/* ── Swipe deck · professional request / skip feedback ─────────────────── */
+.deck3-stage {
+  --intent: 0;
+}
+.deck3-stamp {
+  display: none !important;
+}
+.deck3-tint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+.deck3-tint.yes {
+  background: linear-gradient(90deg, #1f80bb73 0%, #1f80bb26 45%, transparent 75%);
+}
+.deck3-tint.no {
+  background: linear-gradient(270deg, #d0342c66 0%, #d0342c1f 45%, transparent 75%);
+}
+.deck3-intent {
+  position: absolute;
+  z-index: 3;
+  top: 34%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.82);
+  pointer-events: none;
+}
+.deck3-intent i {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff80;
+  border-radius: 50%;
+  background: #ffffffe6;
+  box-shadow: 0 12px 30px #0b1d2a40;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.deck3-intent.yes i {
+  color: #1f80bb;
+}
+.deck3-intent.no i {
+  color: #d0342c;
+}
+.deck3-intent b {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #0b1d2acc;
+  color: #fff;
+  font: 700 12px/1 "Manrope", sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.deck3-stage[data-lean="right"] .deck3-tint.yes,
+.deck3-stage[data-lean="left"] .deck3-tint.no {
+  opacity: var(--intent);
+}
+.deck3-stage[data-lean="right"] .deck3-intent.yes,
+.deck3-stage[data-lean="left"] .deck3-intent.no {
+  opacity: clamp(0, calc(var(--intent) * 1.4 - 0.15), 1);
+  transform: translate(-50%, -50%) scale(calc(0.82 + 0.18 * var(--intent)));
+}
+html[data-theme="dark"] .deck3-intent i {
+  border-color: #ffffff26;
+  background: #1a1e1ae6;
+}
+html[data-theme="dark"] .deck3-intent.yes i {
+  color: #6fcafb;
+}
+html[data-theme="dark"] .deck3-intent.no i {
+  color: #ff7a72;
+}
+/* Deck title stays on one line on narrow phones */
+.deck3-title strong {
+  overflow: hidden;
+  font-size: clamp(19px, 5.4vw, 24px) !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

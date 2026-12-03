@@ -295,6 +295,36 @@ authRouter.post("/demo-login", async (req, res) => {
   }
 });
 
+/** Change the signed-in user's password (needs the current one). */
+authRouter.post("/me/password", requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    const body = z
+      .object({
+        currentPassword: z.string().min(1),
+        newPassword: z.string().min(8).max(128),
+      })
+      .parse(req.body);
+    const user = await store.findUserById(req.user!.id);
+    if (!user) return fail(res, new Error("User not found"), 404);
+    if (!user.passwordHash) {
+      return fail(res, new Error("This account signs in with Google, so it has no password to change."), 400);
+    }
+    if (!(await verifyPassword(body.currentPassword, user.passwordHash))) {
+      return fail(res, new Error("Current password is incorrect"), 400);
+    }
+    if (body.currentPassword === body.newPassword) {
+      return fail(res, new Error("Choose a password you haven't used here"), 400);
+    }
+    await store.updateUser(user.id, {
+      passwordHash: await hashPassword(body.newPassword),
+      updatedAt: new Date().toISOString(),
+    });
+    return ok(res, { changed: true });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
 authRouter.patch("/me/location", requireAuth, async (req: AuthedRequest, res) => {
   try {
     const body = z

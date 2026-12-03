@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "../../lib/icons";
 import type { ThemePreference } from "../../lib/preferences";
 import { useAppStore } from "../../store/AppStore";
+import { api } from "../../lib/api";
 import { useSocialAccounts, type SocialPlatform } from "../../lib/useSocialAccounts";
 import type { IconName } from "../../types";
 
@@ -379,6 +380,8 @@ function BrandSocialAccounts({
   );
 }
 
+type TeamInvite = { email: string; role: string; invitedAt: string };
+
 /* ── Page ───────────────────────────────────────────────────────────── */
 
 export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
@@ -388,7 +391,8 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
     setReduceMotion,
     setNotificationPref,
     setLocalePrefs,
-    setTwoStepVerification,
+    refreshSession,
+    refreshLocation,
   } = useAppStore();
   const prefs = state.preferences;
   const meta = PAGE_META[page];
@@ -408,26 +412,63 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
     window.setTimeout(() => setToast(""), 1800);
   };
 
+  // Everything below is loaded from, and saved to, the account's profile on the server.
+  const profile = (state.user?.profile || {}) as Record<string, unknown>;
+  const savedBusiness = (profile.business || {}) as Partial<Record<"category" | "bio" | "website" | "contactEmail", string>>;
+  const savedBilling = (profile.billing || {}) as Partial<Record<"email" | "gstin", string>>;
+  const teamInvites = ((profile.team as { invites?: TeamInvite[] } | undefined)?.invites || []) as TeamInvite[];
+  const [saving, setSaving] = useState(false);
+
   // Business profile
   const [businessName, setBusinessName] = useState(company);
-  const [category, setCategory] = useState("Fashion & lifestyle");
-  const [bio, setBio] = useState("Modern Indian colour, crafted for everyday life.");
-  const [location, setLocation] = useState(
-    () => state.location?.label || "Mumbai, India",
-  );
-  useEffect(() => {
-    if (state.location?.label) setLocation(state.location.label);
-  }, [state.location?.label]);
-  const [website, setWebsite] = useState("theloom.in");
-  const [contactEmail, setContactEmail] = useState(state.user?.email || "hello@theloom.in");
+  const [category, setCategory] = useState(savedBusiness.category || "");
+  const [bio, setBio] = useState(savedBusiness.bio || "");
+  const [website, setWebsite] = useState(savedBusiness.website || "");
+  const [contactEmail, setContactEmail] = useState(savedBusiness.contactEmail || state.user?.email || "");
+  const [locating, setLocating] = useState(false);
+  // Location comes from the device (GPS, falling back to network location), not typing.
+  const locationLabel = state.location?.label || "";
+  const useCurrentLocation = async () => {
+    setLocating(true);
+    const found = await refreshLocation(true);
+    setLocating(false);
+    if (found) flash(`Location set to ${found.city || found.label}`);
+    else
+      flash(
+        state.locationStatus === "denied"
+          ? "Allow location access in your browser settings, then try again"
+          : "Couldn’t get your location. Try again.",
+      );
+  };
 
   // Billing
-  const [billingEmail, setBillingEmail] = useState("finance@theloom.in");
-  const [gstin, setGstin] = useState("27AABCT1234F1Z5");
+  const [billingEmail, setBillingEmail] = useState(savedBilling.email || "");
+  const [gstin, setGstin] = useState(savedBilling.gstin || "");
 
   // Team
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("Campaign manager");
+
+  // Real payments: the brand's own bookings
+  const bookings = state.bookings;
+  const paidBookings = bookings.filter((b) => b.status === "completed");
+  const dueBookings = bookings.filter((b) => b.status === "accepted" || b.status === "in_progress");
+  const sumPrice = (list: typeof bookings) => list.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+  const rupees = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+
+  const saveProfile = async (patch: Record<string, unknown>, done: string) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await api.saveOnboardingProgress({ profile: patch });
+      await refreshSession();
+      flash(done);
+    } catch (error) {
+      flash(error instanceof Error ? error.message : "Couldn’t save. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Security
   const [currentPassword, setCurrentPassword] = useState("");
@@ -457,23 +498,52 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
     window.location.href = `mailto:support@orbitly.app?subject=${subject}&body=${body}`;
   };
 
-  const runAction = () => {
+  const runAction = async () => {
     switch (page) {
-      case "Team management":
-        if (!inviteEmail.includes("@")) return flash("Enter a teammate’s email first");
+      case "Business profile": {
+        if (!businessName.trim()) return flash("Add your business name");
+        if (contactEmail && !/^\S+@\S+\.\S+$/.test(contactEmail)) return flash("Check the contact email");
+        return saveProfile(
+          {
+            company: businessName.trim(),
+            business: { category, bio: bio.trim(), website: website.trim(), contactEmail: contactEmail.trim() },
+          },
+          "Business profile saved",
+        );
+      }
+      case "Payments & billing": {
+        if (billingEmail && !/^\S+@\S+\.\S+$/.test(billingEmail)) return flash("Check the billing email");
+        if (gstin && !/^[0-9]{2}[A-Z0-9]{13}$/.test(gstin)) return flash("GSTIN should be 15 letters and numbers");
+        return saveProfile({ billing: { email: billingEmail.trim(), gstin } }, "Billing details saved");
+      }
+      case "Team management": {
+        const email = inviteEmail.trim().toLowerCase();
+        if (!/^\S+@\S+\.\S+$/.test(email)) return flash("Enter a teammate’s email first");
+        if (email === state.user?.email?.toLowerCase()) return flash("That’s your own email");
+        if (teamInvites.some((invite) => invite.email === email)) return flash("Already invited");
+        const invites = [...teamInvites, { email, role: inviteRole, invitedAt: new Date().toISOString() }];
+        await saveProfile({ team: { invites } }, `Added ${email} as ${inviteRole}`);
         setInviteEmail("");
-        return flash(`Invite sent as ${inviteRole}`);
-      case "Security & password":
-        if (newPassword || confirmPassword || currentPassword) {
-          if (!currentPassword) return flash("Enter your current password");
-          if (newPassword.length < 8) return flash("New password needs 8+ characters");
-          if (newPassword !== confirmPassword) return flash("New passwords don’t match");
+        return;
+      }
+      case "Security & password": {
+        if (!currentPassword) return flash("Enter your current password");
+        if (newPassword.length < 8) return flash("New password needs 8+ characters");
+        if (newPassword !== confirmPassword) return flash("New passwords don’t match");
+        setSaving(true);
+        try {
+          await api.changePassword({ currentPassword, newPassword });
           setCurrentPassword("");
           setNewPassword("");
           setConfirmPassword("");
-          return flash("Password updated");
+          flash("Password changed");
+        } catch (error) {
+          flash(error instanceof Error ? error.message : "Couldn’t change the password");
+        } finally {
+          setSaving(false);
         }
-        return flash("Security settings saved");
+        return;
+      }
       case "Subscription":
         return flash("Plan comparison coming soon");
       case "Help & support":
@@ -487,19 +557,14 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
   const heroStats: [string, string][] =
     page === "Team management"
       ? [
-          ["3 of 5", "Seats used"],
-          ["1", "Pending invite"],
+          [String(1 + teamInvites.length), teamInvites.length ? "People" : "Person"],
+          [String(teamInvites.length), teamInvites.length === 1 ? "Pending invite" : "Pending invites"],
         ]
-      : page === "Subscription"
+      : page === "Payments & billing"
         ? [
-            ["Growth", "Current plan"],
-            ["12 Jul", "Renews"],
+            [rupees(sumPrice(paidBookings)), "Paid to creators"],
+            [rupees(sumPrice(dueBookings)), "Due on active bookings"],
           ]
-        : page === "Payments & billing"
-          ? [
-              ["₹46,000", "Paid this month"],
-              ["₹28,000", "Due tomorrow"],
-            ]
           : page === "Connected integrations"
             ? [
                 [`${socialCount + Object.values(connected).filter(Boolean).length}`, "Connected"],
@@ -542,6 +607,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
               </Field>
               <Field label="Category">
                 <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                  <option value="">Choose a category</option>
                   <option>Fashion & lifestyle</option>
                   <option>Beauty & personal care</option>
                   <option>Food & beverage</option>
@@ -550,17 +616,51 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
                 </select>
               </Field>
               <Field label="Bio" hint={`${bio.length}/160 characters`}>
-                <textarea maxLength={160} value={bio} onChange={(e) => setBio(e.target.value)} />
+                <textarea
+                  maxLength={160}
+                  placeholder="What your brand makes and who it’s for"
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                />
               </Field>
             </div>
           </Section>
           <Section kicker="CONTACT" title="Location & links">
             <div className="bs-fields">
-              <Field label="Location">
-                <input value={location} onChange={(e) => setLocation(e.target.value)} />
-              </Field>
+              <div className="bs-field">
+                <span>Location</span>
+                <div className="bs-location">
+                  <span className="bs-location-pin" aria-hidden="true">
+                    <Icon name="pin" size={16} />
+                  </span>
+                  <p>
+                    <strong>{locationLabel || "Not set yet"}</strong>
+                    <small>
+                      {locating || state.locationStatus === "loading"
+                        ? "Finding your location…"
+                        : state.locationStatus === "denied"
+                          ? "Location access is blocked in your browser"
+                          : locationLabel
+                            ? state.location?.source === "gps"
+                              ? "From your device’s GPS"
+                              : state.location?.source === "ip"
+                                ? "Approximate, from your network. Allow location for GPS."
+                                : "Last known location"
+                            : "Uses your device location"}
+                    </small>
+                  </p>
+                  <button type="button" onClick={() => void useCurrentLocation()} disabled={locating}>
+                    {locating ? "Locating…" : locationLabel ? "Update" : "Use current location"}
+                  </button>
+                </div>
+              </div>
               <Field label="Website">
-                <input value={website} onChange={(e) => setWebsite(e.target.value)} />
+                <input
+                  inputMode="url"
+                  placeholder="yourbrand.com"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
               </Field>
               <Field label="Contact email">
                 <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
@@ -574,36 +674,52 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
         <>
           <Section kicker="PAYMENT METHODS" title="How you pay creators">
             <div className="bs-rows">
-              <Row icon="wallet" title="Visa ···· 9024" detail="Primary business card · Exp 08/28" trailing={<Pill tone="success">Default</Pill>} />
-              <Row icon="link" title="UPI · theloom@hdfc" detail="Backup for instant bookings" trailing={<Pill tone="neutral">Backup</Pill>} />
-              <Row icon="plus" title="Add payment method" detail="Card, UPI or net banking" onClick={() => flash("Payment methods open on the next release")} />
+              <Row
+                icon="wallet"
+                title="No payment method yet"
+                detail="Card, UPI and net banking arrive with online payments"
+                trailing={<Pill tone="neutral">Coming soon</Pill>}
+              />
             </div>
           </Section>
           <Section kicker="BILLING DETAILS" title="Invoices are issued to">
             <div className="bs-fields">
               <Field label="Billing email">
-                <input type="email" value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)} />
+                <input
+                  type="email"
+                  placeholder="finance@yourbrand.com"
+                  value={billingEmail}
+                  onChange={(e) => setBillingEmail(e.target.value)}
+                />
               </Field>
               <Field label="GSTIN" hint="Added to every invoice for input tax credit">
-                <input value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} />
+                <input
+                  placeholder="15-character GSTIN"
+                  maxLength={15}
+                  value={gstin}
+                  onChange={(e) => setGstin(e.target.value.toUpperCase().replace(/\s/g, ""))}
+                />
               </Field>
             </div>
           </Section>
-          <Section kicker="INVOICES" title="Recent payments">
+          <Section kicker="BOOKINGS" title="Recent payments">
             <div className="bs-rows">
-              {[
-                ["Summer Edit 2025 · Aarohi", "18 Jun · ₹18,000", "Paid", "success"],
-                ["Monsoon Stories · Rhea", "12 Jun · ₹28,000", "Paid", "success"],
-                ["Summer Edit 2025 · Kabir", "Due 03 Jul · ₹28,000", "Due", "info"],
-              ].map(([title, detail, status, tone]) => (
+              {[...paidBookings, ...dueBookings].slice(0, 6).map((booking) => (
                 <Row
-                  key={title}
+                  key={booking.id}
                   icon="wallet"
-                  title={title}
-                  detail={detail}
-                  trailing={<Pill tone={tone as Tone}>{status}</Pill>}
+                  title={`${booking.deliverable}${booking.creatorName ? ` · ${booking.creatorName}` : ""}`}
+                  detail={`${booking.date} · ${rupees(Number(booking.price) || 0)}`}
+                  trailing={
+                    <Pill tone={booking.status === "completed" ? "success" : "info"}>
+                      {booking.status === "completed" ? "Paid" : "Due"}
+                    </Pill>
+                  }
                 />
               ))}
+              {!paidBookings.length && !dueBookings.length && (
+                <Row icon="wallet" title="No payments yet" detail="Accepted and completed bookings show up here" />
+              )}
             </div>
           </Section>
         </>
@@ -611,15 +727,22 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
 
       {page === "Team management" && (
         <>
-          <Section kicker="MEMBERS" title="People in this workspace" aside={<Pill tone="neutral">3 / 5 seats</Pill>}>
+          <Section kicker="MEMBERS" title="People in this workspace">
             <div className="bs-rows">
-              {[
-                [initials, userName, state.user?.email || "Owner", "Owner", "info"],
-                ["AS", "Anika Shah", "anika@theloom.in", "Campaigns", "neutral"],
-                ["RP", "Rohan Patel", "rohan@theloom.in", "Finance", "neutral"],
-                ["MJ", "Meera Joshi", "Invite sent 2 days ago", "Pending", "danger"],
-              ].map(([mark, name, detail, roleName, tone]) => (
-                <Row key={name} mark={mark} title={name} detail={detail} trailing={<Pill tone={tone as Tone}>{roleName}</Pill>} />
+              <Row
+                mark={initials}
+                title={userName}
+                detail={state.user?.email || "Owner"}
+                trailing={<Pill tone="info">Owner</Pill>}
+              />
+              {teamInvites.map((invite) => (
+                <Row
+                  key={invite.email}
+                  mark={invite.email.slice(0, 2).toUpperCase()}
+                  title={invite.email}
+                  detail={`${invite.role} · invited ${new Date(invite.invitedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`}
+                  trailing={<Pill tone="neutral">Pending</Pill>}
+                />
               ))}
             </div>
           </Section>
@@ -647,45 +770,25 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
 
       {page === "Subscription" && (
         <>
-          <Section kicker="CURRENT PLAN" title="Growth" aside={<Pill tone="info">Active</Pill>}>
+          <Section kicker="CURRENT PLAN" title="Beta access" aside={<Pill tone="info">Active</Pill>}>
             <div className="bs-plan">
               <strong>
-                ₹4,999<small>/month</small>
+                ₹0<small>/month</small>
               </strong>
-              <p>Billed monthly to Visa ···· 9024. Renews on 12 Jul.</p>
+              <p>No charge while Orbitly is in beta. Paid plans will be announced before any billing starts.</p>
             </div>
           </Section>
-          <Section kicker="USAGE" title="This billing cycle">
-            <div className="bs-usage">
-              {[
-                ["Active campaigns", 3, 12],
-                ["Team seats", 3, 5],
-                ["Instant bookings", 18, 40],
-              ].map(([label, used, total]) => (
-                <div key={label as string}>
-                  <p>
-                    <strong>{label}</strong>
-                    <span>
-                      {used} of {total}
-                    </span>
-                  </p>
-                  <i>
-                    <b style={{ width: `${Math.round(((used as number) / (total as number)) * 100)}%` }} />
-                  </i>
-                </div>
-              ))}
-            </div>
-          </Section>
-          <Section kicker="INCLUDED" title="What you get">
+          <Section kicker="USAGE" title="Your workspace so far">
             <div className="bs-rows">
-              {[
-                ["search", "Unlimited creator discovery"],
-                ["briefcase", "12 active campaigns"],
-                ["trending", "Advanced performance reports"],
-                ["user", "5 team seats"],
-              ].map(([icon, label]) => (
-                <Row key={label} icon={icon as IconName} title={label} trailing={<span className="bs-check"><Icon name="check" size={12} /></span>} />
-              ))}
+              <Row icon="briefcase" title="Active bookings" detail="Accepted or in progress" trailing={<strong>{dueBookings.length}</strong>} />
+              <Row icon="check" title="Completed bookings" detail="Delivered and paid" trailing={<strong>{paidBookings.length}</strong>} />
+              <Row
+                icon="sparkles"
+                title="Instant bookings"
+                detail="Booked through Instant"
+                trailing={<strong>{bookings.filter((b) => b.bookingType === "instant" || b.mode === "instant").length}</strong>}
+              />
+              <Row icon="user" title="Team" detail="You plus pending invites" trailing={<strong>{1 + teamInvites.length}</strong>} />
             </div>
           </Section>
         </>
@@ -726,19 +829,23 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
           </Section>
           <Section kicker="PROTECTION" title="Sign-in security">
             <div className="bs-rows">
-              <ToggleItem
+              <Row
                 icon="shield"
                 title="Two-step verification"
-                detail="Ask for a mobile code when signing in"
-                on={prefs.twoStepVerification}
-                onChange={setTwoStepVerification}
+                detail="A code on your phone at every sign-in"
+                trailing={<Pill tone="neutral">Coming soon</Pill>}
               />
             </div>
           </Section>
           <Section kicker="SESSIONS" title="Where you’re signed in">
             <div className="bs-rows">
               <Row icon="user" title="This device" detail={`${state.user?.email || "Signed in"} · Active now`} trailing={<Pill tone="success">Current</Pill>} />
-              <Row icon="close" title="Sign out other sessions" detail="Ends every session except this one" danger onClick={() => flash("Other sessions signed out")} />
+              <Row
+                icon="close"
+                title="Sign out other sessions"
+                detail="Ends every session except this one"
+                trailing={<Pill tone="neutral">Coming soon</Pill>}
+              />
             </div>
           </Section>
         </>
