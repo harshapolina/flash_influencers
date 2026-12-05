@@ -16,6 +16,8 @@ export const HOUR = 60 * 60 * 1000;
 export const AUTO_APPROVE_MS = 72 * HOUR;
 export const RESPONSE_WINDOW_MS = { instant: 15 * 60 * 1000, scheduled: 24 * HOUR } as const;
 export const MIN_OFFER_RATE = 0.5;
+/** Before accepting, a creator may suggest their own price this many times. */
+export const MAX_CREATOR_COUNTERS = 2;
 export const HANDSHAKE_MAX_ATTEMPTS = 5;
 
 export class EscrowError extends Error {
@@ -126,11 +128,16 @@ export function newBookingMoney(input: {
 
 const openOffer = (b: Booking) => (b.offers || []).find((o) => o.status === "open");
 
+/** How many prices the creator has suggested before accepting (withdrawn and declined ones count). */
+export const creatorCounters = (b: Booking) => (b.offers || []).filter((o) => o.by === "creator" && (!b.acceptedAt || o.at <= b.acceptedAt)).length;
+
 export function makeOffer(b: Booking, by: Role, amount: number, note: string, now: number): Booking {
   if (b.status !== "pending" && b.status !== "accepted") deny("The price can't change once the shoot has started");
   const list = b.listPrice ?? b.creatorFee ?? b.price;
   if (amount < list * MIN_OFFER_RATE) deny(`Minimum offer is ${formatInr(list * MIN_OFFER_RATE)}`);
   if (amount > list * 3) deny("That offer is unusually high — check the amount");
+  if (b.status === "pending" && by === "creator" && creatorCounters(b) >= MAX_CREATOR_COUNTERS)
+    deny(`You've suggested a price ${MAX_CREATOR_COUNTERS} times. Accept or decline this request.`);
   const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "countered" as const } : o));
   offers.push({ id: nanoid(8), by, amount: Math.round(amount), note: note.trim(), at: new Date(now).toISOString(), status: "open" });
   // A new price restarts the clock for the other side: minutes for an instant booking, a day otherwise.
@@ -143,6 +150,22 @@ export function withdrawOffer(b: Booking, by: Role): Booking {
   const offer = openOffer(b);
   if (!offer || offer.by !== by) deny("You have no open offer to withdraw");
   return { ...b, offers: (b.offers || []).map((o) => (o.id === offer!.id ? { ...o, status: "countered" as const } : o)) };
+}
+
+/**
+ * Before the deal, the brand turns down the creator's price. The request stays open at the brand's
+ * price, so the creator can accept it or (if they have rounds left) suggest another price.
+ */
+export function declineOffer(b: Booking, by: Role, now: number): Booking {
+  const offer = openOffer(b);
+  if (b.status !== "pending") deny("This request is no longer open");
+  if (!offer || offer.by === by) deny("There's no price to decline");
+  const window = b.bookingType === "instant" ? RESPONSE_WINDOW_MS.instant : RESPONSE_WINDOW_MS.scheduled;
+  return {
+    ...b,
+    offers: (b.offers || []).map((o) => (o.id === offer!.id ? { ...o, status: "declined" as const } : o)),
+    expiresAt: new Date(now + window).toISOString(),
+  };
 }
 
 /**

@@ -261,7 +261,7 @@ export type BookingOffer = {
   amount: number;
   note: string;
   at: string;
-  status: "open" | "accepted" | "countered";
+  status: "open" | "accepted" | "countered" | "declined";
 };
 
 export type BookingPayment = {

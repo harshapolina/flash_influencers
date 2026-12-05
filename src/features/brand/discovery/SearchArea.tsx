@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { addVectorBase } from "../../../lib/maps/leafletVector";
 import { Icon } from "../../../lib/icons";
 import { locatePrecisely, placeFromFix, type AppLocation, type GpsFix } from "../../../lib/location";
 import { AccuracyChip } from "../../bookings/PreciseLocationSheet";
@@ -166,7 +167,7 @@ function AreaMap({ lat, lon, radiusKm, onTap }: { lat: number; lon: number; radi
       // Fractional zoom so the radius circle fills the preview instead of dropping a whole level.
       zoomSnap: 0.25,
     }).setView([lat, lon], 12);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+    addVectorBase(m);
     marker.current = L.marker([lat, lon], { icon: pin, interactive: false }).addTo(m);
     circle.current = L.circle([lat, lon], {
       radius: radiusKm * 1000,

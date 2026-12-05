@@ -36360,3 +36360,118 @@ html[data-theme="dark"] .match-schedule-days button.best {
     transition: none;
   }
 }
+
+/* Work tab: next deadline card, aligned */
+.creator-work-screen > .next-deadline {
+  display: grid !important;
+  grid-template-columns: 52px minmax(0, 1fr) 40px;
+  align-items: center !important;
+  gap: 12px !important;
+  height: auto !important;
+  min-height: 76px;
+  padding: 12px !important;
+  box-sizing: border-box;
+}
+.creator-work-screen > .next-deadline .deadline-date {
+  width: 52px !important;
+  height: 52px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: #d9f36a !important;
+  color: #10232d !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.creator-work-screen > .next-deadline .deadline-date strong {
+  font: 800 20px/1 Manrope, sans-serif !important;
+  color: #10232d !important;
+}
+.creator-work-screen > .next-deadline .deadline-date span {
+  font: 800 9.5px/1 Manrope, sans-serif !important;
+  letter-spacing: 0.1em;
+  color: #10232d !important;
+}
+.creator-work-screen > .next-deadline > div:nth-child(2) {
+  min-width: 0;
+  gap: 3px;
+}
+.creator-work-screen > .next-deadline > div:nth-child(2) > span {
+  font: 800 9.5px/1 Manrope, sans-serif !important;
+  letter-spacing: 0.12em;
+  color: #9fb0ba !important;
+}
+.creator-work-screen > .next-deadline > div:nth-child(2) > strong {
+  font: 800 15px/1.2 Manrope, sans-serif !important;
+  color: #fff !important;
+}
+.creator-work-screen > .next-deadline > div:nth-child(2) > small {
+  font: 500 12px/1.3 "DM Sans", sans-serif !important;
+  color: #b8c4cb !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.creator-work-screen > .next-deadline > button:last-child {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  display: grid !important;
+  place-items: center;
+  color: #fff !important;
+  margin: 0 !important;
+}
+
+/* Price rounds: the creator gets two price suggestions before accepting */
+.ibp-rounds,
+.counter-rounds {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px auto 0;
+  animation: hs3-in 0.3s ease both;
+}
+.counter-rounds {
+  justify-content: flex-start;
+  margin: 0 0 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(20, 30, 25, 0.08);
+}
+.ibp-rounds-dots,
+.counter-rounds > span {
+  display: inline-flex;
+  gap: 4px;
+}
+.ibp-rounds-dots i,
+.counter-rounds > span i {
+  width: 18px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(20, 30, 25, 0.12);
+  transition: background 0.3s ease, width 0.3s ease;
+}
+.ibp-rounds-dots i.used,
+.counter-rounds > span i.used {
+  background: #10232d;
+}
+.ibp-rounds-dots i.now {
+  background: #d9f36a;
+  width: 26px;
+}
+.ibp-rounds small,
+.counter-rounds small {
+  font: 700 11px/1 Manrope, sans-serif;
+  color: #5f6b66;
+  letter-spacing: 0.01em;
+}
+.request-status-popup > p.ibp-counter-note.declined,
+.ibp-counter-note.declined {
+  background: #f1f4f2;
+  color: #2f3a35;
+}

@@ -49,6 +49,11 @@ function nextStep(b: Booking, role: Role) {
         return { icon: "wallet" as const, text: `${peer} asked for ${formatInr(counter.amount)} · open to accept or decline`, tone: "warn" };
       if (counter)
         return { icon: "clock" as const, text: `You asked for ${formatInr(counter.amount)} · waiting for ${peer}`, tone: "" };
+      const declined = [...(b.offers ?? [])].reverse().find((o) => o.by === "creator" && o.status === "declined");
+      if (declined && role === "creator")
+        return { icon: "wallet" as const, text: `${peer} declined ${formatInr(declined.amount)} · open to reply`, tone: "warn" };
+      if (declined)
+        return { icon: "clock" as const, text: `You declined ${formatInr(declined.amount)} · waiting for ${peer}`, tone: "" };
       return role === "creator"
         ? { icon: "bell" as const, text: "New request · accept to unlock the exact location", tone: "warn" }
         : { icon: "clock" as const, text: `Waiting for ${peer} to accept`, tone: "" };

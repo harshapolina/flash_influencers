@@ -398,3 +398,29 @@ describe("counter-offer before accepting", () => {
     expect(E.moneyOf(booked).held).toBe(E.moneyOf(booked).token);
   });
 });
+
+describe("two rounds of price suggestions", () => {
+  it("declining a price keeps the request open at the brand's price, and the creator can still accept it", () => {
+    const request = make({}, { type: "instant" });
+    const declined = E.declineOffer(E.makeOffer(request, "creator", 13000, "", NOW), "brand", NOW);
+    expect(declined.status).toBe("pending");
+    expect(declined.offers!.at(-1)!.status).toBe("declined");
+    expect(E.moneyOf(declined).held).toBe(E.moneyOf(request).held);
+    const booked = E.accept(declined, NOW);
+    expect(booked.status).toBe("accepted");
+    expect(booked.creatorFee).toBe(request.creatorFee);
+  });
+
+  it("the creator gets two suggestions; a third is refused", () => {
+    const one = E.declineOffer(E.makeOffer(make(), "creator", 13000, "", NOW), "brand", NOW);
+    const two = E.makeOffer(one, "creator", 12500, "", NOW);
+    expect(E.creatorCounters(two)).toBe(2);
+    expect(() => E.makeOffer(E.declineOffer(two, "brand", NOW), "creator", 12000, "", NOW)).toThrow(/2 times/);
+  });
+
+  it("only the other side can decline, and only while the request is open", () => {
+    const countered = E.makeOffer(make(), "creator", 13000, "", NOW);
+    expect(() => E.declineOffer(countered, "creator", NOW)).toThrow(/no price/);
+    expect(() => E.declineOffer(make(), "brand", NOW)).toThrow(/no price/);
+  });
+});

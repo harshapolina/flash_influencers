@@ -2406,3 +2406,60 @@
     animation: none;
   }
 }
+
+/* Live trip map (vector) */
+.trip-map-wrap {
+  position: relative;
+}
+.trip-map-wrap .trip-map {
+  height: 200px;
+  background: #eef1f3;
+}
+.trip-map-credit {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.82);
+  font: 500 9px/1.2 "DM Sans", sans-serif;
+  color: #5b6b75;
+  pointer-events: none;
+}
+.trip-me {
+  position: relative;
+  width: 22px;
+  height: 22px;
+}
+.trip-me span {
+  position: relative;
+  z-index: 1;
+}
+.trip-me i {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: rgba(39, 143, 197, 0.22);
+  animation: trip-me-pulse 2s ease-out infinite;
+}
+@keyframes trip-me-pulse {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+.trip-spot-pin {
+  /* Bottom edge = the pin's tip, so MapLibre's "bottom" anchor lands on the spot. */
+  position: relative;
+  width: 30px;
+  height: 30px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trip-me i {
+    animation: none;
+  }
+}

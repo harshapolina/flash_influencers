@@ -41,6 +41,9 @@ const seenLive = new Set<string>();
  *  2. You accept → the same popup shows the brand's location, the shoot codes and chat.
  *  3. Start codes swapped → shoot runs; end codes swapped → you're paid.
  */
+
+/** Matches MAX_CREATOR_COUNTERS on the server. */
+const MAX_PRICE_ROUNDS = 2;
 export function InstantBookingPopup({
   onOpenWork,
   onOpenChat,
@@ -186,6 +189,11 @@ export function InstantBookingPopup({
   const started = booking.status === "in_progress";
   const offer = booking.offers?.find((o) => o.status === "open" && o.by === "brand");
   const myCounter = booking.offers?.find((o) => o.status === "open" && o.by === "creator");
+  // Before accepting, the creator may suggest their own price twice; the brand can decline each one.
+  const myPrices = (booking.offers ?? []).filter((o) => o.by === "creator");
+  const roundsUsed = myPrices.length;
+  const roundsLeft = Math.max(0, MAX_PRICE_ROUNDS - roundsUsed);
+  const lastDeclined = !myCounter ? [...myPrices].reverse().find((o) => o.status === "declined") : undefined;
   // Prices are agreed on the creator's fee; the payout is that fee minus Orbitly's commission.
   const fee = offer?.amount ?? booking.creatorFee ?? booking.money?.creatorFee ?? payout;
   const commissionRate =
@@ -238,6 +246,30 @@ export function InstantBookingPopup({
             <span className="ibp-amount-label">
               {myCounter ? "Your price · your payout if they agree" : offer ? "Their offer · your payout" : "Your payout"}
             </span>
+            {roundsUsed > 0 || counterOpen ? (
+              <div className="ibp-rounds" aria-label={`Price suggestions: ${Math.min(roundsUsed + (counterOpen && !myCounter ? 1 : 0), MAX_PRICE_ROUNDS)} of ${MAX_PRICE_ROUNDS}`}>
+                <span className="ibp-rounds-dots" aria-hidden>
+                  {Array.from({ length: MAX_PRICE_ROUNDS }, (_, i) => (
+                    <i key={i} className={i < roundsUsed ? "used" : counterOpen && !myCounter && i === roundsUsed ? "now" : ""} />
+                  ))}
+                </span>
+                <small>
+                  {counterOpen && !myCounter
+                    ? `Price suggestion ${roundsUsed + 1} of ${MAX_PRICE_ROUNDS}`
+                    : roundsLeft
+                      ? `${roundsUsed} of ${MAX_PRICE_ROUNDS} price suggestions used`
+                      : "Both price suggestions used"}
+                </small>
+              </div>
+            ) : null}
+            {lastDeclined && !counterOpen ? (
+              <p className="ibp-counter-note declined">
+                {brand} declined {formatInr(lastDeclined.amount)}.{" "}
+                {roundsLeft
+                  ? `Accept their ${formatInr(fee)}, or suggest one more price.`
+                  : `This is their final price: accept ${formatInr(fee)} or decline the request.`}
+              </p>
+            ) : null}
             {myCounter ? (
               <p className="ibp-counter-note">
                 You asked for {formatInr(myCounter.amount)} instead of {formatInr(booking.creatorFee ?? listPrice)}. Waiting for {brand} to accept.
@@ -298,7 +330,7 @@ export function InstantBookingPopup({
                       : `Choose between ${formatInr(minFee)} and ${formatInr(maxFee)}.`
                     : typed
                       ? `You'd get ${formatInr(payoutFor(typed))} after Orbitly's ${Math.round(commissionRate * 100)}% fee. ${brand} only pays this if they accept.`
-                      : `${brand} offered ${formatInr(fee)}. Send the price you'd accept; they can agree or cancel for a full refund.`}
+                      : `${brand} offered ${formatInr(fee)}. Send the price you'd accept; they can agree or decline it.${roundsLeft === 1 ? " This is your last suggestion." : ""}`}
                 </small>
                 <div className="ibp-actions">
                   <button type="button" className="incoming-decline" disabled={!!busy} onClick={() => setCounterOpen(false)}>
@@ -343,9 +375,11 @@ export function InstantBookingPopup({
                     {busy === "accept" ? "Accepting…" : `Accept ${formatInr(payout)}`}
                   </button>
                 </div>
-                <button type="button" className="ibp-counter-open" disabled={!!busy} onClick={() => setCounterOpen(true)}>
-                  <Icon name="wallet" size={14} /> Suggest a different price
-                </button>
+                {roundsLeft > 0 ? (
+                  <button type="button" className="ibp-counter-open" disabled={!!busy} onClick={() => setCounterOpen(true)}>
+                    <Icon name="wallet" size={14} /> {roundsUsed ? "Suggest another price" : "Suggest a different price"}
+                  </button>
+                ) : null}
               </>
             )}
             <p className="ibp-trust">

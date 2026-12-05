@@ -336,6 +336,8 @@ export function DealMessage({
             ? "Accepted"
             : state === "countered"
               ? "Replaced"
+              : state === "declined"
+                ? "Declined"
               : message.mine
                 ? "Waiting for reply"
                 : "Open offer"}

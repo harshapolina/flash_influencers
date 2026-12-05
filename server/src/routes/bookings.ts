@@ -751,6 +751,31 @@ bookingsRouter.post("/:id/offer/withdraw", requireCapability("bookings.progress"
   }
 });
 
+bookingsRouter.post("/:id/offer/decline", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const offer = a.booking.offers?.find((o) => o.status === "open");
+    const saved = await save(a.booking, escrow.declineOffer(a.booking, a.role, Date.now()));
+    const amount = escrow.formatInr(offer?.amount ?? 0);
+    const left = Math.max(0, escrow.MAX_CREATOR_COUNTERS - escrow.creatorCounters(saved));
+    const brandPrice = escrow.formatInr(saved.creatorFee ?? saved.price);
+    await postToChat(saved, req.user!.id, "deal", `Price of ${amount} declined`, { offerId: offer?.id, by: a.role });
+    await announce(
+      saved,
+      {
+        brand: `You declined ${amount}.`,
+        creator: `${saved.brandName || "The brand"} declined ${amount}. You can accept ${brandPrice}${left ? " or suggest another price" : ""}.`,
+        work: { status: "Price declined" },
+      },
+      "creator",
+    );
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
 bookingsRouter.post("/:id/offer/accept", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const a = await access(req, req.params.id);

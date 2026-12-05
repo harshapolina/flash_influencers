@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { createAppMap, type AppMap, type MapMarker } from "../../lib/maps/appMap";
+import { currentMapTheme } from "../../lib/maps/mapConfig";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import type { Booking } from "../../types";
@@ -133,22 +133,27 @@ function CreatorTrip({ booking, onBooking }: { booking: Booking; onBooking: (b: 
   );
 }
 
-const pin = L.divIcon({
-  className: "ob-map-pin",
-  html: '<span class="ob-map-pin-head"></span><span class="ob-map-pin-tail"></span>',
-  iconSize: [30, 42],
-  iconAnchor: [15, 30],
-});
-const me = L.divIcon({ className: "trip-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
+function pinElement() {
+  const el = document.createElement("div");
+  el.className = "ob-map-pin trip-spot-pin";
+  el.innerHTML = '<span class="ob-map-pin-head"></span><span class="ob-map-pin-tail"></span>';
+  return el;
+}
+function meElement() {
+  const el = document.createElement("div");
+  el.className = "trip-me";
+  el.innerHTML = "<i></i><span></span>";
+  return el;
+}
 
 function BrandTrip({ booking }: { booking: Booking }) {
   const j = booking.journey;
   const name = (booking.creatorName || "The creator").split(" ")[0];
   const box = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const dot = useRef<L.Marker | null>(null);
-  const line = useRef<L.Polyline | null>(null);
+  const map = useRef<AppMap | null>(null);
+  const dot = useRef<MapMarker | null>(null);
   const fitted = useRef(false);
+  const [ready, setReady] = useState(false);
   const [, tick] = useState(0);
   const geo = booking.geo!;
   const live = j?.last;
@@ -159,38 +164,40 @@ function BrandTrip({ booking }: { booking: Booking }) {
     return () => window.clearInterval(t);
   }, []);
 
+  // Vector map (OpenStreetMap data drawn by MapLibre), the same look as live tracking.
   useEffect(() => {
     if (!box.current || !j?.startedAt) return;
-    const m = L.map(box.current, { zoomControl: false, attributionControl: true }).setView([geo.lat, geo.lon], 15);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
-    L.marker([geo.lat, geo.lon], { icon: pin, interactive: false }).addTo(m);
-    m.attributionControl.setPrefix(false);
-    map.current = m;
-    const t = window.setTimeout(() => m.invalidateSize(), 300);
+    let alive = true;
+    let made: AppMap | null = null;
+    void createAppMap(box.current, { center: geo, zoom: 15, interactive: true, theme: currentMapTheme() }).then((m) => {
+      if (!alive) return m.destroy();
+      made = m;
+      m.addMarker(pinElement(), "bottom", geo);
+      map.current = m;
+      setReady(true);
+    });
     return () => {
-      window.clearTimeout(t);
-      m.remove();
+      alive = false;
+      made?.destroy();
       map.current = null;
       dot.current = null;
-      line.current = null;
       fitted.current = false;
+      setReady(false);
     };
   }, [geo.lat, geo.lon, j?.startedAt]);
 
   useEffect(() => {
     const m = map.current;
-    if (!m || !live) return;
-    const at: L.LatLngExpression = [live.lat, live.lon];
-    if (dot.current) dot.current.setLatLng(at);
-    else dot.current = L.marker(at, { icon: me, interactive: false, zIndexOffset: 500 }).addTo(m);
-    const path: L.LatLngExpression[] = [at, [geo.lat, geo.lon]];
-    if (line.current) line.current.setLatLngs(path);
-    else line.current = L.polyline(path, { color: "#278fc5", weight: 3, dashArray: "6 8", opacity: 0.8 }).addTo(m);
-    if (!fitted.current) {
-      m.fitBounds(L.latLngBounds(path), { padding: [36, 36], maxZoom: 16 });
-      fitted.current = true;
-    }
-  }, [live?.lat, live?.lon, live, geo.lat, geo.lon]);
+    if (!m || !ready || !live) return;
+    const at = { lat: live.lat, lon: live.lon };
+    if (dot.current) dot.current.setPosition(at);
+    else dot.current = m.addMarker(meElement(), "center", at);
+    const arrived = Boolean(j?.arrivedAt);
+    m.setRoute(arrived ? null : [at, geo], true);
+    const pad = { top: 44, bottom: 30, left: 36, right: 36 };
+    m.fitPoints(arrived ? [geo] : [at, geo], pad, { animate: fitted.current, maxZoom: 16.5 });
+    fitted.current = true;
+  }, [ready, live?.lat, live?.lon, live, geo, j?.arrivedAt]);
 
   if (!j?.startedAt)
     return (
@@ -216,7 +223,10 @@ function BrandTrip({ booking }: { booking: Booking }) {
           <small>{live ? `Updated ${ago(live.at)}` : "Waiting for the first location…"}</small>
         </p>
       </div>
-      <div ref={box} className="trip-map" role="img" aria-label={`Map showing ${name} and the shoot spot`} />
+      <div className="trip-map-wrap">
+        <div ref={box} className="trip-map" role="img" aria-label={`Map showing ${name} and the shoot spot`} />
+        <small className="trip-map-credit">© OpenStreetMap</small>
+      </div>
       <div className="trip-stats">
         <span>
           <small>DISTANCE</small>

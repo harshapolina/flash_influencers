@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { addVectorBase } from "../../lib/maps/leafletVector";
 
 const pinIcon = L.divIcon({
   className: "ob-map-pin",
@@ -34,10 +35,7 @@ export function MapPin({
   useEffect(() => {
     if (!box.current) return;
     const m = L.map(box.current, { zoomControl: false, attributionControl: true }).setView([lat, lon], 17);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap",
-    }).addTo(m);
+    addVectorBase(m);
     L.control.zoom({ position: "bottomright" }).addTo(m);
     m.attributionControl.setPrefix(false);
     const mk = L.marker([lat, lon], { draggable: true, icon: pinIcon, autoPan: true }).addTo(m);

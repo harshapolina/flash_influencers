@@ -50,6 +50,12 @@ function parseDue(due: string, _reference?: Date): Date | null {
   return parseBookingDate(raw, "scheduled");
 }
 
+/** "5 Dec" for a due date, or the raw text if it can't be read. */
+function shortDue(due: string) {
+  const d = parseDue(due);
+  return d ? d.toLocaleString("en-IN", { day: "numeric", month: "short" }) : due;
+}
+
 function formatLongDate(value: Date) {
   return formatIstLong(value);
 }
@@ -379,7 +385,7 @@ export function CreatorWorkScreen({
                     {item.brand} · {item.status}
                   </small>
                   <em>
-                    Due {item.due}
+                    Due {shortDue(item.due)}
                     {item.bucket === "completed"
                       ? " · Done"
                       : item.bucket === "applications"
@@ -476,8 +482,15 @@ export function CreatorWorkScreen({
               void openCalendar(due || today);
             }}
           >
-            <strong>{list[0].due.split(" ")[0] || "—"}</strong>
-            <span>{(list[0].due.split(" ")[1] || "").toUpperCase()}</span>
+            {(() => {
+              const due = parseDue(list[0].due, today);
+              return (
+                <>
+                  <strong>{due ? due.getDate() : "—"}</strong>
+                  <span>{due ? due.toLocaleString("en-IN", { month: "short" }).toUpperCase() : ""}</span>
+                </>
+              );
+            })()}
           </button>
           <div>
             <span>NEXT DEADLINE</span>
@@ -541,7 +554,7 @@ export function CreatorWorkScreen({
                   }}
                 >
                   <Icon name="calendar" size={12} />
-                  Due {item.due}
+                  Due {shortDue(item.due)}
                 </button>
                 <button
                   type="button"
@@ -641,7 +654,7 @@ export function CreatorWorkScreen({
 
             <div className="brief-meta">
               <span>
-                <Icon name="calendar" size={13} /> Due {openItem.due}
+                <Icon name="calendar" size={13} /> Due {shortDue(openItem.due)}
               </span>
               {openItem.location && (
                 <span>

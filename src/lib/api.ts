@@ -326,6 +326,7 @@ export const api = {
       | "offer"
       | "offer/accept"
       | "offer/withdraw"
+      | "offer/decline"
       | "journey/start"
       | "journey/ping"
       | "balance-mode"

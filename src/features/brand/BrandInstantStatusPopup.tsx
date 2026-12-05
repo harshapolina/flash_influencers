@@ -17,6 +17,9 @@ const CLOSED = ["rejected", "declined", "expired", "cancelled", "refunded", "fil
  * Brand-side status popup for a booking: waiting → accepted (swap start codes, chat) →
  * shoot running (swap end codes) → complete (balance charged).
  */
+
+/** Matches MAX_CREATOR_COUNTERS on the server. */
+const MAX_PRICE_ROUNDS = 2;
 export function BrandInstantStatusPopup({
   bookingId: initialBookingId,
   creator: initialCreator,
@@ -117,6 +120,12 @@ export function BrandInstantStatusPopup({
     const token = Math.round(total * 0.2);
     return { total, brandFee, topUp: token - (m?.held ?? 0), was: booking.creatorFee ?? m?.creatorFee ?? 0 };
   })();
+  // The creator gets two price suggestions. Declining the first keeps the request open at the brand's
+  // price; declining the last one ends the request with a full refund.
+  const creatorPrices = (booking?.offers ?? []).filter((o) => o.by === "creator");
+  const priceRound = creatorPrices.length;
+  const finalRound = priceRound >= MAX_PRICE_ROUNDS;
+  const declinedPrice = status === "pending" && !counter ? [...creatorPrices].reverse().find((o) => o.status === "declined") : undefined;
   const answerCounter = async (accept: boolean) => {
     if (!booking) return;
     setCounterBusy(accept ? "accept" : "decline");
@@ -124,7 +133,9 @@ export function BrandInstantStatusPopup({
     try {
       const next = accept
         ? (await api.bookingAction(booking.id, "offer/accept")).booking
-        : (await api.bookingAction(booking.id, "cancel", { reason: "Brand declined the creator's price" })).booking;
+        : finalRound
+          ? (await api.bookingAction(booking.id, "cancel", { reason: "Brand declined the creator's price" })).booking
+          : (await api.bookingAction(booking.id, "offer/decline")).booking;
       setBooking(next);
     } catch (err) {
       setCounterError(err instanceof Error ? err.message : "Could not update the booking");
@@ -148,8 +159,12 @@ export function BrandInstantStatusPopup({
         : accepted
           ? "REQUEST ACCEPTED"
           : counter
-            ? "NEW PRICE TO REVIEW"
-            : "REQUEST SENT";
+            ? finalRound
+              ? "FINAL PRICE TO REVIEW"
+              : "NEW PRICE TO REVIEW"
+            : declinedPrice
+              ? "WAITING FOR REPLY"
+              : "REQUEST SENT";
   const title = closed
     ? status === "expired"
       ? `${firstName} didn't respond in time.`
@@ -169,8 +184,10 @@ export function BrandInstantStatusPopup({
         : accepted
           ? `${firstName} accepted your request.`
           : counter
-            ? `${firstName} suggested a different price.`
-            : groupWaiting > 0 && rawStatus !== "pending"
+            ? `${firstName} suggested ${priceRound > 1 ? "another" : "a different"} price.`
+            : declinedPrice
+              ? `You declined ${firstName}'s price.`
+              : groupWaiting > 0 && rawStatus !== "pending"
             ? `Waiting on ${groupWaiting} more creator${groupWaiting === 1 ? "" : "s"}.`
             : groupWaiting > 0
               ? `Your request is with ${firstName} and ${groupWaiting} more.`
@@ -187,7 +204,9 @@ export function BrandInstantStatusPopup({
           : "The creator taps Shoot completed when you're done, then you swap end codes."
         : accepted
           ? `${firstName} can now see your location and is on the way. Swap start codes when you meet.`
-          : groupWaiting > 0
+          : declinedPrice
+            ? `Your offer of ${formatInr(booking?.creatorFee ?? 0)} still stands. ${firstName} can accept it${priceRound < MAX_PRICE_ROUNDS ? " or suggest one more price" : ""}.`
+            : groupWaiting > 0
             ? "The first creator to accept gets the booking. Your one token is held safely until then."
             : "We'll update this the moment they respond. Your token is held safely until then.";
 
@@ -220,6 +239,17 @@ export function BrandInstantStatusPopup({
         <h2>{title}</h2>
         {counter && counterQuote ? (
           <div className="counter-offer-card">
+            <div className="counter-rounds" aria-label={`Price round ${Math.min(priceRound, MAX_PRICE_ROUNDS)} of ${MAX_PRICE_ROUNDS}`}>
+              <span aria-hidden>
+                {Array.from({ length: MAX_PRICE_ROUNDS }, (_, i) => (
+                  <i key={i} className={i < priceRound ? "used" : ""} />
+                ))}
+              </span>
+              <small>
+                Round {Math.min(priceRound, MAX_PRICE_ROUNDS)} of {MAX_PRICE_ROUNDS}
+                {finalRound ? " · final price" : ""}
+              </small>
+            </div>
             <div className="counter-offer-row">
               <span>You offered</span>
               <s>{formatInr(counterQuote.was)}</s>
@@ -238,12 +268,14 @@ export function BrandInstantStatusPopup({
                 : counterQuote.topUp < 0
                   ? `Accepting refunds ${formatInr(-counterQuote.topUp)} of your token straight away.`
                   : "Your token stays the same."}{" "}
-              Declining cancels the request and refunds your token in full.
+              {finalRound
+                ? `This is ${firstName}'s final price. Declining ends the request and refunds your token in full.`
+                : `Declining keeps your offer; ${firstName} can accept it or suggest one more price.`}
             </p>
             {counterError ? <p className="booking-error">{counterError}</p> : null}
             <div className="counter-offer-actions">
               <button type="button" className="incoming-decline" disabled={!!counterBusy} onClick={() => void answerCounter(false)}>
-                {counterBusy === "decline" ? "Cancelling…" : "Decline"}
+                {counterBusy === "decline" ? (finalRound ? "Cancelling…" : "Declining…") : finalRound ? `Decline ${firstName}` : "Decline price"}
               </button>
               <button type="button" className="incoming-accept" disabled={!!counterBusy} onClick={() => void answerCounter(true)}>
                 {counterBusy === "accept" ? "Accepting…" : `Accept ${formatInr(counter.amount)}`}
