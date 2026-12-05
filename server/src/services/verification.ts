@@ -193,13 +193,16 @@ export function unmetMandatory(results: RequirementResult[]) {
   return results.filter((r) => r.mandatory && !r.satisfied);
 }
 
+/** Document states that don't hide a grandfathered account: not sent yet, or sent and awaiting review. */
+const GRACE_STATES = new Set(["missing", "pending_review", "uploaded", "under_review"]);
+
 /**
  * Whether the account meets its mandatory requirements. Accounts that kept access at the
- * cut-over (grandfathered) aren't hidden for documents they simply haven't uploaded yet — they're
+ * cut-over (grandfathered) aren't hidden for documents they haven't uploaded yet or that await review — they're
  * still asked for them — but a rejected, expired or revoked document counts like for everyone.
  */
 export function requirementsMetFor(results: RequirementResult[], grandfathered?: boolean) {
-  return unmetMandatory(results).filter((r) => !(grandfathered && r.kind === "document" && r.state === "missing")).length === 0;
+  return unmetMandatory(results).filter((r) => !(grandfathered && r.kind === "document" && GRACE_STATES.has(r.state))).length === 0;
 }
 
 /** Re-derives requirementsMet / identityVerified on the user after any verification change. */

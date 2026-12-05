@@ -136,8 +136,10 @@ export function BrandHomeV2({
   onBookInstant?: (creator: Creator) => void;
 }) {
   const openFlow = onOpen;
-  const { state, setFilters, refreshCreators, setExactLocation, toggleSaveCreator } =
+  const { state, setFilters, refreshCreators, refreshBookings, setExactLocation, toggleSaveCreator } =
     useAppStore();
+  const refreshBookingsRef = useRef(refreshBookings);
+  refreshBookingsRef.current = refreshBookings;
   const [exactOpen, setExactOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const instantFillRef = useRef<HTMLSpanElement>(null);
@@ -289,6 +291,22 @@ export function BrandHomeV2({
     setFilters(next);
     void refreshCreators("", next);
   }, [searchMode, scheduledDay, setFilters, refreshCreators]);
+
+  // Creators go online, offline or busy all the time: keep the "online" count and the ready-now
+  // list (and the Live / Requests counts) current while the brand is looking at home, and refresh as soon as the app comes back.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void refreshCreators("");
+      void refreshBookingsRef.current();
+    };
+    const id = window.setInterval(refresh, 20_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [refreshCreators]);
 
   useEffect(() => {
     const root = pageRef.current;

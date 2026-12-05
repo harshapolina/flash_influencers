@@ -15,8 +15,13 @@ describe("requirementsMetFor", () => {
     expect(requirementsMetFor([missingPhoto], true)).toBe(true);
   });
 
+  it("keeps grandfathered accounts visible while an uploaded document awaits review", () => {
+    expect(requirementsMetFor([req({ state: "pending_review" })], true)).toBe(true);
+    expect(requirementsMetFor([req({ state: "pending_review" })], false)).toBe(false);
+  });
+
   it("still hides grandfathered accounts for rejected, expired or revoked documents", () => {
-    for (const state of ["rejected", "expired"]) expect(requirementsMetFor([req({ state })], true)).toBe(false);
+    for (const state of ["rejected", "expired"] as const) expect(requirementsMetFor([req({ state })], true)).toBe(false);
   });
 
   it("doesn't forgive non-document checks like email or social", () => {

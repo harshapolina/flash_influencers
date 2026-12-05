@@ -14,7 +14,7 @@ import { ensureApplication, notifyApplicationStatus, transitionApplication } fro
 import { changeAccountStatus } from "../services/accountStatus.js";
 import { publicDocument, uploadDocument } from "../services/documents.js";
 import { HttpError } from "../services/txn.js";
-import { DOCUMENT_TYPES, evaluateRequirements, isDocumentType, overriddenKeysFor, type DocumentRecord } from "../services/verification.js";
+import { DOCUMENT_TYPES, evaluateRequirements, isDocumentType, overriddenKeysFor, requirementsMetFor, type DocumentRecord } from "../services/verification.js";
 import { acceptInvitation, openEntry, queuePosition, WAITLIST_REASONS } from "../services/waitlist.js";
 import { publicUser } from "../utils/http.js";
 
@@ -28,10 +28,16 @@ function need(user: User, capability: Parameters<typeof can>[1]) {
 accountRouter.get(
   "/status",
   route<AuthedRequest>(async (req, res) => {
-    const user = req.user!;
+    let user = req.user!;
     const app = await ensureApplication(user);
     const docs = (await UserDocumentModel.find({ userId: user.id, deletedAt: { $exists: false }, supersededBy: { $exists: false } }).sort({ type: 1 }).lean()).map((d) => lean<DocumentRecord>(d));
     const requirements = await evaluateRequirements(user, new Map(docs.map((d) => [d.type, d])), await overriddenKeysFor(user.id));
+    // Self-heal the stored flag when the rules changed since it was last derived (it gates search).
+    const met = requirementsMetFor(requirements, user.grandfathered);
+    if (met !== Boolean(user.requirementsMet)) {
+      await UserModel.updateOne({ id: user.id }, { $set: { requirementsMet: met } });
+      user = { ...user, requirementsMet: met };
+    }
     const entry = await openEntry(user.id);
     const invitation = entry?.status === "invited" ? await WaitlistInvitationModel.findOne({ entryId: entry.id, status: "sent" }, { expiresAt: 1, sentAt: 1 }).lean() : null;
     const openInfo = app.infoRequests.filter((r) => !r.resolvedAt);
