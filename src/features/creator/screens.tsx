@@ -9,6 +9,7 @@ import { istGreeting } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
 import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
 import { LiveBookingCard } from "../bookings/LiveBookingCard";
+import { VisibilityCard } from "./VisibilityCard";
 import { ensureMotionPermission, useGyroWater } from "../../lib/useGyroWater";
 
 function socialAccounts(profile?: Record<string, unknown>) {
@@ -228,6 +229,7 @@ export function CreatorHomeScreen({
         </div>
       </section>
 
+      <VisibilityCard />
       <LiveBookingCard role="creator" />
 
       <SectionTitle title="Opportunities for you" action="See all" onClick={onExplore} />
