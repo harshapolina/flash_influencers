@@ -356,6 +356,9 @@ const AppSettingSchema = new Schema(
 
 export const UserModel = mongoose.models.User || mongoose.model("User", UserSchema);
 export const OtpModel = mongoose.models.Otp || mongoose.model("Otp", OtpSchema);
+// Nearby search reads only creators inside the brand's area (lat/lon bounding box).
+CreatorSchema.index({ lat: 1, lon: 1 });
+
 export const CreatorModel = mongoose.models.Creator || mongoose.model("Creator", CreatorSchema);
 export const CampaignModel =
   mongoose.models.Campaign || mongoose.model("Campaign", CampaignSchema);

@@ -25,11 +25,15 @@ export function InstantCreatorDeck({
     const live = creator as Creator & Partial<MatchedCreator>;
     const distanceKm = typeof live.distanceKm === "number" ? live.distanceKm : null;
     const reply = typeof live.replyMinutes === "number" ? live.replyMinutes : null;
+    const eta = typeof live.etaMin === "number" ? live.etaMin : null;
+    const roadKm = typeof live.roadKm === "number" ? live.roadKm : null;
     return {
       ...creator,
       distanceKm,
       distance:
-        distanceKm === null
+        eta !== null && distanceKm !== null && distanceKm >= 0.05
+          ? `${live.etaSource === "estimate" ? "~" : ""}${eta} min away · ${roadKm ?? distanceKm} km by road`
+          : distanceKm === null
           ? "Distance unknown"
           : distanceKm < 0.05
             ? "Under 50 m away"

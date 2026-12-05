@@ -220,6 +220,9 @@ export type BookingJourney = {
   last?: { lat: number; lon: number; accuracy: number; at: string };
   distanceM?: number;
   etaMin?: number;
+  /** Distance by road to the shoot spot, and whether the ETA came from the road router or an estimate. */
+  roadM?: number;
+  etaSource?: "road" | "estimate";
   arrivedAt?: string;
 };
 

@@ -95,6 +95,21 @@ export const store = {
     return (await CreatorModel.find().lean()).map((c) => lean<CreatorProfile>(c));
   },
 
+  /**
+   * Creators whose saved location is inside `radiusKm` of `center`, read through the lat/lon
+   * index as a bounding box (exact distance is checked by the caller). Without a center, all.
+   */
+  async listCreatorsNear(center: { lat: number; lon: number } | null, radiusKm: number) {
+    if (!center) return this.listCreators();
+    const dLat = radiusKm / 111.32;
+    const dLon = radiusKm / (111.32 * Math.max(0.01, Math.cos((center.lat * Math.PI) / 180)));
+    const docs = await CreatorModel.find({
+      lat: { $gte: center.lat - dLat, $lte: center.lat + dLat },
+      lon: { $gte: center.lon - dLon, $lte: center.lon + dLon },
+    }).lean();
+    return docs.map((c) => lean<CreatorProfile>(c));
+  },
+
   async findCreator(id: number) {
     return lean<CreatorProfile | null>(await CreatorModel.findOne({ id }).lean());
   },
@@ -225,6 +240,14 @@ export const store = {
     if (filter.brandUserId) query.brandUserId = filter.brandUserId;
     if (typeof filter.creatorId === "number") query.creatorId = filter.creatorId;
     return (await BookingModel.find(query).sort({ createdAt: -1 }).lean()).map((b) =>
+      lean<Booking>(b),
+    );
+  },
+
+  /** Bookings of just these creators (availability checks for a search), newest first. */
+  async listBookingsForCreators(creatorIds: number[]) {
+    if (!creatorIds.length) return [] as Booking[];
+    return (await BookingModel.find({ creatorId: { $in: creatorIds } }).sort({ createdAt: -1 }).lean()).map((b) =>
       lean<Booking>(b),
     );
   },

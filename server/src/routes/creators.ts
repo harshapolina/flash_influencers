@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { travelTimesTo } from "../services/routing.js";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { store } from "../db/store.js";
@@ -54,7 +55,7 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
     const mode = q.bookingMode || (q.availableOnly || q.niche === "available now" ? "instant" : undefined);
     const allBookings =
       q.availableOnly || q.niche === "available now" || q.date || mode
-        ? await store.listBookings()
+        ? await store.listBookingsForCreators(list.map((c) => c.id))
         : [];
 
     list = list.filter((c) => {
@@ -170,8 +171,12 @@ creatorsRouter.get("/match", requireAuth, requireCapability("marketplace.search"
 
     const mode = q.mode === "schedule" ? "scheduled" : "instant";
     const targetDate = (q.date && parseIsoDate(q.date)) || startOfDay(new Date());
-    const bookings = await store.listBookings();
-    const all = (await filterEligibleCreators(await store.listCreators())) as (CreatorProfile & { lat?: number; lon?: number })[];
+    // Only read creators around the brand (indexed box a bit wider than the radius, so the
+    // "nearest outside your radius" hint still works), and only their bookings.
+    const searchKm = Math.min(500, Math.max(q.radiusKm * 3, q.radiusKm + 50));
+    const nearby = await store.listCreatorsNear(center, searchKm);
+    const all = (await filterEligibleCreators(nearby)) as (CreatorProfile & { lat?: number; lon?: number })[];
+    const bookings = await store.listBookingsForCreators(all.map((c) => c.id));
     // Only real creator accounts (skip seed-only rows), for instant and scheduled alike.
     const candidates = all.filter((c) => Boolean(c.userId));
     const free = candidates.filter((c) =>
@@ -205,6 +210,27 @@ creatorsRouter.get("/match", requireAuth, requireCapability("marketplace.search"
       .sort(byMatchThenDistance);
     const radiusExpanded = false;
 
+    // Uber-style dispatch: real road travel time to the brand for the closest creators (one router
+    // call), then Instant ranks by who arrives first; Schedule keeps best match first.
+    const ROUTED = 25;
+    const withEta: (typeof matched[number] & { etaMin: number | null; roadKm: number | null; etaSource?: string })[] = matched.map(
+      (c) => ({ ...c, etaMin: null, roadKm: null }),
+    );
+    if (center) {
+      const routable = withEta
+        .filter((c) => typeof c.lat === "number" && typeof c.lon === "number")
+        .sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
+        .slice(0, ROUTED);
+      const times = await travelTimesTo(center, routable.map((c) => ({ lat: c.lat!, lon: c.lon! })));
+      routable.forEach((c, i) => {
+        c.etaMin = times[i].etaMin;
+        c.roadKm = times[i].roadKm;
+        c.etaSource = times[i].source;
+      });
+      if (mode === "instant")
+        withEta.sort((a, b) => (a.etaMin ?? 1e9) - (b.etaMin ?? 1e9) || b.match - a.match);
+    }
+
     const replies = matched
       .map((c) => c.replyMinutes)
       .filter((v): v is number => typeof v === "number");
@@ -216,8 +242,9 @@ creatorsRouter.get("/match", requireAuth, requireCapability("marketplace.search"
       center: center ? { ...center, label: saved?.label || saved?.city || "" } : null,
       radiusKm: q.radiusKm,
       radiusExpanded,
-      creators: matched,
-      total: matched.length,
+      creators: withEta,
+      total: withEta.length,
+      sortedBy: center && mode === "instant" ? "arrival" : "match",
       availableTotal: free.length,
       verified: matched.filter((c) => c.verified).length,
       topMatch: matched[0]?.match ?? null,

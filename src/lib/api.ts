@@ -485,6 +485,10 @@ export type MatchParams = {
 
 export type MatchedCreator = import("../types").Creator & {
   distanceKm: number | null;
+  /** Travel time to the brand by road (router) or an estimate; nearest creators only. */
+  etaMin?: number | null;
+  roadKm?: number | null;
+  etaSource?: "road" | "estimate";
   lat?: number;
   lon?: number;
   replyMinutes: number | null;

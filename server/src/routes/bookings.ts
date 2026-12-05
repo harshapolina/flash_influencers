@@ -15,7 +15,7 @@ import { ensurePairThread } from "../services/threads.js";
 import { duesFor } from "../services/wallet.js";
 import { broadcastThreadMessage } from "../ws/chatHub.js";
 import { fail, ok } from "../utils/http.js";
-import { drivingRoute } from "../services/routing.js";
+import { drivingRoute, travelTimesTo } from "../services/routing.js";
 import { loadCreatorUsers, withLiveSocial } from "../services/matching.js";
 import { notifyUser } from "../services/notify.js";
 import { can, requireCapability } from "../services/accessPolicy.js";
@@ -826,7 +826,13 @@ bookingsRouter.post("/:id/journey/ping", requireCapability("bookings.progress"),
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     const arrivedBefore = Boolean(a.booking.journey?.arrivedAt);
-    const saved = await save(a.booking, escrow.pingJourney(a.booking, body, Date.now()));
+    const next = escrow.pingJourney(a.booking, body, Date.now());
+    // Real road time to the shoot pin (cached on a ~110 m grid, so frequent pings stay cheap).
+    if (next.journey && next.geo && !next.journey.arrivedAt) {
+      const [t] = await travelTimesTo(next.geo, [{ lat: body.lat, lon: body.lon }]);
+      next.journey = { ...next.journey, etaMin: t.etaMin, roadM: Math.round(t.roadKm * 1000), etaSource: t.source };
+    }
+    const saved = await save(a.booking, next);
     if (!arrivedBefore && saved.journey?.arrivedAt) {
       await announce(
         saved,
