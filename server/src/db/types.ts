@@ -110,6 +110,9 @@ export type CreatorProfile = {
   priceValue: number;
   /** The lowest price the creator accepts for a reel; brands can't offer less. */
   minPrice?: number;
+  /** Starting prices for the other packages (the reel price is priceValue). */
+  storyPrice?: number;
+  ugcPrice?: number;
   match: number;
   image: string;
   available: boolean;

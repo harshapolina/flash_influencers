@@ -136,12 +136,11 @@ export const store = {
     return lean<CreatorProfile>(doc);
   },
 
-  async updateCreatorPricing(creatorId: number, minPrice: number | null) {
-    const doc = await CreatorModel.findOneAndUpdate(
-      { id: creatorId },
-      minPrice == null ? { $unset: { minPrice: 1 } } : { $set: { minPrice } },
-      { new: true },
-    ).lean();
+  async updateCreatorPricing(creatorId: number, set: Partial<CreatorProfile>, unset: string[] = []) {
+    const update: Record<string, unknown> = {};
+    if (Object.keys(set).length) update.$set = set;
+    if (unset.length) update.$unset = Object.fromEntries(unset.map((k) => [k, 1]));
+    const doc = await CreatorModel.findOneAndUpdate({ id: creatorId }, update, { new: true }).lean();
     return lean<CreatorProfile | null>(doc);
   },
 

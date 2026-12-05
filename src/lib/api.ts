@@ -212,10 +212,10 @@ export const api = {
     request<{ savedIds: number[]; saved: boolean }>(`/creators/${id}/save`, { method: "POST" }),
   myCreatorProfile: () =>
     request<{ creator: import("../types").Creator }>("/creators/me"),
-  updateMyPricing: (minPrice: number | null) =>
+  updateMyPricing: (body: { priceValue?: number; storyPrice?: number | null; ugcPrice?: number | null; minPrice?: number | null }) =>
     request<{ creator: import("../types").Creator }>("/creators/me/pricing", {
       method: "PATCH",
-      body: JSON.stringify({ minPrice }),
+      body: JSON.stringify(body),
     }),
   updateMyAvailability: (body: {
     available?: boolean;

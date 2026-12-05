@@ -273,12 +273,46 @@ creatorsRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
 creatorsRouter.patch("/me/pricing", requireAuth, async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
-    const body = z.object({ minPrice: z.number().int().min(100).max(10_000_000).nullable() }).parse(req.body);
+    const amount = z.number().int().min(100).max(10_000_000);
+    const body = z
+      .object({
+        /** Reel price: the listed price brands book at. */
+        priceValue: amount.min(500).optional(),
+        storyPrice: amount.nullable().optional(),
+        ugcPrice: amount.nullable().optional(),
+        minPrice: amount.nullable().optional(),
+      })
+      .parse(req.body);
     const creator = await store.findCreatorByUserId(req.user!.id);
     if (!creator) return fail(res, new Error("Creator profile not found"), 404);
-    if (body.minPrice != null && body.minPrice > creator.priceValue)
-      return fail(res, new Error(`Your minimum can't be above your listed price of ₹${creator.priceValue.toLocaleString("en-IN")}`), 400);
-    const updated = await store.updateCreatorPricing(creator.id, body.minPrice);
+    const list = body.priceValue ?? creator.priceValue;
+    const set: Partial<typeof creator> = {};
+    const unset: string[] = [];
+    if (body.priceValue != null) {
+      set.priceValue = body.priceValue;
+      set.price = body.priceValue >= 1000 ? `₹${Math.round(body.priceValue / 1000)}K` : `₹${body.priceValue}`;
+    }
+    for (const key of ["storyPrice", "ugcPrice"] as const) {
+      if (body[key] === null) unset.push(key);
+      else if (body[key] != null) set[key] = body[key];
+    }
+    if (body.minPrice !== undefined) {
+      if (body.minPrice === null) unset.push("minPrice");
+      else if (body.minPrice > list)
+        return fail(res, new Error(`Your minimum can't be above your reel price of ₹${list.toLocaleString("en-IN")}`), 400);
+      else set.minPrice = body.minPrice;
+    } else if (creator.minPrice && creator.minPrice > list) {
+      // Lowering the reel price below the minimum brings the minimum down with it.
+      set.minPrice = list;
+    }
+    const updated = await store.updateCreatorPricing(creator.id, set, unset);
+    if (body.priceValue != null) {
+      const user = await store.findUserById(req.user!.id);
+      if (user) {
+        const fields = { ...((user.profile?.fields as Record<string, string>) || {}), "Pricing Preferences:AMOUNT": String(body.priceValue) };
+        await store.updateUser(user.id, { profile: { ...user.profile, fields }, updatedAt: new Date().toISOString() });
+      }
+    }
     return ok(res, { creator: updated });
   } catch (error) {
     return fail(res, error);

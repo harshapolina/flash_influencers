@@ -104,6 +104,8 @@ export type Creator = {
   priceValue: number;
   /** The lowest price this creator accepts; brands can't offer less. */
   minPrice?: number;
+  storyPrice?: number;
+  ugcPrice?: number;
   match: number;
   image: string;
   available: boolean;

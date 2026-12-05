@@ -86,6 +86,8 @@ const CreatorSchema = new Schema(
     price: String,
     priceValue: Number,
     minPrice: Number,
+    storyPrice: Number,
+    ugcPrice: Number,
     match: Number,
     image: String,
     available: Boolean,

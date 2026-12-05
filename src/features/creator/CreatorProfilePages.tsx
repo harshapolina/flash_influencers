@@ -200,29 +200,7 @@ export function CreatorProfilePage({
         </section>
       )}
 
-      {page === "Pricing & packages" && (
-        <section className="creator-page-card">
-          <h2>Starting packages</h2>
-          <div className="pricing-grid">
-            {[
-              ["Reel", price],
-              ["Story set", price ? String(Math.round(Number(price) * 0.45)) : ""],
-              ["UGC video", price ? String(Math.round(Number(price) * 1.2)) : ""],
-            ].map(([label, amount]) => (
-              <div key={label}>
-                <small>{label}</small>
-                <strong>
-                  {amount ? `₹${Number(amount).toLocaleString("en-IN")}` : "Not set"}
-                </strong>
-              </div>
-            ))}
-          </div>
-          <p className="page-note">
-            Brands see these as starting points. Final fees stay negotiable per brief.
-          </p>
-        </section>
-      )}
-      {page === "Pricing & packages" && <MinimumPriceCard />}
+      {page === "Pricing & packages" && <PricingStudio />}
 
       {page === "Availability" && <CreatorAvailabilityStudio />}
 
@@ -568,21 +546,12 @@ export function CreatorProfilePage({
 }
 
 /** The lowest price the creator accepts. Brands can't offer less than this. */
-function MinimumPriceCard() {
-  const [creator, setCreator] = useState<Creator | null>(null);
-  const [value, setValue] = useState("");
+function MinimumPriceCard({ creator, onSaved }: { creator: Creator; onSaved: (c: Creator) => void }) {
+  const [value, setValue] = useState(creator.minPrice ? String(creator.minPrice) : "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
-  useEffect(() => {
-    api
-      .myCreatorProfile()
-      .then(({ creator: c }) => {
-        setCreator(c);
-        setValue(c.minPrice ? String(c.minPrice) : "");
-      })
-      .catch(() => setMessage({ tone: "bad", text: "Couldn't load your pricing. Try again." }));
-  }, []);
-  if (!creator) return null;
+  // The reel price can pull the minimum down; show what the server keeps.
+  useEffect(() => setValue(creator.minPrice ? String(creator.minPrice) : ""), [creator.minPrice]);
   const list = creator.priceValue;
   const defaultMin = Math.ceil(list * 0.5);
   const typed = Number(value.replace(/\D/g, "")) || 0;
@@ -593,8 +562,8 @@ function MinimumPriceCard() {
     setBusy(true);
     setMessage(null);
     try {
-      const { creator: c } = await api.updateMyPricing(next);
-      setCreator(c);
+      const { creator: c } = await api.updateMyPricing({ minPrice: next });
+      onSaved(c);
       setValue(c.minPrice ? String(c.minPrice) : "");
       setMessage({ tone: "ok", text: next ? `Saved. Brands can offer from ₹${next.toLocaleString("en-IN")}.` : "Reset to half your listed price." });
     } catch (err) {
@@ -656,6 +625,115 @@ function MinimumPriceCard() {
           ) : null}
           <button type="submit" className="min-price-save" disabled={busy || invalid || !changed || !typed}>
             {busy ? "Saving…" : "Save minimum"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** Pricing & packages: the creator's package prices and their minimum, all editable here. */
+function PricingStudio() {
+  const [creator, setCreator] = useState<Creator | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    api
+      .myCreatorProfile()
+      .then(({ creator: c }) => setCreator(c))
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p className="page-note">Couldn't load your pricing. Go back and try again.</p>;
+  if (!creator) return <p className="page-note">Loading your prices…</p>;
+  return (
+    <>
+      <PackagePricesCard creator={creator} onSaved={setCreator} />
+      <MinimumPriceCard creator={creator} onSaved={setCreator} />
+    </>
+  );
+}
+
+type PackageKey = "priceValue" | "storyPrice" | "ugcPrice";
+const PACKAGES: { key: PackageKey; label: string; hint: string; ratio: number }[] = [
+  { key: "priceValue", label: "Reel", hint: "Your booking price", ratio: 1 },
+  { key: "storyPrice", label: "Story set", hint: "3 stories", ratio: 0.45 },
+  { key: "ugcPrice", label: "UGC video", hint: "For their channels", ratio: 1.2 },
+];
+
+function PackagePricesCard({ creator, onSaved }: { creator: Creator; onSaved: (c: Creator) => void }) {
+  const initial = (c: Creator) =>
+    Object.fromEntries(PACKAGES.map((p) => [p.key, c[p.key] ? String(c[p.key]) : ""])) as Record<PackageKey, string>;
+  const [values, setValues] = useState(() => initial(creator));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const num = (key: PackageKey) => Number(values[key].replace(/\D/g, "")) || 0;
+  const reel = num("priceValue");
+  const reelBad = reel < 500;
+  const otherBad = (["storyPrice", "ugcPrice"] as const).some((k) => values[k] !== "" && num(k) < 100);
+  const changed = PACKAGES.some((p) => num(p.key) !== (creator[p.key] ?? 0));
+  const save = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { creator: c } = await api.updateMyPricing({
+        priceValue: reel,
+        storyPrice: num("storyPrice") || null,
+        ugcPrice: num("ugcPrice") || null,
+      });
+      onSaved(c);
+      setValues(initial(c));
+      setMessage({ tone: "ok", text: "Prices saved. Brands see the new reel price right away." });
+    } catch (err) {
+      setMessage({ tone: "bad", text: err instanceof Error ? err.message : "Couldn't save your prices" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="creator-page-card price-card">
+      <h2>Your prices</h2>
+      <small className="price-card-sub">Tap a price to change it. Final fees stay negotiable per brief.</small>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (changed && !reelBad && !otherBad && !busy) void save();
+        }}
+      >
+        {PACKAGES.map((p) => {
+          const suggested = Math.round((reel * p.ratio) / 100) * 100;
+          return (
+            <label key={p.key} className={`price-row${p.key === "priceValue" && reelBad && values.priceValue ? " bad" : ""}`}>
+              <span className="price-row-text">
+                <b>{p.label}</b>
+                <small>{p.hint}</small>
+              </span>
+              <span className="price-row-input">
+                <i aria-hidden>₹</i>
+                <input
+                  inputMode="numeric"
+                  enterKeyHint="done"
+                  aria-label={`${p.label} price`}
+                  placeholder={p.key === "priceValue" ? "Set" : suggested ? suggested.toLocaleString("en-IN") : "Set"}
+                  value={num(p.key) ? num(p.key).toLocaleString("en-IN") : ""}
+                  onChange={(e) => {
+                    setMessage(null);
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                    setValues((v) => ({ ...v, [p.key]: digits }));
+                  }}
+                />
+              </span>
+            </label>
+          );
+        })}
+        <p className={`min-price-note${reelBad || otherBad || message?.tone === "bad" ? " bad" : message?.tone === "ok" ? " ok" : ""}`}>
+          {reelBad
+            ? "Set a reel price of at least ₹500."
+            : otherBad
+              ? "Package prices start at ₹100, or leave them empty."
+              : message?.text ?? "Empty packages show the suggested price to brands."}
+        </p>
+        <div className="min-price-actions">
+          <button type="submit" className="min-price-save" disabled={busy || !changed || reelBad || otherBad}>
+            {busy ? "Saving…" : "Save prices"}
           </button>
         </div>
       </form>
