@@ -137,7 +137,7 @@ const pin = L.divIcon({
   className: "ob-map-pin",
   html: '<span class="ob-map-pin-head"></span><span class="ob-map-pin-tail"></span>',
   iconSize: [30, 42],
-  iconAnchor: [15, 40],
+  iconAnchor: [15, 30],
 });
 const me = L.divIcon({ className: "trip-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
 
@@ -164,6 +164,7 @@ function BrandTrip({ booking }: { booking: Booking }) {
     const m = L.map(box.current, { zoomControl: false, attributionControl: true }).setView([geo.lat, geo.lon], 15);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
     L.marker([geo.lat, geo.lon], { icon: pin, interactive: false }).addTo(m);
+    m.attributionControl.setPrefix(false);
     map.current = m;
     const t = window.setTimeout(() => m.invalidateSize(), 300);
     return () => {

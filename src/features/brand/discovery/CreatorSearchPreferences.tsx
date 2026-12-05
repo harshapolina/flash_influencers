@@ -4,9 +4,9 @@ import { Icon } from "../../../lib/icons";
 import { useAppStore } from "../../../store/AppStore";
 import type { IconName } from "../../../types";
 import { PreciseLocationSheet } from "../../bookings/PreciseLocationSheet";
+import { SearchArea } from "./SearchArea";
 import "../../bookings/bookings.css";
 
-const RADIUS_PRESETS = [1, 2, 3, 5, 10, 25];
 
 function sheetHeight() {
   return Math.min(window.innerHeight - 10, Math.round(window.innerHeight * 0.92));
@@ -44,11 +44,6 @@ export function CreatorSearchPreferences({
   const [dragging, setDragging] = useState(false);
   const { state, setExactLocation } = useAppStore();
   const [locationOpen, setLocationOpen] = useState(false);
-  const locationLabel =
-    state.location?.street ||
-    state.location?.city ||
-    state.location?.label ||
-    (state.locationStatus === "loading" ? "Detecting…" : "Near you");
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     pointerId: number;
@@ -215,62 +210,13 @@ export function CreatorSearchPreferences({
                 </div>
               </div>
 
-              <div className="preference-location-row">
-                <label>
-                  <span>LOCATION</span>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label="Set exact search location"
-                    onClick={() => setLocationOpen(true)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setLocationOpen(true);
-                      }
-                    }}
-                  >
-                    <Icon name="pin" size={15} />
-                    <strong>{locationLabel}</strong>
-                    <Icon name="chevron" size={12} />
-                  </div>
-                </label>
-                <label>
-                  <span>RADIUS</span>
-                  <div>
-                    <Icon name="trending" size={15} />
-                    <strong>{radius} km</strong>
-                  </div>
-                </label>
-              </div>
-              <div className="preference-slider radius-slider">
-                <input
-                  type="range"
-                  min="1"
-                  max="100"
-                  step="1"
-                  value={radius}
-                  onChange={(event) => setRadius(Number(event.target.value))}
-                  aria-label="Search radius"
-                />
-                <div>
-                  <span>1 km</span>
-                  <span>100 km</span>
-                </div>
-                <div className="ob-radius-chips" role="group" aria-label="Quick radius">
-                  {RADIUS_PRESETS.map((km) => (
-                    <button
-                      type="button"
-                      key={km}
-                      className={radius === km ? "active" : ""}
-                      aria-pressed={radius === km}
-                      onClick={() => setRadius(km)}
-                    >
-                      {km} km
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <SearchArea
+                location={state.location}
+                radius={radius}
+                onRadius={setRadius}
+                onLocation={(loc) => void setExactLocation(loc)}
+                onChange={() => setLocationOpen(true)}
+              />
 
               <div className="preference-budget">
                 <div>
@@ -405,7 +351,7 @@ export function CreatorSearchPreferences({
             <Icon name="sparkles" size={15} />
             <p>
               <strong>
-                {categories.length || 1} niches · {radius} km · ₹{Math.round(budget / 1000)}K ·{" "}
+                {categories.length || 1} {(categories.length || 1) === 1 ? "niche" : "niches"} · {radius} km · ₹{Math.round(budget / 1000)}K ·{" "}
                 {count} creators
               </strong>
               <small>You can refine again on results.</small>

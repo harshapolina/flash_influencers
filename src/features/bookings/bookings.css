@@ -1108,7 +1108,7 @@
 .ob-map-pin-tail {
   position: absolute;
   left: 11px;
-  bottom: 0;
+  top: 28px;
   width: 8px;
   height: 4px;
   border-radius: 50%;

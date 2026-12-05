@@ -6,7 +6,7 @@ const pinIcon = L.divIcon({
   className: "ob-map-pin",
   html: '<span class="ob-map-pin-head"></span><span class="ob-map-pin-tail"></span>',
   iconSize: [30, 42],
-  iconAnchor: [15, 40],
+  iconAnchor: [15, 30],
 });
 
 /**
@@ -39,6 +39,7 @@ export function MapPin({
       attribution: "© OpenStreetMap",
     }).addTo(m);
     L.control.zoom({ position: "bottomright" }).addTo(m);
+    m.attributionControl.setPrefix(false);
     const mk = L.marker([lat, lon], { draggable: true, icon: pinIcon, autoPan: true }).addTo(m);
     mk.on("dragend", () => {
       const p = mk.getLatLng();
