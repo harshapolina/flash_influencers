@@ -474,6 +474,7 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         validateAgainstAvailability(body.bookingType, dateIso, creator, await store.listBookings({ creatorId: creator.id }));
         money = escrow.newBookingMoney({
           listPrice: Math.round(creator.priceValue * (body.multiplier || 1)),
+          minPrice: creator.minPrice ? Math.round(creator.minPrice * (body.multiplier || 1)) : null,
           offerAmount: body.offerAmount ?? null,
           completedTogether: await completedTogether(req.user!.id, creator.id),
           now,

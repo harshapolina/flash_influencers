@@ -136,6 +136,15 @@ export const store = {
     return lean<CreatorProfile>(doc);
   },
 
+  async updateCreatorPricing(creatorId: number, minPrice: number | null) {
+    const doc = await CreatorModel.findOneAndUpdate(
+      { id: creatorId },
+      minPrice == null ? { $unset: { minPrice: 1 } } : { $set: { minPrice } },
+      { new: true },
+    ).lean();
+    return lean<CreatorProfile | null>(doc);
+  },
+
   async updateCreatorLocation(
     userId: string,
     patch: { city: string; lat?: number; lon?: number; accuracy?: number },

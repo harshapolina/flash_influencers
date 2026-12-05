@@ -108,6 +108,8 @@ export type CreatorProfile = {
   views: string;
   price: string;
   priceValue: number;
+  /** The lowest price the creator accepts for a reel; brands can't offer less. */
+  minPrice?: number;
   match: number;
   image: string;
   available: boolean;
@@ -175,6 +177,8 @@ export type Booking = {
   // ── payment protection (see services/escrow.ts) ──
   /** Creator's listed price for the package. */
   listPrice?: number;
+  /** The creator's minimum for this package when the request was made. */
+  minPrice?: number;
   /** Agreed creator fee (after any negotiation). `price` stays the brand's all-in total. */
   creatorFee?: number;
   brandFeeRate?: number;

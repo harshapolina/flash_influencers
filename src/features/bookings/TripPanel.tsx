@@ -157,6 +157,9 @@ function BrandTrip({ booking }: { booking: Booking }) {
   const [, tick] = useState(0);
   const geo = booking.geo!;
   const live = j?.last;
+  const started = Boolean(j?.startedAt);
+  const arrived = Boolean(j?.arrivedAt);
+  const stage = arrived ? 2 : started ? 1 : 0;
 
   // "Updated 20s ago" keeps counting between polls.
   useEffect(() => {
@@ -164,9 +167,10 @@ function BrandTrip({ booking }: { booking: Booking }) {
     return () => window.clearInterval(t);
   }, []);
 
-  // Vector map (OpenStreetMap data drawn by MapLibre), the same look as live tracking.
+  // Vector map (OpenStreetMap data drawn by MapLibre). It shows the shoot spot from the moment the
+  // booking is accepted; the creator's dot and route appear once they start the trip.
   useEffect(() => {
-    if (!box.current || !j?.startedAt) return;
+    if (!box.current) return;
     let alive = true;
     let made: AppMap | null = null;
     void createAppMap(box.current, { center: geo, zoom: 15, interactive: true, theme: currentMapTheme() }).then((m) => {
@@ -184,58 +188,62 @@ function BrandTrip({ booking }: { booking: Booking }) {
       fitted.current = false;
       setReady(false);
     };
-  }, [geo.lat, geo.lon, j?.startedAt]);
+  }, [geo.lat, geo.lon]);
 
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready || !live) return;
+    if (!m || !ready || !live || !started) return;
     const at = { lat: live.lat, lon: live.lon };
     if (dot.current) dot.current.setPosition(at);
     else dot.current = m.addMarker(meElement(), "center", at);
-    const arrived = Boolean(j?.arrivedAt);
     m.setRoute(arrived ? null : [at, geo], true);
-    const pad = { top: 44, bottom: 30, left: 36, right: 36 };
+    const pad = { top: 72, bottom: 34, left: 40, right: 40 };
     m.fitPoints(arrived ? [geo] : [at, geo], pad, { animate: fitted.current, maxZoom: 16.5 });
     fitted.current = true;
-  }, [ready, live?.lat, live?.lon, live, geo, j?.arrivedAt]);
+  }, [ready, live?.lat, live?.lon, live, geo, started, arrived]);
 
-  if (!j?.startedAt)
-    return (
-      <div className="trip-card">
-        <span className="trip-dot idle">
-          <Icon name="clock" size={13} />
-        </span>
-        <p>
-          <strong>{name} hasn't left yet</strong>
-          <small>You'll see them on a live map as soon as they start the trip.</small>
-        </p>
-      </div>
-    );
+  const chip = arrived
+    ? { tone: "ok", icon: "check" as const, text: `${name} has arrived` }
+    : started
+      ? { tone: "go", icon: "pin" as const, text: live ? `On the way · ${ago(live.at)}` : "On the way · locating…" }
+      : { tone: "idle", icon: "clock" as const, text: `${name} hasn't started the trip` };
 
   return (
-    <div className="trip-live">
-      <div className="trip-live-head">
-        <span className={`trip-dot ${j.arrivedAt ? "ok" : "pulse"}`}>
-          <Icon name={j.arrivedAt ? "check" : "pin"} size={13} />
-        </span>
-        <p>
-          <strong>{j.arrivedAt ? `${name} has arrived` : `${name} is on the way`}</strong>
-          <small>{live ? `Updated ${ago(live.at)}` : "Waiting for the first location…"}</small>
-        </p>
-      </div>
+    <div className={`trip2 s${stage}`}>
+      <ol className="trip2-steps" aria-label="Trip progress">
+        {["Not started", "On the way", "Arrived"].map((label, i) => (
+          <li key={label} className={i < stage ? "done" : i === stage ? "now" : ""}>
+            <i />
+            <span>{label}</span>
+          </li>
+        ))}
+      </ol>
       <div className="trip-map-wrap">
-        <div ref={box} className="trip-map" role="img" aria-label={`Map showing ${name} and the shoot spot`} />
+        <div ref={box} className="trip-map" role="img" aria-label={`Map showing ${started ? `${name} and ` : ""}the shoot spot`} />
+        <span className={`trip2-chip ${chip.tone}`} key={chip.tone}>
+          <Icon name={chip.icon} size={12} />
+          {chip.text}
+        </span>
         <small className="trip-map-credit">© OpenStreetMap</small>
       </div>
       <div className="trip-stats">
-        <span>
-          <small>DISTANCE</small>
-          <b>{j.arrivedAt ? "At the spot" : fmtDistance(j.distanceM)}</b>
-        </span>
-        <span>
-          <small>ARRIVES IN</small>
-          <b>{j.arrivedAt ? "Now" : fmtEta(j.etaMin)}</b>
-        </span>
+        {started ? (
+          <>
+            <span>
+              <small>DISTANCE</small>
+              <b>{arrived ? "At your spot" : fmtDistance(j?.distanceM)}</b>
+            </span>
+            <span>
+              <small>ARRIVES IN</small>
+              <b>{arrived ? "Now" : fmtEta(j?.etaMin)}</b>
+            </span>
+          </>
+        ) : (
+          <span className="trip2-wait">
+            <small>NEXT</small>
+            <b>You'll see {name} live once they tap Start trip</b>
+          </span>
+        )}
       </div>
     </div>
   );

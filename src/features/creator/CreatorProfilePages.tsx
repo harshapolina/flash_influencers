@@ -222,6 +222,7 @@ export function CreatorProfilePage({
           </p>
         </section>
       )}
+      {page === "Pricing & packages" && <MinimumPriceCard />}
 
       {page === "Availability" && <CreatorAvailabilityStudio />}
 
@@ -563,5 +564,101 @@ export function CreatorProfilePage({
         </section>
       )}
     </div>
+  );
+}
+
+/** The lowest price the creator accepts. Brands can't offer less than this. */
+function MinimumPriceCard() {
+  const [creator, setCreator] = useState<Creator | null>(null);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useEffect(() => {
+    api
+      .myCreatorProfile()
+      .then(({ creator: c }) => {
+        setCreator(c);
+        setValue(c.minPrice ? String(c.minPrice) : "");
+      })
+      .catch(() => setMessage({ tone: "bad", text: "Couldn't load your pricing. Try again." }));
+  }, []);
+  if (!creator) return null;
+  const list = creator.priceValue;
+  const defaultMin = Math.ceil(list * 0.5);
+  const typed = Number(value.replace(/\D/g, "")) || 0;
+  const invalid = value !== "" && (typed < 100 || typed > list);
+  const changed = (creator.minPrice ?? 0) !== typed;
+  const presets = [0.25, 0.4, 0.6].map((r) => Math.round((list * r) / 100) * 100);
+  const save = async (next: number | null) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { creator: c } = await api.updateMyPricing(next);
+      setCreator(c);
+      setValue(c.minPrice ? String(c.minPrice) : "");
+      setMessage({ tone: "ok", text: next ? `Saved. Brands can offer from ₹${next.toLocaleString("en-IN")}.` : "Reset to half your listed price." });
+    } catch (err) {
+      setMessage({ tone: "bad", text: err instanceof Error ? err.message : "Couldn't save" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="creator-page-card min-price-card">
+      <div className="min-price-head">
+        <div>
+          <h2>Minimum price</h2>
+          <small>The lowest offer a brand can send you for a reel.</small>
+        </div>
+        <span className="min-price-list">
+          Listed <b>₹{list.toLocaleString("en-IN")}</b>
+        </span>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!invalid && changed && !busy) void save(typed || null);
+        }}
+      >
+        <label className="min-price-input">
+          <span aria-hidden>₹</span>
+          <input
+            inputMode="numeric"
+            aria-label="Minimum price"
+            placeholder={defaultMin.toLocaleString("en-IN")}
+            value={typed ? typed.toLocaleString("en-IN") : ""}
+            onChange={(e) => {
+              setMessage(null);
+              setValue(e.target.value.replace(/\D/g, "").slice(0, 8));
+            }}
+          />
+        </label>
+        <div className="min-price-chips">
+          {presets.map((v) => (
+            <button key={v} type="button" className={typed === v ? "on" : ""} onClick={() => setValue(String(v))}>
+              ₹{v.toLocaleString("en-IN")}
+            </button>
+          ))}
+        </div>
+        <p className={`min-price-note${invalid || message?.tone === "bad" ? " bad" : message?.tone === "ok" ? " ok" : ""}`}>
+          {invalid
+            ? `Choose between ₹100 and your listed ₹${list.toLocaleString("en-IN")}.`
+            : message?.text ??
+              (creator.minPrice
+                ? "Bundles scale with your price. You can still accept anything in chat."
+                : `Not set: brands can offer from ₹${defaultMin.toLocaleString("en-IN")} (half your listed price).`)}
+        </p>
+        <div className="min-price-actions">
+          {creator.minPrice ? (
+            <button type="button" className="min-price-reset" disabled={busy} onClick={() => void save(null)}>
+              Reset
+            </button>
+          ) : null}
+          <button type="submit" className="min-price-save" disabled={busy || invalid || !changed || !typed}>
+            {busy ? "Saving…" : "Save minimum"}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }

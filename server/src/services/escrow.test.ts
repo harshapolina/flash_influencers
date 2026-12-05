@@ -424,3 +424,21 @@ describe("two rounds of price suggestions", () => {
     expect(() => E.declineOffer(make(), "brand", NOW)).toThrow(/no price/);
   });
 });
+
+describe("creator's minimum price", () => {
+  it("brands can offer down to the creator's own minimum, not below", () => {
+    expect(E.minOfferFor(18000)).toBe(9000);
+    expect(E.minOfferFor(18000, 2000)).toBe(2000);
+    expect(E.minOfferFor(18000, 25000)).toBe(18000);
+    const base = { listPrice: 18000, completedTogether: 0, now: NOW, bookingType: "instant" as const };
+    expect(E.newBookingMoney({ ...base, offerAmount: 2500, minPrice: 2000 }).creatorFee).toBe(2500);
+    expect(() => E.newBookingMoney({ ...base, offerAmount: 1500, minPrice: 2000 })).toThrow(/₹2,000/);
+    expect(() => E.newBookingMoney({ ...base, offerAmount: 2500 })).toThrow(/₹9,000/);
+  });
+
+  it("price suggestions on a request respect the minimum stored on it", () => {
+    const b = { ...make(), minPrice: 3000 };
+    expect(E.makeOffer(b, "brand", 3500, "", NOW).offers!.at(-1)!.amount).toBe(3500);
+    expect(() => E.makeOffer(b, "brand", 2500, "", NOW)).toThrow(/₹3,000/);
+  });
+});

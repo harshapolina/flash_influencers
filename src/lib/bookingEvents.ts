@@ -18,6 +18,18 @@ export function onOpenLiveBooking(handler: (bookingId: string) => void) {
   return () => window.removeEventListener(OPEN_BOOKING, listener);
 }
 
+const CHANGED = "orbitly:booking-changed";
+
+/** A live update arrived for a booking (new request, accept, trip, codes…): screens reload it straight away. */
+export const announceBookingChanged = (bookingId?: string) =>
+  window.dispatchEvent(new CustomEvent(CHANGED, { detail: { bookingId } }));
+
+export function onBookingChanged(handler: (bookingId?: string) => void) {
+  const listener = (e: Event) => handler((e as CustomEvent<{ bookingId?: string }>).detail?.bookingId);
+  window.addEventListener(CHANGED, listener);
+  return () => window.removeEventListener(CHANGED, listener);
+}
+
 export function onOpenBookingChat(handler: (detail: OpenChatDetail) => void) {
   const listener = (e: Event) => handler((e as CustomEvent<OpenChatDetail>).detail);
   window.addEventListener(OPEN_CHAT, listener);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type AppNotification } from "../lib/api";
 import { connectUserSocket } from "../lib/chatSocket";
+import { announceBookingChanged } from "../lib/bookingEvents";
 import { Icon, type IconName } from "../lib/icons";
 import {
   alertPermission,
@@ -71,6 +72,7 @@ export function BookingNotifications({
   const receive = useCallback((notification: AppNotification) => {
     if (seen.current.has(notification.id)) return;
     seen.current.add(notification.id);
+    if (notification.bookingId) announceBookingChanged(notification.bookingId);
     if (document.visibilityState !== "visible") {
       // Android app in the background: raise a system notification. (Browsers get the
       // Web Push from the service worker instead.)

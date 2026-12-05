@@ -269,6 +269,22 @@ creatorsRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
+/** The creator's lowest acceptable price (null clears it, back to half the listed price). */
+creatorsRouter.patch("/me/pricing", requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z.object({ minPrice: z.number().int().min(100).max(10_000_000).nullable() }).parse(req.body);
+    const creator = await store.findCreatorByUserId(req.user!.id);
+    if (!creator) return fail(res, new Error("Creator profile not found"), 404);
+    if (body.minPrice != null && body.minPrice > creator.priceValue)
+      return fail(res, new Error(`Your minimum can't be above your listed price of ₹${creator.priceValue.toLocaleString("en-IN")}`), 400);
+    const updated = await store.updateCreatorPricing(creator.id, body.minPrice);
+    return ok(res, { creator: updated });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
 creatorsRouter.patch("/me/location", requireAuth, requireCapability("location.share"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);

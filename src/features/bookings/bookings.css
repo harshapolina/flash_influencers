@@ -2463,3 +2463,229 @@
     animation: none;
   }
 }
+
+/* ── Brand trip: 3-step tracker over a vector map ─────────────────── */
+.trip2 {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  box-shadow: 0 8px 22px rgba(16, 35, 45, 0.05);
+  overflow: hidden;
+  text-align: left;
+}
+.trip2-steps {
+  display: flex;
+  margin: 0;
+  padding: 12px 14px 10px;
+  list-style: none;
+  gap: 6px;
+}
+.trip2-steps li {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trip2-steps i {
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: #e6ecef;
+  position: relative;
+  overflow: hidden;
+}
+.trip2-steps i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #10232d;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.trip2-steps li.done i::after { transform: none; }
+.trip2-steps li.now i::after { transform: scaleX(0.45); background: #2b8fd0; animation: trip2-flow 1.6s ease-in-out infinite; }
+.trip2.s2 .trip2-steps li.now i::after { transform: none; background: #1f9d55; animation: none; }
+.trip2-steps span { font: 700 10.5px/1 Manrope, sans-serif; color: #98a4aa; letter-spacing: 0.01em; }
+.trip2-steps li.done span, .trip2-steps li.now span { color: #10232d; }
+@keyframes trip2-flow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.trip2 .trip-map-wrap .trip-map { height: 210px; }
+.trip2.s0 .trip-map { filter: saturate(0.6); }
+.trip2-chip {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding: 7px 11px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 16px rgba(16, 35, 45, 0.16);
+  font: 700 12px/1.1 Manrope, sans-serif;
+  color: #10232d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: hs3-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.trip2-chip.idle { color: #5f6b66; }
+.trip2-chip.go { color: #1d6fa5; }
+.trip2-chip.ok { background: #1f9d55; color: #fff; }
+.trip2 .trip-stats { border-top: 1px solid #edf1f3; }
+.trip2-wait b { font-size: 13px !important; font-weight: 700; color: #5f6b66; }
+
+/* ── Start codes wait for arrival ─────────────────────────────────── */
+.hs3-locked {
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #f4f7f8;
+  border: 1px dashed #d3dde2;
+  text-align: left;
+}
+.hs3-lock-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #10232d;
+  box-shadow: 0 2px 6px rgba(16, 35, 45, 0.08);
+}
+.hs3-locked strong { display: block; font: 800 14px/1.25 Manrope, sans-serif; color: #10232d; }
+.hs3-locked small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: #6b7570; }
+.hs3-lock-skip {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 700 12px/1 Manrope, sans-serif;
+  color: #1d6fa5;
+}
+
+/* Codes slide up when they unlock */
+@keyframes hs3-rise {
+  from { opacity: 0; transform: translate3d(0, 36px, 0) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.hs3.start { animation: hs3-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* ── Live shoot card ──────────────────────────────────────────────── */
+.hs4-live {
+  position: relative;
+  padding: 16px;
+  border-radius: 18px;
+  background: radial-gradient(120% 140% at 100% 0%, #1d3a48 0%, #10232d 60%);
+  color: #fff;
+  overflow: hidden;
+  animation: hs3-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.hs4-top { display: flex; align-items: center; justify-content: space-between; }
+.hs4-top small { font-size: 11.5px; color: rgba(255, 255, 255, 0.6); }
+.hs4-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  font: 800 10.5px/1 Manrope, sans-serif;
+  letter-spacing: 0.12em;
+}
+.hs4-rec i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5a4e;
+  box-shadow: 0 0 0 0 rgba(255, 90, 78, 0.6);
+  animation: hs4-rec 1.4s ease-out infinite;
+}
+@keyframes hs4-rec {
+  0% { box-shadow: 0 0 0 0 rgba(255, 90, 78, 0.55); }
+  100% { box-shadow: 0 0 0 8px rgba(255, 90, 78, 0); }
+}
+.hs4-timer {
+  display: block;
+  margin-top: 14px;
+  font: 800 40px/1 Manrope, sans-serif;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.hs4-with { display: block; margin-top: 6px; font-size: 12.5px; color: rgba(255, 255, 255, 0.68); }
+.hs4-done {
+  width: 100%;
+  height: 50px;
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: #d9f36a;
+  color: #10232d;
+  font: 800 15px/1 Manrope, sans-serif;
+  box-shadow: 0 8px 20px rgba(217, 243, 106, 0.22);
+  transition: transform 0.15s ease, opacity 0.2s ease;
+}
+.hs4-done:active { transform: scale(0.98); }
+.hs4-done:disabled { opacity: 0.6; }
+.hs4-next {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: hs4;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.hs4-next li {
+  counter-increment: hs4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: #6b7570;
+}
+.hs4-next li::before {
+  content: counter(hs4);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #eef2f4;
+  font: 800 10.5px/1 Manrope, sans-serif;
+  color: #6b7570;
+}
+.hs4-next li.now { color: #10232d; font-weight: 700; }
+.hs4-next li.now::before { background: #10232d; color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .hs4-rec i, .trip2-steps li.now i::after { animation: none; }
+  .hs3.start, .hs4-live, .trip2-chip { animation: none; }
+}
+.hs3.shooting {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}

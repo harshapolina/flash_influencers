@@ -90,6 +90,9 @@ export function ShootPanel({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"" | "enter" | "refresh" | "done">("");
   const [error, setError] = useState("");
+  // Start codes stay hidden until the creator reaches the spot; "Already together?" shows them anyway.
+  const [showCodesAnyway, setShowCodesAnyway] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const onBookingRef = useRef(onBooking);
   onBookingRef.current = onBooking;
   const update = (next: Booking) => {
@@ -119,6 +122,14 @@ export function ShootPanel({
     setCode("");
     setError("");
   }, [phase, b?.status]);
+
+  // The shoot timer ticks every second while the shoot is running.
+  const running = b?.status === "in_progress" && !b?.handshake?.wrapAt;
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [running]);
 
   if (!b) return <p className="ob-small center">Loading shoot codes…</p>;
 
@@ -163,6 +174,40 @@ export function ShootPanel({
   if (!h || !["accepted", "in_progress"].includes(b.status)) return null;
 
   const isEnd = h.phase === "end";
+
+  // In person: the start codes appear once the creator has arrived at the brand's spot.
+  const awaitingArrival =
+    !isEnd &&
+    b.status === "accepted" &&
+    !isRemoteBooking(b) &&
+    Boolean(b.geo) &&
+    !b.journey?.arrivedAt &&
+    !h.iEntered &&
+    !h.theyEntered &&
+    !showCodesAnyway;
+  if (awaitingArrival) {
+    const started = Boolean(b.journey?.startedAt);
+    return (
+      <section className="hs3-locked" aria-live="polite">
+        <span className="hs3-lock-icon">
+          <Icon name="shield" size={16} />
+        </span>
+        <div>
+          <strong>Start codes unlock on arrival</strong>
+          <small>
+            {role === "creator"
+              ? started
+                ? `They appear here when you reach ${peer}.`
+                : `Tap Start trip, then your codes appear when you reach ${peer}.`
+              : `They appear here when ${peer} reaches your spot.`}
+          </small>
+        </div>
+        <button type="button" className="hs3-lock-skip" onClick={() => setShowCodesAnyway(true)}>
+          Already together? Show codes
+        </button>
+      </section>
+    );
+  }
 
   const submitCode = async (value: string) => {
     setBusy("enter");
@@ -257,31 +302,46 @@ export function ShootPanel({
     </>
   );
 
-  const sinceStart = b.startedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(b.startedAt)) / 60000)) : 0;
-  const ranFor = sinceStart >= 60 ? `${Math.floor(sinceStart / 60)} h ${sinceStart % 60} min` : `${sinceStart} min`;
+  const elapsed = b.startedAt ? Math.max(0, Math.floor((now - Date.parse(b.startedAt)) / 1000)) : 0;
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const timer = `${elapsed >= 3600 ? `${Math.floor(elapsed / 3600)}:` : ""}${pad2(Math.floor((elapsed % 3600) / 60))}:${pad2(elapsed % 60)}`;
+  const startedClock = b.startedAt
+    ? new Date(b.startedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })
+    : "";
 
   let body: ReactNode;
   if (shooting) {
     body = (
       <div className="hs3-stage" key="shooting">
-        <div className="hs3-live">
-          <span className="hs3-live-dot" aria-hidden />
-          <div>
-            <strong>Shoot in progress</strong>
-            <small>Started {ranFor} ago</small>
+        <div className="hs4-live">
+          <div className="hs4-top">
+            <span className="hs4-rec">
+              <i aria-hidden /> LIVE
+            </span>
+            {startedClock ? <small>Started {startedClock}</small> : null}
           </div>
-        </div>
-        {role === "creator" ? (
-          <>
-            <p className="hs3-copy">When you've wrapped up, tap below. You'll swap end codes with {peer} to finish and get paid.</p>
-            <button type="button" className="hs3-primary" disabled={!!busy} onClick={() => void markDone()}>
-              <Icon name="check" size={15} />
+          <strong className="hs4-timer" aria-label={`Shooting for ${timer}`}>
+            {timer}
+          </strong>
+          <small className="hs4-with">
+            {b.deliverable || "Shoot"} with {peer}
+          </small>
+          {role === "creator" ? (
+            <button type="button" className="hs4-done" disabled={!!busy} onClick={() => void markDone()}>
+              <Icon name="check" size={16} />
               {busy === "done" ? "One moment…" : "Shoot completed"}
             </button>
-          </>
+          ) : null}
+        </div>
+        {role === "creator" ? (
+          <ol className="hs4-next">
+            <li className="now">Wrap up and tap Shoot completed</li>
+            <li>Swap end codes with {peer}</li>
+            <li>Get paid {formatInr(m?.payout ?? b.creatorFee ?? 0)}</li>
+          </ol>
         ) : (
           <>
-            <p className="hs3-copy">When the shoot is done, {peer} taps "Shoot completed" and you'll swap end codes here.</p>
+            <p className="hs3-copy">When the shoot is done, {peer} taps Shoot completed and you'll swap end codes here.</p>
             <BalanceMode booking={b} role={role} onBooking={update} />
           </>
         )}
@@ -328,16 +388,16 @@ export function ShootPanel({
   }
 
   return (
-    <section className={`hs3 ${isEnd ? "end" : "start"}`} aria-live="polite">
-      <header className="hs3-head">
-        <small>{shooting ? "SHOOT" : label}</small>
-        {!shooting && (
+    <section className={`hs3 ${isEnd ? "end" : "start"}${shooting ? " shooting" : ""}`} aria-live="polite">
+      {!shooting && (
+        <header className="hs3-head">
+          <small>{label}</small>
           <div className="hs3-progress" aria-label={`${doneCount} of 2 codes matched`}>
             <i className={doneCount > 0 ? "on" : stage === "first" ? "now" : ""} />
             <i className={doneCount > 1 ? "on" : stage === "second" ? "now" : ""} />
           </div>
-        )}
-      </header>
+        </header>
+      )}
       {body}
       {error && !myTurnToType && <p className="booking-error">{error}</p>}
       {!shooting && (

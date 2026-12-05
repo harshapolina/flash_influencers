@@ -99,7 +99,10 @@ export function BookingSheet({
   const multiplier = deliverable === "bundle" ? 1.5 : 1;
   const listPrice = Math.round(creator.priceValue * multiplier);
   const offerAmount = offerOn ? Number(offer.replace(/\D/g, "")) || 0 : 0;
-  const minOffer = Math.round(listPrice * 0.5);
+  // The creator's own minimum if they set one, otherwise half the listed price (matches the server).
+  const minOffer = creator.minPrice
+    ? Math.min(Math.round(creator.minPrice * multiplier), listPrice)
+    : Math.ceil(listPrice * 0.5);
   const offerError = offerOn && offerAmount < minOffer ? `Minimum offer is ${formatInr(minOffer)}` : "";
   const deliverableTitle = deliverable === "reel" ? "Instagram Reel" : "Reel + 3 Stories";
   const dateLabel =

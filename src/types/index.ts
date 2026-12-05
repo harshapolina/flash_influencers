@@ -102,6 +102,8 @@ export type Creator = {
   views: string;
   price: string;
   priceValue: number;
+  /** The lowest price this creator accepts; brands can't offer less. */
+  minPrice?: number;
   match: number;
   image: string;
   available: boolean;
@@ -202,6 +204,7 @@ export type Booking = {
 
   // ── payment protection (server/src/services/escrow.ts) ──
   listPrice?: number;
+  minPrice?: number;
   creatorFee?: number;
   brandFeeRate?: number;
   commissionRate?: number;

@@ -92,6 +92,12 @@ export function moneyOf(b: Booking) {
 
 // ── creation ─────────────────────────────────────────
 
+/** The lowest price a brand may offer: the creator's own minimum if they set one, else half the list price. */
+export function minOfferFor(listPrice: number, minPrice?: number | null) {
+  if (minPrice && minPrice > 0) return Math.min(Math.round(minPrice), listPrice);
+  return Math.ceil(listPrice * MIN_OFFER_RATE);
+}
+
 export function newBookingMoney(input: {
   listPrice: number;
   offerAmount?: number | null;
@@ -99,10 +105,12 @@ export function newBookingMoney(input: {
   now: number;
   bookingType: "instant" | "scheduled";
   role?: Role;
+  /** The creator's own minimum for this package. */
+  minPrice?: number | null;
 }) {
   const { listPrice, offerAmount, completedTogether, now } = input;
-  if (offerAmount != null && offerAmount < listPrice * MIN_OFFER_RATE)
-    deny(`Minimum offer is ${formatInr(listPrice * MIN_OFFER_RATE)} (50% of the listed price)`);
+  const minOffer = minOfferFor(listPrice, input.minPrice);
+  if (offerAmount != null && offerAmount < minOffer) deny(`Minimum offer for this creator is ${formatInr(minOffer)}`);
   const rates = feeTier(completedTogether);
   const creatorFee = offerAmount ?? listPrice;
   const q = quote(creatorFee, rates);
@@ -112,6 +120,7 @@ export function newBookingMoney(input: {
       : [];
   return {
     listPrice,
+    ...(input.minPrice ? { minPrice: minOffer } : {}),
     creatorFee,
     brandFeeRate: rates.brandFeeRate,
     commissionRate: rates.commissionRate,
@@ -134,7 +143,8 @@ export const creatorCounters = (b: Booking) => (b.offers || []).filter((o) => o.
 export function makeOffer(b: Booking, by: Role, amount: number, note: string, now: number): Booking {
   if (b.status !== "pending" && b.status !== "accepted") deny("The price can't change once the shoot has started");
   const list = b.listPrice ?? b.creatorFee ?? b.price;
-  if (amount < list * MIN_OFFER_RATE) deny(`Minimum offer is ${formatInr(list * MIN_OFFER_RATE)}`);
+  const floor = minOfferFor(list, b.minPrice);
+  if (amount < floor) deny(`Minimum price is ${formatInr(floor)}`);
   if (amount > list * 3) deny("That offer is unusually high — check the amount");
   if (b.status === "pending" && by === "creator" && creatorCounters(b) >= MAX_CREATOR_COUNTERS)
     deny(`You've suggested a price ${MAX_CREATOR_COUNTERS} times. Accept or decline this request.`);

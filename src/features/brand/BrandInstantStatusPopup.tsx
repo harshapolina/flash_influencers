@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
+import { onBookingChanged } from "../../lib/bookingEvents";
 import { Icon } from "../../lib/icons";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
@@ -75,6 +76,7 @@ export function BrandInstantStatusPopup({
     const id = window.setInterval(() => void refresh(), 4000);
     return () => window.clearInterval(id);
   }, [refresh]);
+  useEffect(() => onBookingChanged(() => void refresh()), [refresh]);
 
   const creator =
     booking && booking.creatorId !== initialCreator.id
@@ -203,7 +205,11 @@ export function BrandInstantStatusPopup({
           ? "Swap end codes to finish. The balance is charged when they match."
           : "The creator taps Shoot completed when you're done, then you swap end codes."
         : accepted
-          ? `${firstName} can now see your location and is on the way. Swap start codes when you meet.`
+          ? booking?.journey?.arrivedAt
+            ? `${firstName} has arrived. Swap start codes to begin the shoot.`
+            : booking?.journey?.startedAt
+              ? `${firstName} is on the way. Follow them live below.`
+              : `${firstName} can now see your location. You'll follow them live once they start the trip.`
           : declinedPrice
             ? `Your offer of ${formatInr(booking?.creatorFee ?? 0)} still stands. ${firstName} can accept it${priceRound < MAX_PRICE_ROUNDS ? " or suggest one more price" : ""}.`
             : groupWaiting > 0

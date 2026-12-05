@@ -85,6 +85,7 @@ const CreatorSchema = new Schema(
     views: String,
     price: String,
     priceValue: Number,
+    minPrice: Number,
     match: Number,
     image: String,
     available: Boolean,
@@ -190,6 +191,7 @@ const BookingSchema = new Schema(
     completedAt: String,
     // payment protection
     listPrice: Number,
+    minPrice: Number,
     creatorFee: Number,
     brandFeeRate: Number,
     commissionRate: Number,

@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
-import { onOpenLiveBooking } from "../../lib/bookingEvents";
+import { onBookingChanged, onOpenLiveBooking } from "../../lib/bookingEvents";
 import { Icon } from "../../lib/icons";
 import { toIstIsoDate } from "../../lib/istDate";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
@@ -91,6 +91,9 @@ export function InstantBookingPopup({
       }),
     [],
   );
+
+  // A new request or update arrives over the live connection: show it now instead of at the next poll.
+  useEffect(() => onBookingChanged(() => void load()), [load]);
 
   const live = booking && booking.status !== "pending";
   useEffect(() => {
@@ -200,7 +203,7 @@ export function InstantBookingPopup({
     booking.commissionRate ?? (booking.money?.creatorFee ? (booking.money.commission ?? 0) / booking.money.creatorFee : 0);
   const payoutFor = (amount: number) => Math.round(amount - Math.round(amount * commissionRate));
   const listPrice = booking.listPrice ?? booking.creatorFee ?? fee;
-  const minFee = Math.ceil(listPrice * 0.5);
+  const minFee = booking.minPrice ? Math.min(booking.minPrice, listPrice) : Math.ceil(listPrice * 0.5);
   const maxFee = Math.floor(listPrice * 3);
   const typed = Math.round(Number(counterAmount.replace(/[^0-9]/g, "")) || 0);
   const counterValid = typed >= minFee && typed <= maxFee && typed !== fee;
@@ -408,7 +411,7 @@ export function InstantBookingPopup({
                 : started
                   ? booking.handshake?.wrapAt
                     ? "Swap end codes with the brand to finish and get paid."
-                    : "Tap Shoot completed when you're done, then swap end codes to get paid."
+                    : "You're live. Take your time to get the shots right."
                   : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
             </p>
             {progress}

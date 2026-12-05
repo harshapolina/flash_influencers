@@ -212,6 +212,11 @@ export const api = {
     request<{ savedIds: number[]; saved: boolean }>(`/creators/${id}/save`, { method: "POST" }),
   myCreatorProfile: () =>
     request<{ creator: import("../types").Creator }>("/creators/me"),
+  updateMyPricing: (minPrice: number | null) =>
+    request<{ creator: import("../types").Creator }>("/creators/me/pricing", {
+      method: "PATCH",
+      body: JSON.stringify({ minPrice }),
+    }),
   updateMyAvailability: (body: {
     available?: boolean;
     sameDay?: boolean;
