@@ -10,11 +10,12 @@ const RADIUS_PRESETS = [1, 2, 3, 5, 10, 25];
 /** The square around the search circle, computed without needing the map to be laid out yet. */
 const areaBounds = (lat: number, lon: number, km: number) => L.latLng(lat, lon).toBounds(km * 2000);
 
+/** "You are here" marker: a blue dot with a white ring and a soft halo. */
 const pin = L.divIcon({
-  className: "ob-map-pin",
-  html: '<span class="ob-map-pin-head"></span><span class="ob-map-pin-tail"></span>',
-  iconSize: [30, 42],
-  iconAnchor: [15, 30],
+  className: "sa-dot",
+  html: "<span></span>",
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
 });
 
 /**

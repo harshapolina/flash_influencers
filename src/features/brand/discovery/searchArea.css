@@ -216,3 +216,16 @@
   width: 256.5px !important;
   height: 256.5px !important;
 }
+.sa-dot {
+  background: none;
+  border: 0;
+}
+.sa-dot span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1a73e8;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 7px rgba(26, 115, 232, 0.18), 0 1px 4px rgba(0, 0, 0, 0.3);
+}
