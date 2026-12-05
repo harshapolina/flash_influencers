@@ -47,6 +47,8 @@ export function VisibilityCard() {
   const unmet = info.requirements.filter((r) => r.mandatory && !r.satisfied);
   if (!unmet.length) return null;
   const waitingOnly = unmet.every((r) => r.state === "pending_review");
+  // Existing accounts stay visible while a new document is just not uploaded yet: a reminder, not a warning.
+  const visible = info.capabilities.includes("creator.discoverable");
 
   const upload = async (file: File) => {
     const req = target.current;
@@ -67,15 +69,17 @@ export function VisibilityCard() {
   };
 
   return (
-    <section className={`vis-card ${waitingOnly ? "waiting" : ""}`} aria-live="polite">
+    <section className={`vis-card ${waitingOnly || visible ? "waiting" : ""}`} aria-live="polite">
       <header>
         <span className="vis-icon" aria-hidden="true">
           <Icon name={waitingOnly ? "clock" : "shield"} size={18} />
         </span>
         <div>
-          <strong>{waitingOnly ? "Almost there" : "Brands can't find you yet"}</strong>
+          <strong>{waitingOnly ? "Almost there" : visible ? "Complete your profile" : "Brands can't find you yet"}</strong>
           <small>
-            {waitingOnly
+            {visible && !waitingOnly
+              ? "Brands can already find you. Add this so your profile stays verified."
+              : waitingOnly
               ? "We're reviewing what you sent. You'll appear in Instant and Schedule once it's approved."
               : `Finish ${unmet.length === 1 ? "this step" : "these steps"} to appear in Instant and Schedule searches.`}
           </small>

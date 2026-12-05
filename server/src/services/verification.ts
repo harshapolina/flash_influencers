@@ -193,6 +193,15 @@ export function unmetMandatory(results: RequirementResult[]) {
   return results.filter((r) => r.mandatory && !r.satisfied);
 }
 
+/**
+ * Whether the account meets its mandatory requirements. Accounts that kept access at the
+ * cut-over (grandfathered) aren't hidden for documents they simply haven't uploaded yet — they're
+ * still asked for them — but a rejected, expired or revoked document counts like for everyone.
+ */
+export function requirementsMetFor(results: RequirementResult[], grandfathered?: boolean) {
+  return unmetMandatory(results).filter((r) => !(grandfathered && r.kind === "document" && r.state === "missing")).length === 0;
+}
+
 /** Re-derives requirementsMet / identityVerified on the user after any verification change. */
 export async function refreshVerificationFlags(userId: string) {
   const user = lean<User | null>(await UserModel.findOne({ id: userId }).lean());
@@ -203,7 +212,7 @@ export async function refreshVerificationFlags(userId: string) {
   const identityVerified = Boolean(
     identity && identity.status === "verified" && (!identity.expiresAt || new Date(identity.expiresAt).getTime() > Date.now()),
   );
-  const requirementsMet = unmetMandatory(results).length === 0;
+  const requirementsMet = requirementsMetFor(results, user.grandfathered);
   await UserModel.updateOne({ id: userId }, { $set: { requirementsMet, identityVerified } });
   return { requirementsMet, identityVerified, results };
 }

@@ -52,6 +52,7 @@ export type User = {
   lastActiveAt?: string;
   /** All mandatory verification requirements for the role are currently met. */
   requirementsMet?: boolean;
+  grandfathered?: boolean;
 };
 
 export type OtpRecord = {

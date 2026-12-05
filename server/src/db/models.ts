@@ -43,6 +43,8 @@ const UserSchema = new Schema(
     cityKey: String,
     lastActiveAt: String,
     requirementsMet: { type: Boolean, default: false },
+    /** Kept marketplace access at the access-control cut-over (see migrateAccess --grandfather). */
+    grandfathered: { type: Boolean, default: false },
   },
   { versionKey: false },
 );

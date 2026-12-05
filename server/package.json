@@ -12,6 +12,7 @@
     "test:unit": "vitest run src",
     "test:integration": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
     "migrate:access": "tsx src/scripts/migrateAccess.ts",
+    "backfill:grandfathered": "tsx src/scripts/backfillGrandfathered.ts",
     "admin:bootstrap": "tsx src/scripts/bootstrapAdmin.ts"
   },
   "dependencies": {

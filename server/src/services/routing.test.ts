@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("road travel times to the brand", () => {
   it("asks the router once for all creators and uses its road times", async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(async (_url: string) =>
       new Response(JSON.stringify({ durations: [[420], [1500]], distances: [[2100], [14800]] }), { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);

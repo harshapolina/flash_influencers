@@ -52,6 +52,7 @@ async function main() {
         $set: {
           applicationStatus: target,
           accountStatus: target === "approved" ? "active" : "restricted",
+          ...(grandfather && target === "approved" ? { grandfathered: true } : {}),
           tokenVersion: user.tokenVersion ?? 0,
           ...(city ? { city: city.split(",")[0].trim(), cityKey: cityKeyOf(city) } : {}),
         },
