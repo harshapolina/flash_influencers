@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { ChatThreadScreen } from "./ChatThreadScreen";
+import { useBackHandler } from "../../lib/backButton";
 
 export type OpenChatTarget = {
   threadId?: string | null;
@@ -24,6 +25,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const closeChat = useCallback(() => setTarget(null), []);
+  useBackHandler(closeChat, Boolean(target));
 
   const value = useMemo(
     () => ({ openChat, closeChat, isOpen: Boolean(target) }),

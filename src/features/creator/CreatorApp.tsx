@@ -4,6 +4,7 @@ import { onOpenBookingChat } from "../../lib/bookingEvents";
 import { useShareLiveLocation } from "./useShareLiveLocation";
 import type { CreatorTab } from "../../types";
 import { useChat } from "../chat/ChatProvider";
+import { useBackHandler } from "../../lib/backButton";
 import { CreatorOpportunitiesScreen } from "./CreatorOpportunities";
 import { CreatorWorkScreen } from "./CreatorWork";
 import { CreatorEarningsScreen } from "./CreatorEarnings";
@@ -50,6 +51,13 @@ export function CreatorApp() {
 
   // "Chat" on the home screen's live booking card.
   useEffect(() => onOpenBookingChat(({ threadId }) => openChat({ threadId, campaign: "Booking" })), [openChat]);
+
+  // Android back: a profile sub-page returns to where it came from; other screens close; other tabs go Home.
+  useBackHandler(
+    () => setOverlay(overlay?.kind === "profile-page" && overlay.from !== "home" ? { kind: "profile-main" } : null),
+    Boolean(overlay),
+  );
+  useBackHandler(() => setTab("Home"), tab !== "Home", { root: true });
 
   const openCampaign = (campaignId: string) => {
     setOpenCampaignId(campaignId);

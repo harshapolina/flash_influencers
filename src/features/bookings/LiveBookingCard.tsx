@@ -43,10 +43,16 @@ function nextStep(b: Booking, role: Role) {
       ? { icon: "clock" as const, text: `You asked to close · waiting for ${peer}`, tone: "" }
       : { icon: "close" as const, text: `${peer} wants to close this booking · open to respond`, tone: "warn" };
   switch (b.status) {
-    case "pending":
+    case "pending": {
+      const counter = b.offers?.find((o) => o.status === "open");
+      if (counter && counter.by !== role)
+        return { icon: "wallet" as const, text: `${peer} asked for ${formatInr(counter.amount)} · open to accept or decline`, tone: "warn" };
+      if (counter)
+        return { icon: "clock" as const, text: `You asked for ${formatInr(counter.amount)} · waiting for ${peer}`, tone: "" };
       return role === "creator"
         ? { icon: "bell" as const, text: "New request · accept to unlock the exact location", tone: "warn" }
         : { icon: "clock" as const, text: `Waiting for ${peer} to accept`, tone: "" };
+    }
     case "accepted":
       if (j?.arrivedAt)
         return { icon: "check" as const, text: `${role === "brand" ? `${peer} has arrived` : "You've arrived"} · swap start codes${codes ? ` (${codes}/2)` : ""}`, tone: "go" };

@@ -35952,3 +35952,172 @@ html[data-theme="dark"] .match-schedule-days button.best {
   box-shadow: none;
 }
 .account-pick .account-pick-team:active { background: rgba(31, 128, 187, 0.08); }
+
+/* Instant request: suggest a different price before accepting */
+.request-status-popup > p.ibp-trust,
+.ibp-trust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  max-width: var(--ibp-stack);
+  margin: 12px auto 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: center;
+}
+.ibp-trust svg {
+  flex: none;
+}
+.ibp-counter-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  max-width: var(--ibp-stack);
+  height: 44px;
+  margin: 10px auto 0;
+  border: 1px dashed rgba(20, 30, 25, 0.22);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink, #151a17);
+  font: 700 13px/1 "Manrope", sans-serif;
+}
+.ibp-counter-open:disabled {
+  opacity: 0.6;
+}
+.request-status-popup > p.ibp-counter-note,
+.ibp-counter-note {
+  width: 100%;
+  max-width: var(--ibp-stack);
+  margin: 10px auto 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff6df;
+  color: #6d5416;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+.ibp-counter {
+  width: 100%;
+  max-width: var(--ibp-stack);
+  margin: 18px auto 0;
+  text-align: left;
+}
+.ibp-counter > label {
+  display: block;
+  font: 800 10px/1 "Manrope", sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.ibp-counter-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 14px;
+  border: 1.5px solid rgba(20, 30, 25, 0.18);
+  border-radius: 14px;
+  background: #fff;
+}
+.ibp-counter-input:focus-within {
+  border-color: #151a17;
+}
+.ibp-counter-input span {
+  font: 700 20px/1 "Manrope", sans-serif;
+  color: var(--muted);
+}
+.ibp-counter-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 800 22px/1 "Manrope", sans-serif;
+  color: #151a17;
+}
+.ibp-counter-chips {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ibp-counter-chips button {
+  flex: 1;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 30, 25, 0.16);
+  background: #fff;
+  font: 700 12.5px/1 "Manrope", sans-serif;
+  color: #151a17;
+}
+.ibp-counter-chips button.on {
+  background: #151a17;
+  border-color: #151a17;
+  color: #fff;
+}
+.ibp-counter-hint {
+  display: block;
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ibp-counter .ibp-actions {
+  margin-top: 14px;
+}
+
+/* Brand: the creator's suggested price */
+.counter-offer-card {
+  width: 100%;
+  margin: 14px 0 4px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(20, 30, 25, 0.1);
+  text-align: left;
+}
+.counter-offer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.counter-offer-row.strong {
+  color: #151a17;
+  font-weight: 700;
+}
+.counter-offer-row.strong b {
+  font-size: 18px;
+}
+.counter-offer-card > p {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.counter-offer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.counter-offer-actions > button {
+  height: 46px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 13px/1 "Manrope", sans-serif;
+}
+.counter-offer-actions > button:disabled {
+  opacity: 0.65;
+}

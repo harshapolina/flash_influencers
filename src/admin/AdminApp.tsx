@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { adminApi, latestSession, refresh, setAccessToken, setSignedOutHandler, setStepUpHandler, toSession, type Session } from "./api";
-import { AuthContext, Dialog, PageBoundary, ReasonProvider, ToastProvider, toApiError, useRoute, type AdminAuth } from "./ui";
+import { AuthContext, Dialog, PageBoundary, ReasonProvider, ToastProvider, go, toApiError, useRoute, type AdminAuth } from "./ui";
 import { DashboardPage } from "./pages/Dashboard";
 import { UsersPage, UserDetailPage } from "./pages/Users";
 import { ApplicationsPage, ApplicationDetailPage, OverridesPage } from "./pages/Applications";
@@ -11,6 +11,7 @@ import { AuditPage } from "./pages/Audit";
 import { BookingsPage, CampaignsPage, FinancePage, PrivacyPage, SupportPage } from "./pages/Operations";
 import { SettingsPage } from "./pages/Settings";
 import { AccountPage } from "./pages/Account";
+import { useBackHandler } from "../lib/backButton";
 
 type NavItem = { path: string; label: string; permission?: string };
 const NAV: NavItem[] = [
@@ -99,6 +100,9 @@ function Console({ session, signOut, onExit }: { session: Session; signOut: () =
   const nav = NAV.filter((n) => !n.permission || auth.can(n.permission));
   const section = parts[0] || nav[0]?.path || "account";
   const [codes, setCodes] = useState(session.recoveryCodes || null);
+  // Android back in the app: a detail page goes to its list, any other section to the first one.
+  const home = nav[0]?.path || "account";
+  useBackHandler(() => go(parts[1] ? section : home), Boolean(parts[1]) || section !== home, { root: true });
   // On phones the sections are one swipeable row: keep the current one in view.
   useEffect(() => {
     document.querySelector('.adm-links a[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });

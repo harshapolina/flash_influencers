@@ -8,6 +8,7 @@ import { PrototypeFlowScreen } from "../flows";
 import { api } from "../../lib/api";
 import { useAppStore } from "../../store/AppStore";
 import { useChat } from "../chat/ChatProvider";
+import { useBackHandler } from "../../lib/backButton";
 import type { AppFlow, BookingType, BrandTab, Creator } from "../../types";
 import { BrandHomeV2 } from "./BrandHomeV2";
 import { BrandInstantStatusPopup } from "./BrandInstantStatusPopup";
@@ -72,6 +73,13 @@ export function BrandApp() {
     setBookingOpen(false);
     setSuccessId(null);
   };
+
+  // Android back: each open screen closes itself; from another tab, back goes Home.
+  useBackHandler(() => setActiveFlow(null), Boolean(activeFlow));
+  useBackHandler(() => setInstantStatus(null), Boolean(instantStatus));
+  useBackHandler(() => setFilterOpen(false), filterOpen);
+  useBackHandler(() => (bookingOpen ? setBookingOpen(false) : setSelected(null)), Boolean(selected) || bookingOpen);
+  useBackHandler(() => go("Home"), tab !== "Home", { root: true });
 
   const openFlow = (flow: AppFlow) => setActiveFlow({ ...flow, role: flow.role || "brand" });
 

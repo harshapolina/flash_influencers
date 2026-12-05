@@ -51,7 +51,9 @@ export function InstantBookingPopup({
   const { updateBookingStatus, refreshBookings } = useAppStore();
   const [booking, setBooking] = useState<Booking | null>(null);
   useOrbitOverlay(Boolean(booking));
-  const [busy, setBusy] = useState<"" | "accept" | "decline" | "chat">("");
+  const [busy, setBusy] = useState<"" | "accept" | "decline" | "chat" | "counter" | "withdraw">("");
+  const [counterOpen, setCounterOpen] = useState(false);
+  const [counterAmount, setCounterAmount] = useState("");
   const [error, setError] = useState("");
   const [dismissed, setDismissed] = useState<string[]>([]);
   const current = useRef<Booking | null>(null);
@@ -97,6 +99,8 @@ export function InstantBookingPopup({
   if (!booking) return null;
 
   const close = () => {
+    setCounterOpen(false);
+    setCounterAmount("");
     seenLive.add(booking.id);
     setDismissed((ids) => [...ids, booking.id]);
     setBooking(null);
@@ -120,6 +124,36 @@ export function InstantBookingPopup({
       setBooking(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update booking");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  /** Propose a different fee before accepting. The brand is only charged a new price if they accept it. */
+  const sendCounter = async (amount: number) => {
+    setBusy("counter");
+    setError("");
+    try {
+      const next = (await api.bookingAction(booking.id, "offer", { amount, note: "" })).booking;
+      setBooking(next);
+      setCounterOpen(false);
+      setCounterAmount("");
+      void refreshBookings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send your price");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const withdrawCounter = async () => {
+    setBusy("withdraw");
+    setError("");
+    try {
+      setBooking((await api.bookingAction(booking.id, "offer/withdraw")).booking);
+      void refreshBookings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not withdraw your price");
     } finally {
       setBusy("");
     }
@@ -151,6 +185,18 @@ export function InstantBookingPopup({
   const done = booking.status === "completed";
   const started = booking.status === "in_progress";
   const offer = booking.offers?.find((o) => o.status === "open" && o.by === "brand");
+  const myCounter = booking.offers?.find((o) => o.status === "open" && o.by === "creator");
+  // Prices are agreed on the creator's fee; the payout is that fee minus Orbitly's commission.
+  const fee = offer?.amount ?? booking.creatorFee ?? booking.money?.creatorFee ?? payout;
+  const commissionRate =
+    booking.commissionRate ?? (booking.money?.creatorFee ? (booking.money.commission ?? 0) / booking.money.creatorFee : 0);
+  const payoutFor = (amount: number) => Math.round(amount - Math.round(amount * commissionRate));
+  const listPrice = booking.listPrice ?? booking.creatorFee ?? fee;
+  const minFee = Math.ceil(listPrice * 0.5);
+  const maxFee = Math.floor(listPrice * 3);
+  const typed = Math.round(Number(counterAmount.replace(/[^0-9]/g, "")) || 0);
+  const counterValid = typed >= minFee && typed <= maxFee && typed !== fee;
+  const suggestions = [1.1, 1.2, 1.3].map((r) => Math.round((fee * r) / 100) * 100).filter((v) => v <= maxFee);
 
   const progress = (
     <div className="request-progress">
@@ -188,8 +234,16 @@ export function InstantBookingPopup({
             <h2 className="ibp-title">
               {brand} wants to book you{isInstant(booking) ? " now" : ""}
             </h2>
-            <p className="ibp-amount">{formatInr(payout)}</p>
-            <span className="ibp-amount-label">{offer ? "Their offer · your payout" : "Your payout"}</span>
+            <p className="ibp-amount">{formatInr(myCounter ? payoutFor(myCounter.amount) : payout)}</p>
+            <span className="ibp-amount-label">
+              {myCounter ? "Your price · your payout if they agree" : offer ? "Their offer · your payout" : "Your payout"}
+            </span>
+            {myCounter ? (
+              <p className="ibp-counter-note">
+                You asked for {formatInr(myCounter.amount)} instead of {formatInr(booking.creatorFee ?? listPrice)}. Waiting for {brand} to accept.
+                Nothing changes for them unless they agree.
+              </p>
+            ) : null}
             <dl className="ibp-facts">
               <div className="ibp-fact">
                 <dt>Deliverable</dt>
@@ -210,26 +264,93 @@ export function InstantBookingPopup({
             </dl>
             <ShootSpot booking={booking} role="creator" />
             {error ? <p className="booking-error ibp-error">{error}</p> : null}
-            <div className="ibp-actions">
-              <button
-                type="button"
-                className="incoming-decline"
-                disabled={!!busy}
-                onClick={() => void respond("rejected")}
+            {counterOpen && !myCounter ? (
+              <form
+                className="ibp-counter"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (counterValid && !busy) void sendCounter(typed);
+                }}
               >
-                {busy === "decline" ? "Declining…" : "Decline"}
-              </button>
-              <button
-                type="button"
-                className="incoming-accept"
-                disabled={!!busy}
-                onClick={() => void respond("accepted")}
-              >
-                {busy === "accept" ? "Accepting…" : "Accept request"}
-              </button>
-            </div>
-            <p className="ob-small center">
-              <Icon name="shield" size={11} /> The brand's token is already secured in escrow.
+                <label htmlFor="ibp-counter-input">Your price for this booking</label>
+                <div className="ibp-counter-input">
+                  <span aria-hidden>₹</span>
+                  <input
+                    id="ibp-counter-input"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={String(fee)}
+                    value={counterAmount}
+                    onChange={(e) => setCounterAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 7))}
+                  />
+                </div>
+                <div className="ibp-counter-chips">
+                  {suggestions.map((v) => (
+                    <button key={v} type="button" className={typed === v ? "on" : ""} onClick={() => setCounterAmount(String(v))}>
+                      {formatInr(v)}
+                    </button>
+                  ))}
+                </div>
+                <small className="ibp-counter-hint">
+                  {typed && !counterValid
+                    ? typed === fee
+                      ? "That's the price already offered. Accept the request instead."
+                      : `Choose between ${formatInr(minFee)} and ${formatInr(maxFee)}.`
+                    : typed
+                      ? `You'd get ${formatInr(payoutFor(typed))} after Orbitly's ${Math.round(commissionRate * 100)}% fee. ${brand} only pays this if they accept.`
+                      : `${brand} offered ${formatInr(fee)}. Send the price you'd accept; they can agree or cancel for a full refund.`}
+                </small>
+                <div className="ibp-actions">
+                  <button type="button" className="incoming-decline" disabled={!!busy} onClick={() => setCounterOpen(false)}>
+                    Back
+                  </button>
+                  <button type="submit" className="incoming-accept" disabled={!counterValid || !!busy}>
+                    {busy === "counter" ? "Sending…" : "Send price"}
+                  </button>
+                </div>
+              </form>
+            ) : myCounter ? (
+              <div className="ibp-actions">
+                <button
+                  type="button"
+                  className="incoming-decline"
+                  disabled={!!busy}
+                  onClick={() => void respond("rejected")}
+                >
+                  {busy === "decline" ? "Declining…" : "Decline"}
+                </button>
+                <button type="button" className="incoming-decline" disabled={!!busy} onClick={() => void withdrawCounter()}>
+                  {busy === "withdraw" ? "Withdrawing…" : "Withdraw price"}
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="ibp-actions">
+                  <button
+                    type="button"
+                    className="incoming-decline"
+                    disabled={!!busy}
+                    onClick={() => void respond("rejected")}
+                  >
+                    {busy === "decline" ? "Declining…" : "Decline"}
+                  </button>
+                  <button
+                    type="button"
+                    className="incoming-accept"
+                    disabled={!!busy}
+                    onClick={() => void respond("accepted")}
+                  >
+                    {busy === "accept" ? "Accepting…" : `Accept ${formatInr(payout)}`}
+                  </button>
+                </div>
+                <button type="button" className="ibp-counter-open" disabled={!!busy} onClick={() => setCounterOpen(true)}>
+                  <Icon name="wallet" size={14} /> Suggest a different price
+                </button>
+              </>
+            )}
+            <p className="ibp-trust">
+              <Icon name="shield" size={12} />
+              <span>The brand's token is already secured in escrow.</span>
             </p>
           </>
         ) : (
@@ -252,7 +373,7 @@ export function InstantBookingPopup({
                 ? "Both end codes matched and the brand's payment went through."
                 : started
                   ? "When you're done, swap end codes with the brand to finish and get paid."
-                  : "Head to the brand's location. Negotiating anything? Use chat first."}
+                  : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
             </p>
             {progress}
 

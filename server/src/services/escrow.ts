@@ -133,7 +133,9 @@ export function makeOffer(b: Booking, by: Role, amount: number, note: string, no
   if (amount > list * 3) deny("That offer is unusually high — check the amount");
   const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "countered" as const } : o));
   offers.push({ id: nanoid(8), by, amount: Math.round(amount), note: note.trim(), at: new Date(now).toISOString(), status: "open" });
-  return b.status === "pending" ? { ...b, offers, expiresAt: new Date(now + RESPONSE_WINDOW_MS.scheduled).toISOString() } : { ...b, offers };
+  // A new price restarts the clock for the other side: minutes for an instant booking, a day otherwise.
+  const window = b.bookingType === "instant" ? RESPONSE_WINDOW_MS.instant : RESPONSE_WINDOW_MS.scheduled;
+  return b.status === "pending" ? { ...b, offers, expiresAt: new Date(now + window).toISOString() } : { ...b, offers };
 }
 
 /** Withdraw your own open offer. */

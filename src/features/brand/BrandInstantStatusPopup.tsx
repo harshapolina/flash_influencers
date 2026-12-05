@@ -37,6 +37,8 @@ export function BrandInstantStatusPopup({
   const [groupWaiting, setGroupWaiting] = useState(0);
   const [threadId, setThreadId] = useState(initialThreadId || "");
   const [chatBusy, setChatBusy] = useState(false);
+  const [counterBusy, setCounterBusy] = useState<"" | "accept" | "decline">("");
+  const [counterError, setCounterError] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -106,6 +108,31 @@ export function BrandInstantStatusPopup({
     }
   };
 
+  // The creator suggested a different price before accepting. Nothing is charged unless the brand agrees.
+  const counter = status === "pending" ? booking?.offers?.find((o) => o.status === "open" && o.by === "creator") : undefined;
+  const counterQuote = (() => {
+    if (!counter || !booking) return null;
+    const brandFee = Math.round(counter.amount * (booking.brandFeeRate ?? 0));
+    const total = counter.amount + brandFee;
+    const token = Math.round(total * 0.2);
+    return { total, brandFee, topUp: token - (m?.held ?? 0), was: booking.creatorFee ?? m?.creatorFee ?? 0 };
+  })();
+  const answerCounter = async (accept: boolean) => {
+    if (!booking) return;
+    setCounterBusy(accept ? "accept" : "decline");
+    setCounterError("");
+    try {
+      const next = accept
+        ? (await api.bookingAction(booking.id, "offer/accept")).booking
+        : (await api.bookingAction(booking.id, "cancel", { reason: "Brand declined the creator's price" })).booking;
+      setBooking(next);
+    } catch (err) {
+      setCounterError(err instanceof Error ? err.message : "Could not update the booking");
+    } finally {
+      setCounterBusy("");
+    }
+  };
+
   const cancelled = status === "cancelled";
   const closedByAgreement = booking?.closedReason === "Closed by agreement";
   const eyebrow = closed
@@ -120,14 +147,18 @@ export function BrandInstantStatusPopup({
         ? "SHOOT IN PROGRESS"
         : accepted
           ? "REQUEST ACCEPTED"
-          : "REQUEST SENT";
+          : counter
+            ? "NEW PRICE TO REVIEW"
+            : "REQUEST SENT";
   const title = closed
     ? status === "expired"
       ? `${firstName} didn't respond in time.`
       : cancelled
         ? closedByAgreement
           ? `Booking with ${firstName} closed.`
-          : booking?.cancel?.by === "creator"
+          : booking?.cancel?.reason === "Brand declined the creator's price"
+            ? `You declined ${firstName}'s price.`
+            : booking?.cancel?.by === "creator"
             ? `${firstName} cancelled the booking.`
             : `You cancelled this booking.`
         : `${firstName} declined your request.`
@@ -137,7 +168,9 @@ export function BrandInstantStatusPopup({
         ? `Shooting with ${firstName}.`
         : accepted
           ? `${firstName} accepted your request.`
-          : groupWaiting > 0 && rawStatus !== "pending"
+          : counter
+            ? `${firstName} suggested a different price.`
+            : groupWaiting > 0 && rawStatus !== "pending"
             ? `Waiting on ${groupWaiting} more creator${groupWaiting === 1 ? "" : "s"}.`
             : groupWaiting > 0
               ? `Your request is with ${firstName} and ${groupWaiting} more.`
@@ -183,7 +216,41 @@ export function BrandInstantStatusPopup({
         </div>
         <small>{eyebrow}</small>
         <h2>{title}</h2>
-        <p>{body}</p>
+        {counter && counterQuote ? (
+          <div className="counter-offer-card">
+            <div className="counter-offer-row">
+              <span>You offered</span>
+              <s>{formatInr(counterQuote.was)}</s>
+            </div>
+            <div className="counter-offer-row strong">
+              <span>{firstName} asks for</span>
+              <b>{formatInr(counter.amount)}</b>
+            </div>
+            <div className="counter-offer-row">
+              <span>New total with Orbitly fee</span>
+              <span>{formatInr(counterQuote.total)}</span>
+            </div>
+            <p>
+              {counterQuote.topUp > 0
+                ? `Accepting adds ${formatInr(counterQuote.topUp)} to your token now; the rest is charged after the shoot.`
+                : counterQuote.topUp < 0
+                  ? `Accepting refunds ${formatInr(-counterQuote.topUp)} of your token straight away.`
+                  : "Your token stays the same."}{" "}
+              Declining cancels the request and refunds your token in full.
+            </p>
+            {counterError ? <p className="booking-error">{counterError}</p> : null}
+            <div className="counter-offer-actions">
+              <button type="button" className="incoming-decline" disabled={!!counterBusy} onClick={() => void answerCounter(false)}>
+                {counterBusy === "decline" ? "Cancelling…" : "Decline"}
+              </button>
+              <button type="button" className="incoming-accept" disabled={!!counterBusy} onClick={() => void answerCounter(true)}>
+                {counterBusy === "accept" ? "Accepting…" : `Accept ${formatInr(counter.amount)}`}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p>{body}</p>
+        )}
 
         {!closed && (
           <div className="request-progress">
@@ -199,7 +266,7 @@ export function BrandInstantStatusPopup({
         {accepted && booking && (
           <ShootPanel bookingId={bookingId} booking={booking} role="brand" onBooking={setBooking} />
         )}
-        {booking && !closed && !done && groupWaiting === 0 && (
+        {booking && !closed && !done && groupWaiting === 0 && !counter && (
           <CloseBookingPanel booking={booking} role="brand" onBooking={setBooking} />
         )}
 

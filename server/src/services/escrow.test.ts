@@ -371,3 +371,30 @@ describe("closing a started shoot by agreement", () => {
     expect(() => E.requestClose(E.accept(make(), NOW), "brand", "", NOW)).toThrow(/cancel it instead/);
   });
 });
+
+describe("counter-offer before accepting", () => {
+  it("an instant request stays instant: the brand gets minutes, not a day, to answer a new price", () => {
+    const countered = E.makeOffer(make({}, { type: "instant" }), "creator", 12000, "", NOW);
+    expect(Date.parse(countered.expiresAt!) - NOW).toBe(E.RESPONSE_WINDOW_MS.instant);
+    expect(E.makeOffer(make(), "creator", 12000, "", NOW).expiresAt).toBe(new Date(NOW + E.RESPONSE_WINDOW_MS.scheduled).toISOString());
+  });
+
+  it("nothing is charged for a counter the brand hasn't accepted, and declining refunds everything", () => {
+    const request = make({}, { type: "instant" });
+    const countered = E.makeOffer(request, "creator", 13000, "", NOW);
+    expect(countered.creatorFee).toBe(request.creatorFee);
+    expect(E.moneyOf(countered).held).toBe(E.moneyOf(request).held);
+    expect(() => E.accept(countered, NOW)).toThrow(/counter-offer/);
+    const declined = E.cancel(countered, "brand", "Brand declined the creator's price", NOW);
+    expect(E.moneyOf(declined).refunded).toBe(E.moneyOf(request).held);
+    expect(E.moneyOf(declined).paidOut).toBe(0);
+  });
+
+  it("accepting the counter books the creator at the new price and tops up the token", () => {
+    const countered = E.makeOffer(make({}, { type: "instant" }), "creator", 13000, "", NOW);
+    const booked = E.acceptOffer(countered, "brand", NOW);
+    expect(booked.status).toBe("accepted");
+    expect(booked.creatorFee).toBe(13000);
+    expect(E.moneyOf(booked).held).toBe(E.moneyOf(booked).token);
+  });
+});
