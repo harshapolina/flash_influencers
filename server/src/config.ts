@@ -7,15 +7,41 @@ function splitIds(value?: string) {
     .filter(Boolean);
 }
 
-const isProd = process.env.NODE_ENV === "production";
-const DEV_JWT_SECRET = "orbitly-dev-secret-change-in-prod";
-if (isProd && (!process.env.JWT_SECRET || process.env.JWT_SECRET === DEV_JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
-  throw new Error("JWT_SECRET must be set to a random value of at least 32 characters in production");
+const isProduction = process.env.NODE_ENV === "production";
+
+/** A production server refuses to start with a missing or placeholder secret. */
+function secret(name: string, devFallback: string) {
+  const value = process.env[name];
+  if (value && value.length >= 32 && value !== devFallback) return value;
+  if (isProduction) {
+    throw new Error(`${name} must be set to a random value of at least 32 characters in production`);
+  }
+  return value || devFallback;
+}
+
+function flag(name: string, fallback: boolean) {
+  const value = process.env[name];
+  if (value === undefined || value === "") return fallback;
+  return value === "true" || value === "1";
 }
 
 export const config = {
   port: Number(process.env.PORT || 3001),
-  jwtSecret: process.env.JWT_SECRET || DEV_JWT_SECRET,
+  jwtSecret: secret("JWT_SECRET", "orbitly-dev-secret-change-in-prod"),
+  /** Separate key for admin tokens, invite tokens and document links. */
+  adminSecret: secret("ADMIN_JWT_SECRET", "orbitly-dev-admin-secret-change-in-prod"),
+  /** HMAC key that seals each audit record. */
+  auditKey: secret("AUDIT_HMAC_KEY", "orbitly-dev-audit-key-change-in-prod"),
+  /** base64 of 32 random bytes; required in production for document uploads. */
+  documentKey: process.env.DOCUMENT_ENCRYPTION_KEY || "",
+  documentDir: process.env.DOCUMENT_STORAGE_DIR || "",
+  /** clamd host:port. Without it uploads are marked "not_scanned". */
+  clamavHost: process.env.CLAMAV_HOST || "",
+  allowUnscannedDocuments: flag("ALLOW_UNSCANNED_DOCUMENTS", !isProduction),
+  /** Public demo quick-start logins; never on in production unless explicitly enabled. */
+  allowDemoLogin: flag("ALLOW_DEMO_LOGIN", !isProduction),
+  /** Seed catalog creators without accounts can appear in scheduled search (dev only). */
+  allowSeedCatalog: flag("ALLOW_SEED_CATALOG", !isProduction),
   /** Browser origins allowed to call the API. The Android/iOS app shells are always allowed. */
   corsOrigins: [
     ...splitIds(process.env.CORS_ORIGINS),
@@ -23,11 +49,13 @@ export const config = {
     "https://localhost",
     "http://localhost",
   ],
-  allowDemoLogin: !isProd || process.env.ALLOW_DEMO_LOGIN === "true",
+  adminAppUrl: process.env.ADMIN_APP_URL || "http://localhost:5173/admin.html",
+  userAppUrl: process.env.USER_APP_URL || "http://localhost:5173/",
+  isProduction,
   mongoUri: process.env.MONGODB_URI || "",
   otpTtlMs: 5 * 60 * 1000,
   platformFeeRate: 0.08,
-  isDev: !isProd,
+  isDev: !isProduction,
   googleClientIds: splitIds(
     process.env.GOOGLE_CLIENT_IDS || process.env.GOOGLE_CLIENT_ID || "",
   ),

@@ -15,10 +15,37 @@ import { ensurePairThread } from "../services/threads.js";
 import { duesFor } from "../services/wallet.js";
 import { broadcastThreadMessage } from "../ws/chatHub.js";
 import { fail, ok } from "../utils/http.js";
+import { drivingRoute } from "../services/routing.js";
+import { loadCreatorUsers, withLiveSocial } from "../services/matching.js";
+import { notifyUser } from "../services/notify.js";
+import { can, requireCapability } from "../services/accessPolicy.js";
+import { brandEligible, creatorEligible } from "../services/eligibility.js";
+import { UserModel, lean } from "../db/models.js";
+import type { User } from "../db/types.js";
 
 export const bookingsRouter = Router();
 
 bookingsRouter.use(requireAuth);
+
+/** The other side's account must still allow progressing an existing booking. */
+async function partyCan(userId: string | undefined) {
+  if (!userId) return true; // seed catalog creator without an account (dev only)
+  const user = lean<User | null>(await UserModel.findOne({ id: userId }).lean());
+  return Boolean(user && can(user, "bookings.progress"));
+}
+
+async function counterpartOnHold(b: Booking, role: Role) {
+  const otherId = role === "brand" ? b.creatorUserId || (await store.findCreator(b.creatorId))?.userId : b.brandUserId;
+  if (await partyCan(otherId)) return null;
+  return `This booking is on hold because the ${role === "brand" ? "creator" : "brand"}'s account is restricted.`;
+}
+
+/** An account-status refusal, sent with its own HTTP status through sendError. */
+function refusal(message: string, status: number) {
+  const error = new escrow.EscrowError(message);
+  error.status = status;
+  return error;
+}
 
 /**
  * What one side sees: only its own shoot code, the money breakdown, and — for a creator who hasn't
@@ -182,6 +209,13 @@ async function onCompleted(b: Booking, how: "approved" | "auto" | "shoot" = "app
     work: { status: "Paid", progress: 100, bucket: "completed", needsAccept: false },
   });
   await postToChat(b, b.creatorUserId || b.brandUserId, "deal", direct ? "Shoot complete · paid directly" : `Shoot complete · ${escrow.formatInr(m.payout)} paid to the creator`);
+  void notifyUser(creatorUserId, {
+    kind: "booking_completed",
+    title: "Booking completed",
+    body: `${b.brandName || "The brand"} closed ${b.deliverable}.`,
+    bookingId: b.id,
+    threadId: b.threadId,
+  });
 }
 
 /** Puts a price card or a deal note into the booking's chat so both sides see it in the conversation. */
@@ -268,6 +302,13 @@ async function afterDeal(saved: Booking) {
 
 /** Creator accepts a booking — the one path every accept button goes through. */
 export async function creatorAccept(booking: Booking, creatorUserId: string) {
+  const creatorUser = lean<User | null>(await UserModel.findOne({ id: creatorUserId }).lean());
+  if (!creatorUser || !can(creatorUser, "bookings.respond")) {
+    throw refusal("Your account can't respond to booking requests right now.", 403);
+  }
+  if (!(await brandEligible(booking.brandUserId))) {
+    throw refusal("This brand's account is restricted, so the request can't be accepted.", 409);
+  }
   const dues = await duesFor(creatorUserId);
   if (dues > 0) throw new escrow.EscrowError(`Clear your ${escrow.formatInr(dues)} commission due in Earnings before accepting new bookings.`);
   const now = Date.now();
@@ -311,6 +352,13 @@ export async function creatorAccept(booking: Booking, creatorUserId: string) {
     work: { status: "Confirmed", progress: 35, bucket: "active", threadId, needsAccept: false, location: saved.location, pay: escrow.formatInr(escrow.moneyOf(saved).payout) },
   });
   await postToChat(saved, creatorUserId, "deal", `Deal confirmed at ${price}`, { amount: saved.creatorFee });
+  void notifyUser(booking.brandUserId, {
+    kind: "booking_accepted",
+    title: "Booking accepted",
+    body: `${booking.creatorName || "The creator"} accepted ${booking.deliverable} at ${price}. Track their arrival live.`,
+    bookingId: booking.id,
+    threadId,
+  });
   return saved;
 }
 
@@ -326,6 +374,13 @@ async function creatorDecline(booking: Booking, creatorUserId: string) {
         : `${booking.creatorName || "Creator"} declined. Your ${escrow.formatInr(m.refunded)} token is refunded.`,
     creator: `You declined ${booking.brandName || "Brand"}'s booking.`,
     work: { status: "Declined", progress: 100, bucket: "completed", needsAccept: false },
+  });
+  void notifyUser(booking.brandUserId, {
+    kind: "booking_declined",
+    title: "Booking declined",
+    body: `${booking.creatorName || "The creator"} declined ${booking.deliverable}.`,
+    bookingId: booking.id,
+    threadId: booking.threadId,
   });
   return saved;
 }
@@ -368,7 +423,7 @@ bookingsRouter.get("/:id", async (req: AuthedRequest, res) => {
   }
 });
 
-bookingsRouter.post("/", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/", requireCapability("bookings.create"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
     const body = z
@@ -406,6 +461,12 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
       const creator = await store.findCreator(creatorId);
       if (!creator) {
         if (creatorId === body.creatorId) return fail(res, new Error("Creator not found"), 404);
+        continue;
+      }
+      // Eligibility is re-checked at request time: a creator suspended mid-search can't be booked.
+      if (!(await creatorEligible(creator))) {
+        if (creatorId === body.creatorId) return fail(res, new Error("This creator isn't available for bookings right now."), 409);
+        skipped.push(creator.name);
         continue;
       }
       let money;
@@ -504,6 +565,13 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
           brief: body.brief,
         });
       }
+      void notifyUser(creator.userId, {
+        kind: "booking_new",
+        title: `New ${typeLabel.toLowerCase()} booking`,
+        body: `${req.user!.name} booked you for ${body.deliverable} · ${when}. Tap to review.`,
+        bookingId: booking.id,
+        threadId,
+      });
       await postToChat(
         booking,
         req.user!.id,
@@ -528,7 +596,81 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
 });
 
 /** Ensure the booking has a shared thread and both inboxes, then return threadId. */
-bookingsRouter.post("/:id/open-chat", async (req: AuthedRequest, res) => {
+/**
+ * Live tracking for a booking: the creator's latest reported location, where the
+ * shoot is, and the driving route + arrival estimate between them.
+ * Only the booking's brand or its creator can read this.
+ */
+bookingsRouter.get("/:id/track", async (req: AuthedRequest, res) => {
+  try {
+    const booking = await store.findBooking(req.params.id);
+    if (!booking) return fail(res, new Error("Booking not found"), 404);
+    const creator = await store.findCreator(booking.creatorId);
+    const isBrand = booking.brandUserId === req.user!.id;
+    const isCreator = Boolean(creator?.userId && creator.userId === req.user!.id);
+    if (!isBrand && !isCreator) return fail(res, new Error("Not your booking"), 403);
+
+    const owner = creator?.userId ? (await loadCreatorUsers([creator.userId])).get(creator.userId) : undefined;
+    const liveCreator = creator ? withLiveSocial(creator, owner) : null;
+
+    const brand = booking.brandUserId ? await store.findUserById(booking.brandUserId) : null;
+    const brandPlace = (brand?.profile as { location?: { lat?: number; lon?: number; label?: string; city?: string } } | undefined)
+      ?.location;
+
+    // The creator's live position is shared only while the booking is on (accepted or shooting).
+    const live = booking.status === "accepted" || booking.status === "in_progress";
+    const from =
+      live && typeof creator?.lat === "number" && typeof creator?.lon === "number"
+        ? { lat: creator.lat, lon: creator.lon }
+        : null;
+    const to =
+      typeof brandPlace?.lat === "number" && typeof brandPlace?.lon === "number"
+        ? { lat: brandPlace.lat, lon: brandPlace.lon }
+        : null;
+    const route = from && to ? await drivingRoute(from, to) : null;
+
+    return ok(res, {
+      booking: {
+        id: booking.id,
+        status: booking.status,
+        deliverable: booking.deliverable,
+        price: booking.price,
+        date: booking.date,
+        time: booking.time,
+        bookingType: booking.bookingType,
+        createdAt: booking.createdAt,
+        startedAt: (booking as { startedAt?: string }).startedAt,
+        completedAt: (booking as { completedAt?: string }).completedAt,
+        threadId: booking.threadId,
+      },
+      creator: liveCreator
+        ? {
+            id: liveCreator.id,
+            name: liveCreator.name,
+            image: liveCreator.image,
+            handle: liveCreator.handle,
+            city: liveCreator.city,
+          }
+        : null,
+      creatorLocation: from
+        ? {
+            ...from,
+            updatedAt: creator?.locationUpdatedAt ?? null,
+            accuracy: creator?.locationAccuracy ?? null,
+            city: creator?.city ?? "",
+          }
+        : null,
+      destination: to
+        ? { ...to, label: booking.location || brandPlace?.label || brandPlace?.city || "Shoot location" }
+        : null,
+      route,
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+bookingsRouter.post("/:id/open-chat", requireCapability("messages.send"), async (req: AuthedRequest, res) => {
   try {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
@@ -561,7 +703,7 @@ bookingsRouter.post("/:id/open-chat", async (req: AuthedRequest, res) => {
 
 // ── negotiation ──────────────────────────────────────
 
-bookingsRouter.post("/:id/offer", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/offer", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const body = z.object({ amount: z.number().positive(), note: z.string().max(300).optional().default("") }).parse(req.body);
     const a = await access(req, req.params.id);
@@ -593,7 +735,7 @@ bookingsRouter.post("/:id/offer", async (req: AuthedRequest, res) => {
   }
 });
 
-bookingsRouter.post("/:id/offer/withdraw", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/offer/withdraw", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
@@ -609,11 +751,13 @@ bookingsRouter.post("/:id/offer/withdraw", async (req: AuthedRequest, res) => {
   }
 });
 
-bookingsRouter.post("/:id/offer/accept", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/offer/accept", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     const before = a.booking;
+    const held = await counterpartOnHold(before, a.role);
+    if (held) return fail(res, new Error(held), 409);
     const wasPending = before.status === "pending";
     if (wasPending && a.role === "creator") {
       // The creator taking the brand's offer is the same as accepting the booking.
@@ -649,7 +793,7 @@ bookingsRouter.post("/:id/offer/accept", async (req: AuthedRequest, res) => {
 
 // ── trip to the shoot spot ───────────────────────────
 
-bookingsRouter.post("/:id/journey/start", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/journey/start", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const a = await access(req, req.params.id);
@@ -673,7 +817,7 @@ bookingsRouter.post("/:id/journey/start", async (req: AuthedRequest, res) => {
   }
 });
 
-bookingsRouter.post("/:id/journey/ping", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/journey/ping", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const body = z
@@ -702,7 +846,7 @@ bookingsRouter.post("/:id/journey/ping", async (req: AuthedRequest, res) => {
 
 // ── how the balance is paid ──────────────────────────
 
-bookingsRouter.post("/:id/balance-mode", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/balance-mode", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
     const body = z.object({ mode: z.enum(["app", "direct"]) }).parse(req.body);
@@ -729,7 +873,7 @@ bookingsRouter.post("/:id/balance-mode", async (req: AuthedRequest, res) => {
 
 // ── shoot day ────────────────────────────────────────
 
-bookingsRouter.post("/:id/check-in", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/check-in", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const body = z
@@ -758,12 +902,14 @@ bookingsRouter.post("/:id/check-in", async (req: AuthedRequest, res) => {
 });
 
 /** One side types the code the other read out. Both start codes → shoot starts; both end codes → shoot closes and the balance is charged. */
-bookingsRouter.post("/:id/handshake", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const body = z.object({ code: z.string().min(4).max(12) }).parse(req.body);
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     const before = a.booking;
+    const held = await counterpartOnHold(before, a.role);
+    if (held) return fail(res, new Error(held), 409);
     const result = escrow.verifyHandshake(before, a.role, body.code, Date.now());
     const saved = await save(before, result.booking);
     if (!result.matched) {
@@ -785,6 +931,13 @@ bookingsRouter.post("/:id/handshake", async (req: AuthedRequest, res) => {
         creator: `Both start codes matched — the shoot for ${brand} has started.`,
         work: { status: "Shoot in progress", progress: 60, bucket: "active" },
       });
+      void notifyUser(saved.brandUserId, {
+        kind: "booking_started",
+        title: "Shoot started",
+        body: `${creator} started ${saved.deliverable}.`,
+        bookingId: saved.id,
+        threadId: saved.threadId,
+      });
     } else if (saved.status === "completed" && before.status !== "completed") {
       await onCompleted(saved, "shoot");
     } else {
@@ -805,7 +958,7 @@ bookingsRouter.post("/:id/handshake", async (req: AuthedRequest, res) => {
 });
 
 /** New code for the caller (when the other side ran out of tries). */
-bookingsRouter.post("/:id/handshake/refresh", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/handshake/refresh", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
@@ -818,7 +971,7 @@ bookingsRouter.post("/:id/handshake/refresh", async (req: AuthedRequest, res) =>
 
 // ── delivery & approval ──────────────────────────────
 
-bookingsRouter.post("/:id/deliver", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/deliver", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const body = z.object({ link: z.string().max(500).optional(), note: z.string().max(1000).optional() }).parse(req.body);
@@ -843,7 +996,7 @@ bookingsRouter.post("/:id/deliver", async (req: AuthedRequest, res) => {
   }
 });
 
-bookingsRouter.post("/:id/revision", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/revision", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
     const body = z.object({ note: z.string().min(1).max(600) }).parse(req.body);
@@ -865,7 +1018,7 @@ bookingsRouter.post("/:id/revision", async (req: AuthedRequest, res) => {
   }
 });
 
-bookingsRouter.post("/:id/approve", async (req: AuthedRequest, res) => {
+bookingsRouter.post("/:id/approve", requireCapability("bookings.complete"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
     const a = await access(req, req.params.id);
@@ -985,9 +1138,15 @@ bookingsRouter.post("/:id/dispute", async (req: AuthedRequest, res) => {
   }
 });
 
-/** Demo stand-in for the support team's decision until an admin console exists. */
+/**
+ * Demo stand-in for the support team's decision. Either party could settle its own dispute,
+ * so it is disabled in production: disputes there are for support staff.
+ */
 bookingsRouter.post("/:id/resolve", async (req: AuthedRequest, res) => {
   try {
+    if (process.env.NODE_ENV === "production") {
+      return fail(res, new Error("Disputes are resolved by Orbitly support."), 403);
+    }
     const body = z.object({ outcome: z.enum(["refund", "release"]) }).parse(req.body);
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
@@ -1020,6 +1179,12 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
     }
     if (role === "brand" && body.status !== "completed") {
       return fail(res, new Error("Brands can only mark completed"), 400);
+    }
+    if (role === "creator" && !can(req.user!, "bookings.respond")) {
+      return fail(res, new Error("Your account can't respond to booking requests right now."), 403);
+    }
+    if (role === "brand" && !can(req.user!, "bookings.complete")) {
+      return fail(res, new Error("Your account can't complete bookings right now."), 403);
     }
 
     if (body.status === "completed") {

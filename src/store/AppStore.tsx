@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, getToken, setToken, type ApiUser } from "../lib/api";
+import { ACCOUNT_ACCESS_EVENT, api, getToken, setToken, type ApiUser } from "../lib/api";
 import { isCreatorFreeOnDate, parseIsoDate, startOfDay } from "../lib/availability";
 import {
   applyDocumentTheme,
@@ -435,6 +435,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refreshSession();
+  }, [refreshSession]);
+
+  // A 403 ACCOUNT_RESTRICTED/BLOCKED means access changed server-side: reload the user so
+  // the account status screen takes over. Throttled so a burst of failing calls refreshes once.
+  useEffect(() => {
+    let last = 0;
+    const onAccess = () => {
+      if (Date.now() - last < 5000) return;
+      last = Date.now();
+      void refreshSession();
+    };
+    window.addEventListener(ACCOUNT_ACCESS_EVENT, onAccess);
+    return () => window.removeEventListener(ACCOUNT_ACCESS_EVENT, onAccess);
   }, [refreshSession]);
 
   useEffect(() => {

@@ -1,11 +1,23 @@
+import { BookingNotifications, NOTIFICATION_OPEN_EVENT, type NotificationTarget } from "./components/BookingNotifications";
+import type { AppNotification } from "./lib/api";
 import { FullOnboarding } from "./features/onboarding/FullOnboarding";
 import { BrandApp } from "./features/brand/BrandApp";
 import { CreatorApp } from "./features/creator/CreatorApp";
 import { ChatProvider } from "./features/chat/ChatProvider";
 import { AppStoreProvider, useAppStore } from "./store/AppStore";
+import { AccountStatusScreen } from "./features/account/AccountStatusScreen";
+
+function openFromNotification(target: NotificationTarget) {
+  window.dispatchEvent(new CustomEvent<NotificationTarget>(NOTIFICATION_OPEN_EVENT, { detail: target }));
+}
+
+/** Creators already get a full-screen popup for instant requests (InstantBookingPopup). */
+function creatorHasOwnPopup(notification: AppNotification) {
+  return notification.kind === "booking_new" && /instant/i.test(notification.title);
+}
 
 function AuthGate() {
-  const { state, completeOnboarding } = useAppStore();
+  const { state, completeOnboarding, refreshSession, resetSession } = useAppStore();
 
   if (state.bootstrapping) {
     return (
@@ -27,9 +39,23 @@ function AuthGate() {
     );
   }
 
+  // Marketplace access needs an approved application and an active account. Suspended
+  // accounts keep the app so they can finish active bookings; the server enforces the rest.
+  const access = state.user.accountStatus ?? "restricted";
+  if (state.onboardingDone && access !== "active" && access !== "suspended") {
+    return <AccountStatusScreen user={state.user} onApproved={() => void refreshSession()} onSignOut={resetSession} />;
+  }
+
+  const isCreator = state.role === "creator";
   return (
     <ChatProvider>
-      {state.role === "creator" ? <CreatorApp /> : <BrandApp />}
+      {isCreator ? <CreatorApp /> : <BrandApp />}
+      {/* After the app, so its listener is ready for a notification tap on launch. */}
+      <BookingNotifications
+        key={state.user.id}
+        onOpen={openFromNotification}
+        skip={isCreator ? creatorHasOwnPopup : undefined}
+      />
     </ChatProvider>
   );
 }

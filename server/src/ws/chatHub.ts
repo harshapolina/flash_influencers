@@ -1,7 +1,8 @@
 import type { IncomingMessage, Server as HttpServer } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { store } from "../db/store.js";
-import { verifyToken } from "../utils/crypto.js";
+import { userForToken } from "../middleware/auth.js";
+import { can } from "../services/accessPolicy.js";
 
 type Client = {
   ws: WebSocket;
@@ -14,7 +15,9 @@ type Outbound =
   | { type: "joined"; threadId: string }
   | { type: "message"; threadId: string; message: ChatPayload }
   | { type: "typing"; threadId: string; userId: string; name?: string }
-  | { type: "error"; error: string };
+  | { type: "error"; error: string }
+  | { type: "notification"; notification: unknown }
+  | { type: "account"; accountStatus: string };
 
 export type ChatPayload = {
   kind?: "text" | "offer" | "deal";
@@ -56,6 +59,27 @@ export function broadcastThreadMessage(
   }
 }
 
+/** Drops every live connection of a user (blocked / deleted / sessions revoked). */
+export function closeUserConnections(userId: string) {
+  for (const client of [...clients]) {
+    if (client.userId !== userId) continue;
+    send(client.ws, { type: "error", error: "Session revoked" });
+    client.ws.close(4401, "revoked");
+    clients.delete(client);
+  }
+}
+
+/** Delivers a payload to every open connection of one user (all their tabs/devices). */
+export function sendToUser(userId: string, payload: Outbound) {
+  let delivered = 0;
+  for (const client of clients) {
+    if (client.userId !== userId) continue;
+    send(client.ws, payload);
+    delivered += 1;
+  }
+  return delivered;
+}
+
 export function attachChatHub(server: HttpServer) {
   const wss = new WebSocketServer({ server, path: "/ws/chat" });
 
@@ -69,8 +93,8 @@ export function attachChatHub(server: HttpServer) {
         ws.close();
         return;
       }
-      const payload = await verifyToken(token);
-      const user = await store.findUserById(payload.sub);
+      // Same checks as HTTP: revoked tokens and blocked accounts can't subscribe.
+      const { user } = await userForToken(token);
       if (!user) {
         send(ws, { type: "error", error: "Unauthorized" });
         ws.close();
@@ -96,6 +120,12 @@ export function attachChatHub(server: HttpServer) {
       }
 
       if (data?.type === "join" && typeof data.threadId === "string") {
+        // Re-check the account on every subscription: suspensions apply to open sockets too.
+        const fresh = await store.findUserById(client.userId);
+        if (!fresh || !can(fresh, "messages.send")) {
+          send(ws, { type: "error", error: "Not allowed" });
+          return;
+        }
         const inbox = await store.findMessageByThread(client.userId, data.threadId);
         if (!inbox) {
           send(ws, { type: "error", error: "Thread not found" });

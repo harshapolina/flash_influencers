@@ -4,13 +4,15 @@ import { z } from "zod";
 import { store } from "../db/store.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok } from "../utils/http.js";
+import { requireCapability } from "../services/accessPolicy.js";
+import { brandEligible } from "../services/eligibility.js";
 import { creatorAccept } from "./bookings.js";
 
 export const campaignsRouter = Router();
 
 campaignsRouter.use(requireAuth);
 
-campaignsRouter.post("/", async (req: AuthedRequest, res) => {
+campaignsRouter.post("/", requireCapability("campaigns.publish"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
     const body = z
@@ -182,7 +184,7 @@ campaignsRouter.post("/:id/save", async (req: AuthedRequest, res) => {
   }
 });
 
-campaignsRouter.post("/:id/apply", async (req: AuthedRequest, res) => {
+campaignsRouter.post("/:id/apply", requireCapability("campaigns.apply"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const id = req.params.id;
@@ -195,6 +197,9 @@ campaignsRouter.post("/:id/apply", async (req: AuthedRequest, res) => {
       if (!booking) return fail(res, new Error("Booking not found"), 404);
       const linked = await store.findCreatorByUserId(req.user!.id);
       if (!linked || linked.id !== booking.creatorId) return fail(res, new Error("Not your booking"), 403);
+      if (booking.status === "pending" && !(await brandEligible(booking.brandUserId))) {
+        return fail(res, new Error("This brand's account is restricted, so the request can't be accepted."), 409);
+      }
       if (booking.status === "pending") {
         // Same path as every other accept: dues check, escrow rules, group requests, chat note.
         await creatorAccept(booking, req.user!.id);
@@ -330,7 +335,7 @@ campaignsRouter.get("/work/mine", async (req: AuthedRequest, res) => {
   });
 });
 
-campaignsRouter.post("/work/:id/accept", async (req: AuthedRequest, res) => {
+campaignsRouter.post("/work/:id/accept", requireCapability("bookings.respond"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const work = await store.findWorkItem(req.params.id);

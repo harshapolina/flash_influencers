@@ -13,6 +13,8 @@ export type AppLocation = {
   accuracy?: number;
   /** Street-level line for exact spots, e.g. "Hill Road, Bandra West". */
   street?: string;
+  /** Full street address from the reverse lookup (GPS fixes only). */
+  address?: string;
 };
 
 export type LocationStatus = "idle" | "loading" | "ready" | "denied" | "error";

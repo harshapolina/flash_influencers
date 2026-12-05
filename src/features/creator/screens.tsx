@@ -4,6 +4,7 @@ import type { Campaign, CreatorTab, IconName, WorkItem } from "../../types";
 import { api, type SocialAccount } from "../../lib/api";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
+import { HomeBookings } from "../../components/HomeBookings";
 import { istGreeting } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
 import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";

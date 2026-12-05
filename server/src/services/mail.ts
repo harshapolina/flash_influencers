@@ -22,6 +22,8 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
 async function getTransporter(): Promise<Transporter | null> {
   if (!transporterPromise) {
     transporterPromise = (async () => {
+      // MAIL_TRANSPORT=none: no outbound mail at all (tests, local previews). Codes are logged instead.
+      if (process.env.MAIL_TRANSPORT === "none") return null;
       if (config.smtp.host && config.smtp.user && config.smtp.pass) {
         const transport = nodemailer.createTransport({
           host: config.smtp.host,
@@ -118,4 +120,50 @@ export async function sendOtpEmail(to: string, code: string, purpose: "verify" |
     etherealUser: etherealUser || undefined,
     delivered: true,
   };
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+}
+
+/**
+ * Plain transactional email (account status, admin invites). Retries transient failures
+ * up to `attempts` times. Returns whether it was delivered; never throws.
+ */
+export async function sendMail(
+  to: string,
+  subject: string,
+  text: string,
+  opts: { attempts?: number; link?: { href: string; label: string } } = {},
+) {
+  const attempts = Math.max(1, opts.attempts ?? 3);
+  const transporter = await getTransporter();
+  if (!transporter) return { delivered: false, attempts: 0, error: "no mail transport configured" };
+  const from = config.smtp.from || config.smtp.user || "Orbitly <noreply@orbitly.app>";
+  const linkHtml = opts.link
+    ? `<p style="margin:20px 0 0"><a href="${escapeHtml(opts.link.href)}" style="background:#171918;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none">${escapeHtml(opts.link.label)}</a></p>`
+    : "";
+  let lastError = "";
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const info = await withTimeout(
+        transporter.sendMail({
+          from,
+          to,
+          subject,
+          text: opts.link ? `${text}\n\n${opts.link.label}: ${opts.link.href}` : text,
+          html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#f7f8f5;border-radius:16px;"><h2 style="margin:0 0 8px;color:#191c19;">Orbitly</h2><p style="color:#3f453e;white-space:pre-line">${escapeHtml(text)}</p>${linkHtml}</div>`,
+        }),
+        15000,
+        "sendMail",
+      );
+      const previewUrl = nodemailer.getTestMessageUrl(info) || undefined;
+      if (previewUrl) console.log(`[mail] preview: ${previewUrl}`);
+      return { delivered: true, attempts: attempt, previewUrl };
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      await new Promise((r) => setTimeout(r, 300 * attempt));
+    }
+  }
+  return { delivered: false, attempts, error: lastError };
 }

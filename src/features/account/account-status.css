@@ -1,0 +1,40 @@
+/* Account status screen. Uses the app's tokens (index.css) so it matches light and dark themes. */
+.acs { overflow-y: auto; background: var(--paper); color: var(--black); }
+.acs-body { padding: calc(var(--status-height, 35px) + 16px) var(--app-gutter, 18px) calc(var(--safe-bottom, 0px) + 28px); display: grid; gap: 14px; }
+.acs-head { display: grid; gap: 8px; padding: 8px 0 4px; }
+.acs-head h1 { font-family: Manrope, "DM Sans", sans-serif; font-size: 26px; line-height: 1.15; font-weight: 800; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.acs-head p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.acs-chip { justify-self: start; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--lime) 18%, transparent); color: var(--black); }
+.acs-chip.warn { background: #fff1d6; color: #7a4d00; }
+.acs-chip.bad { background: #fde4e1; color: #8c2219; }
+.acs-card { background: color-mix(in srgb, var(--paper) 40%, #fff); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 8px; }
+.acs-card.warn { border-color: #f0d49a; }
+.acs-card h2 { font-family: Manrope, "DM Sans", sans-serif; font-size: 16px; font-weight: 800; margin: 0; }
+.acs-card p { margin: 0; line-height: 1.45; }
+.acs-big { font-family: Manrope, sans-serif; font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.acs-big span { font-size: 15px; color: var(--muted); font-weight: 600; }
+.acs-muted { color: var(--muted); font-size: 14px; }
+.small { font-size: 12.5px; }
+.acs-list, .acs-tickets { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.acs-req { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; }
+.acs-tick { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.acs-req.done .acs-tick { background: var(--lime); border-color: var(--lime); color: #fff; }
+.acs-req-body { display: grid; gap: 4px; }
+.acs-req-title { font-weight: 600; }
+.acs-item ul { margin: 6px 0 0; padding-left: 18px; }
+.acs-actions { display: grid; gap: 10px; }
+.acs-btn { min-height: 46px; border-radius: 14px; border: 1px solid var(--line); background: var(--paper); color: var(--black); font: inherit; font-weight: 700; padding: 0 16px; cursor: pointer; }
+.acs-btn.primary { background: var(--black); color: var(--paper); border-color: var(--black); }
+.acs-btn.small { min-height: 36px; border-radius: 10px; font-size: 13px; justify-self: start; }
+.acs-btn:disabled { opacity: 0.5; }
+.acs-btn:active:not(:disabled) { transform: scale(0.98); }
+.acs-link { background: none; border: 0; color: var(--muted); font: inherit; text-decoration: underline; padding: 8px; cursor: pointer; }
+.acs-banner { border-radius: 14px; padding: 12px; background: color-mix(in srgb, var(--lime) 14%, transparent); display: grid; gap: 8px; }
+.acs-banner.ok { background: #e4f5ea; color: #145232; }
+.acs-banner.bad { background: #fde4e1; color: #8c2219; }
+.acs-input { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; background: var(--paper); color: var(--black); }
+.acs-form { display: grid; gap: 8px; }
+.acs-row { display: flex; gap: 8px; }
+.acs-row .acs-input { flex: 1; }
+.acs-inline { display: grid; gap: 6px; margin-top: 4px; }
+.acs-reply { background: color-mix(in srgb, var(--lime) 10%, transparent); border-radius: 10px; padding: 8px; }

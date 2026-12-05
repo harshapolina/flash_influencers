@@ -1,4 +1,5 @@
 import type {
+  AppNotification,
   Booking,
   Campaign,
   ChatLine,
@@ -9,12 +10,14 @@ import type {
   Message,
   OtpRecord,
   PersonalAvailabilityBlock,
+  PushSubscriptionRecord,
   Transaction,
   User,
   UserPrefs,
   WorkItem,
 } from "./types.js";
 import {
+  AppSettingModel,
   BookingModel,
   CampaignModel,
   ChatLineModel,
@@ -22,8 +25,10 @@ import {
   CreatorModel,
   lean,
   MessageModel,
+  NotificationModel,
   OtpModel,
   PrefsModel,
+  PushSubscriptionModel,
   TransactionModel,
   UserModel,
   WorkItemModel,
@@ -118,7 +123,7 @@ export const store = {
 
   async updateCreatorLocation(
     userId: string,
-    patch: { city: string; lat?: number; lon?: number },
+    patch: { city: string; lat?: number; lon?: number; accuracy?: number },
   ) {
     const existing = await this.findCreatorByUserId(userId);
     if (!existing) return null;
@@ -127,8 +132,10 @@ export const store = {
       {
         $set: {
           city: patch.city,
+          locationUpdatedAt: new Date().toISOString(),
           ...(typeof patch.lat === "number" ? { lat: patch.lat } : {}),
           ...(typeof patch.lon === "number" ? { lon: patch.lon } : {}),
+          ...(typeof patch.accuracy === "number" ? { locationAccuracy: Math.round(patch.accuracy) } : {}),
         },
       },
       { new: true },
@@ -253,6 +260,43 @@ export const store = {
     if (Object.keys($unset).length) update.$unset = $unset;
     const doc = await BookingModel.findOneAndUpdate({ id }, update, { new: true }).lean();
     return lean<Booking | null>(doc);
+  },
+
+  async createNotification(notification: AppNotification) {
+    await NotificationModel.create(notification);
+    return notification;
+  },
+
+  async listNotifications(userId: string, limit = 40) {
+    return (
+      await NotificationModel.find({ userId }).sort({ createdAt: -1 }).limit(limit).lean()
+    ).map((n) => lean<AppNotification>(n));
+  },
+
+  async markNotificationsRead(userId: string, ids?: string[]) {
+    const filter = ids?.length ? { userId, id: { $in: ids } } : { userId, readAt: { $exists: false } };
+    await NotificationModel.updateMany(filter, { $set: { readAt: new Date().toISOString() } });
+  },
+
+  async savePushSubscription(record: PushSubscriptionRecord) {
+    await PushSubscriptionModel.updateOne({ endpoint: record.endpoint }, { $set: record }, { upsert: true });
+  },
+
+  async listPushSubscriptions(userId: string) {
+    return (await PushSubscriptionModel.find({ userId }).lean()).map((s) => lean<PushSubscriptionRecord>(s));
+  },
+
+  async deletePushSubscription(endpoint: string) {
+    await PushSubscriptionModel.deleteOne({ endpoint });
+  },
+
+  async getSetting<T>(key: string) {
+    const doc = lean<{ value: T } | null>(await AppSettingModel.findOne({ key }).lean());
+    return doc?.value ?? null;
+  },
+
+  async setSetting(key: string, value: unknown) {
+    await AppSettingModel.updateOne({ key }, { $set: { key, value } }, { upsert: true });
   },
 
   async listMessages(userId: string) {

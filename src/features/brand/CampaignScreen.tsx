@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BookingTrackScreen } from "./BookingTrackScreen";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { useAppStore } from "../../store/AppStore";
@@ -15,7 +16,12 @@ export function CampaignScreen({
   campaignPublished = false,
   paymentComplete = false,
   onPublishCampaign,
+  trackBookingId = null,
+  onTrackOpened,
 }: {
+  /** Open live tracking for this booking right away (e.g. from a notification). */
+  trackBookingId?: string | null;
+  onTrackOpened?: () => void;
   onOpen?: (flow: AppFlow) => void;
   onOpenFlow?: (flow: AppFlow) => void;
   campaignPublished?: boolean;
@@ -34,6 +40,13 @@ export function CampaignScreen({
   const [activeTab, setActiveTab] = useState<CampaignTab>("Active");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [trackingId, setTrackingId] = useState<string | null>(trackBookingId);
+
+  useEffect(() => {
+    if (!trackBookingId) return;
+    setTrackingId(trackBookingId);
+    onTrackOpened?.();
+  }, [trackBookingId, onTrackOpened]);
   const [showAllLive, setShowAllLive] = useState(false);
   const [showAllApps, setShowAllApps] = useState(false);
   const [showAllDone, setShowAllDone] = useState(false);
@@ -74,6 +87,7 @@ export function CampaignScreen({
 
   return (
     <div className="screen simple-screen brand-campaigns-screen sky-page">
+      {trackingId && <BookingTrackScreen bookingId={trackingId} onClose={() => setTrackingId(null)} />}
       <StatusBar />
       <header className="simple-head brand-campaigns-head">
         <div>
@@ -160,6 +174,16 @@ export function CampaignScreen({
                       >
                         {actionLabel(booking)}
                       </button>
+                      {(booking.status === "accepted" || booking.status === "in_progress") && (
+                        <button
+                          type="button"
+                          className="brand-booking-btn track"
+                          onClick={() => setTrackingId(booking.id)}
+                          aria-label={`Track ${booking.creatorName || "creator"}`}
+                        >
+                          <Icon name="pin" size={13} /> Track
+                        </button>
+                      )}
                     </div>
                   </article>
                 ))}

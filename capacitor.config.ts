@@ -8,6 +8,15 @@ const config: CapacitorConfig = {
     androidScheme: "http",
     cleartext: true,
   },
+  android: {
+    // Keeps background location updates flowing past Android's 5-minute WebView limit.
+    useLegacyBridge: true,
+  },
+  plugins: {
+    LocalNotifications: {
+      iconColor: "#1f80bb",
+    },
+  },
 };
 
 export default config;

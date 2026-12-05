@@ -120,3 +120,44 @@ export function connectChatSocket(threadId: string, handlers: ChatSocketHandlers
     },
   };
 }
+
+/**
+ * App-wide connection for events addressed to the signed-in user (booking notifications).
+ * Reconnects on its own; returns a function that closes it.
+ */
+export function connectUserSocket(onNotification: (notification: unknown) => void) {
+  const token = getToken();
+  if (!token) return () => {};
+  const bases = resolveWsBases();
+  let index = 0;
+  let socket: WebSocket | null = null;
+  let closed = false;
+  let retryTimer: number | undefined;
+
+  const connect = () => {
+    if (closed) return;
+    const base = bases[index % bases.length];
+    socket = new WebSocket(`${base}?token=${encodeURIComponent(token)}`);
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(String(event.data));
+        if (data?.type === "notification") onNotification(data.notification);
+      } catch {
+        /* ignore */
+      }
+    };
+    socket.onclose = () => {
+      if (closed) return;
+      index += 1;
+      retryTimer = window.setTimeout(connect, Math.min(15_000, 1500 * index));
+    };
+    socket.onerror = () => socket?.close();
+  };
+
+  connect();
+  return () => {
+    closed = true;
+    if (retryTimer) window.clearTimeout(retryTimer);
+    socket?.close();
+  };
+}

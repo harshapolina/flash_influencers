@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
+import { NOTIFICATION_OPEN_EVENT } from "../../components/BookingNotifications";
 import { onOpenBookingChat } from "../../lib/bookingEvents";
-import { useState, useEffect } from "react";
+import { useShareLiveLocation } from "./useShareLiveLocation";
 import type { CreatorTab } from "../../types";
 import { useChat } from "../chat/ChatProvider";
 import { CreatorOpportunitiesScreen } from "./CreatorOpportunities";
@@ -28,8 +30,20 @@ type Overlay =
 export function CreatorApp() {
   const { openChat } = useChat();
   const [tab, setTab] = useState<CreatorTab>("Home");
+  // Shares the creator's live position only while a booking is accepted or in progress.
+  useShareLiveLocation();
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [openCampaignId, setOpenCampaignId] = useState<string | null>(null);
+
+  // Tapping a booking notification opens Work, where requests are accepted.
+  useEffect(() => {
+    const onAlert = () => {
+      setOverlay(null);
+      setTab("Work");
+    };
+    window.addEventListener(NOTIFICATION_OPEN_EVENT, onAlert);
+    return () => window.removeEventListener(NOTIFICATION_OPEN_EVENT, onAlert);
+  }, []);
 
   const openThread = (threadId: string, campaign?: string) =>
     openChat({ threadId, campaign });

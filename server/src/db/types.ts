@@ -1,5 +1,27 @@
 export type Role = "brand" | "creator";
 
+/** Where a user's marketplace application is in review. Separate from account access. */
+export type ApplicationStatus =
+  | "draft"
+  | "submitted"
+  | "pending_review"
+  | "under_review"
+  | "info_required"
+  | "waitlisted"
+  | "approved"
+  | "rejected"
+  | "withdrawn";
+
+/** Whether the account may be used at all. Separate from application review. */
+export type AccountStatus =
+  | "restricted"
+  | "active"
+  | "suspended"
+  | "blocked"
+  | "deactivated"
+  | "deletion_pending"
+  | "deleted";
+
 export type User = {
   id: string;
   name: string;
@@ -16,6 +38,20 @@ export type User = {
   profile: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  /** Missing on accounts created before the admin system: treated as draft/restricted. */
+  applicationStatus?: ApplicationStatus;
+  accountStatus?: AccountStatus;
+  /** Bumped to revoke every token issued to this user (block, password change). */
+  tokenVersion?: number;
+  phone?: string;
+  phoneVerified?: boolean;
+  identityVerified?: boolean;
+  /** City used for admin filtering and waitlist capacity (lower-case key in cityKey). */
+  city?: string;
+  cityKey?: string;
+  lastActiveAt?: string;
+  /** All mandatory verification requirements for the role are currently met. */
+  requirementsMet?: boolean;
 };
 
 export type OtpRecord = {
@@ -58,6 +94,9 @@ export type CreatorAvailability = {
 export type CreatorProfile = {
   id: number;
   userId?: string;
+  locationUpdatedAt?: string;
+  /** GPS uncertainty of the last reported position, in metres. */
+  locationAccuracy?: number;
   name: string;
   handle: string;
   city: string;
@@ -318,4 +357,34 @@ export type Database = {
   workItems: WorkItem[];
   transactions: Transaction[];
   prefs: UserPrefs[];
+};
+
+/** A pop-up notification for one user (booking events and the like). */
+export type AppNotification = {
+  id: string;
+  userId: string;
+  kind:
+    | "booking_new"
+    | "booking_accepted"
+    | "booking_declined"
+    | "booking_started"
+    | "booking_completed"
+    | "account_update";
+  title: string;
+  body: string;
+  bookingId?: string;
+  threadId?: string;
+  createdAt: string;
+  readAt?: string;
+  /** Same key → the notification is created once (idempotent retries). */
+  dedupeKey?: string;
+};
+
+/** A browser's Web Push subscription, so notifications arrive with the app closed. */
+export type PushSubscriptionRecord = {
+  userId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  createdAt: string;
 };

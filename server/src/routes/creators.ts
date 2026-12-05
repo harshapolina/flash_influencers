@@ -14,6 +14,8 @@ import { optionalAuth, requireAuth, type AuthedRequest } from "../middleware/aut
 import { fail, ok } from "../utils/http.js";
 import { scoreCreators, loadCreatorUsers, withLiveSocial } from "../services/matching.js";
 import type { CreatorProfile } from "../db/types.js";
+import { can, requireCapability, restrictionMessage } from "../services/accessPolicy.js";
+import { creatorEligible, filterEligibleCreators } from "../services/eligibility.js";
 
 export const creatorsRouter = Router();
 
@@ -41,8 +43,12 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
       })
       .parse(req.query);
 
+    if (req.user?.role === "brand" && !can(req.user, "marketplace.search")) {
+      return res.status(403).json({ error: restrictionMessage(req.user), code: "ACCOUNT_RESTRICTED" });
+    }
     const prefs = req.user ? await store.getPrefs(req.user.id) : null;
-    let list = await store.listCreators();
+    // Only approved, active, verified creators are listed (seed rows only in development).
+    let list = await filterEligibleCreators(await store.listCreators());
     const search = q.query.trim().toLowerCase();
     const targetDate = q.date ? parseIsoDate(q.date) : startOfDay(new Date());
     const mode = q.bookingMode || (q.availableOnly || q.niche === "available now" ? "instant" : undefined);
@@ -132,7 +138,7 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
+creatorsRouter.get("/match", requireAuth, requireCapability("marketplace.search"), async (req: AuthedRequest, res) => {
   try {
     const list = (value: unknown) =>
       String(value || "")
@@ -165,7 +171,7 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
     const mode = q.mode === "schedule" ? "scheduled" : "instant";
     const targetDate = (q.date && parseIsoDate(q.date)) || startOfDay(new Date());
     const bookings = await store.listBookings();
-    const all = (await store.listCreators()) as (CreatorProfile & { lat?: number; lon?: number })[];
+    const all = (await filterEligibleCreators(await store.listCreators())) as (CreatorProfile & { lat?: number; lon?: number })[];
     // Only real creator accounts (skip seed-only rows), for instant and scheduled alike.
     const candidates = all.filter((c) => Boolean(c.userId));
     const free = candidates.filter((c) =>
@@ -236,7 +242,7 @@ creatorsRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-creatorsRouter.patch("/me/location", requireAuth, async (req: AuthedRequest, res) => {
+creatorsRouter.patch("/me/location", requireAuth, requireCapability("location.share"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
     const body = z
@@ -245,12 +251,15 @@ creatorsRouter.patch("/me/location", requireAuth, async (req: AuthedRequest, res
         label: z.string().min(1).max(240).optional(),
         lat: z.number().finite().optional(),
         lon: z.number().finite().optional(),
+        /** GPS uncertainty in metres, when the device reports it. */
+        accuracy: z.number().finite().nonnegative().max(100_000).optional(),
       })
       .parse(req.body);
     const creator = await store.updateCreatorLocation(req.user!.id, {
       city: body.city,
       lat: body.lat,
       lon: body.lon,
+      accuracy: body.accuracy,
     });
     if (!creator) return fail(res, new Error("Creator profile not found"), 404);
 
@@ -440,6 +449,9 @@ creatorsRouter.get("/:id", optionalAuth, async (req: AuthedRequest, res) => {
   const id = Number(req.params.id);
   const creator = await store.findCreator(id);
   if (!creator) return fail(res, new Error("Creator not found"), 404);
+  if (creator.userId !== req.user?.id && !(await creatorEligible(creator))) {
+    return fail(res, new Error("Creator not found"), 404);
+  }
   const prefs = req.user ? await store.getPrefs(req.user.id) : null;
   const owner = creator.userId ? (await loadCreatorUsers([creator.userId])).get(creator.userId) : undefined;
   return ok(res, {

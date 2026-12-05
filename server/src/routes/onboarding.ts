@@ -4,6 +4,30 @@ import { store } from "../db/store.js";
 import type { CreatorAvailability, CreatorProfile } from "../db/types.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok, publicUser } from "../utils/http.js";
+import { submitApplication, userCity } from "../services/applications.js";
+import { cityKeyOf } from "../services/capacity.js";
+import { applicationStatusOf } from "../services/accessPolicy.js";
+
+/**
+ * Profile keys the client may never write: social stats come only from the connect flow,
+ * verification and review state only from the server.
+ */
+const RESERVED_PROFILE_KEYS = ["social", "verification", "verified", "admin", "withdrawn", "applicationStatus", "accountStatus", "requirementsMet"];
+
+function sanitizeProfilePatch(patch: Record<string, unknown> | undefined) {
+  if (!patch) return undefined;
+  const clean: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (RESERVED_PROFILE_KEYS.includes(key) || key.startsWith("$") || key.includes(".")) continue;
+    clean[key] = value;
+  }
+  return clean;
+}
+
+/** Role can only change before the application is submitted. */
+function roleLocked(user: { applicationStatus?: string }) {
+  return !["draft", "withdrawn"].includes(user.applicationStatus || "draft");
+}
 
 export const onboardingRouter = Router();
 
@@ -122,9 +146,13 @@ onboardingRouter.patch("/progress", async (req: AuthedRequest, res) => {
 
     const current = await store.findUserById(req.user!.id);
     if (!current) throw new Error("User not found");
+    if (body.role && body.role !== current.role && roleLocked(current)) {
+      return fail(res, new Error("Your role can't be changed after you've applied."), 409);
+    }
 
     let profile: Record<string, unknown> = { ...(current.profile || {}) };
-    if (body.profile) profile = { ...profile, ...body.profile };
+    const profilePatch = sanitizeProfilePatch(body.profile);
+    if (profilePatch) profile = { ...profile, ...profilePatch };
     if (body.answers) {
       const prev = (profile.answers as Record<string, unknown>) || {};
       profile = { ...profile, answers: { ...prev, ...body.answers } };
@@ -156,16 +184,20 @@ onboardingRouter.post("/complete", async (req: AuthedRequest, res) => {
     const current = await store.findUserById(req.user!.id);
     if (!current) throw new Error("User not found");
 
+    if (body.role && body.role !== current.role && roleLocked(current)) {
+      return fail(res, new Error("Your role can't be changed after you've applied."), 409);
+    }
     const role = body.role || current.role;
-    const profile = body.profile
-      ? { ...(current.profile || {}), ...body.profile }
-      : current.profile || {};
+    const profilePatch = sanitizeProfilePatch(body.profile);
+    const profile = profilePatch ? { ...(current.profile || {}), ...profilePatch } : current.profile || {};
+    const city = userCity({ city: current.city, profile } as never);
 
-    const fresh = await store.updateUser(req.user!.id, {
+    // Email verification is a real approval requirement, so it's only set by the OTP/Google flows.
+    let fresh = await store.updateUser(req.user!.id, {
       role,
       profile,
       onboardingDone: true,
-      emailVerified: true,
+      ...(city ? { city: city.split(",")[0].trim(), cityKey: cityKeyOf(city) } : {}),
       updatedAt: new Date().toISOString(),
     });
 
@@ -173,6 +205,12 @@ onboardingRouter.post("/complete", async (req: AuthedRequest, res) => {
 
     if (role === "creator" && fresh) {
       await promoteCreatorProfile(fresh.id, fresh.name, profile);
+    }
+
+    // Finishing onboarding submits the application into the review queue.
+    if (fresh && applicationStatusOf(fresh) === "draft") {
+      await submitApplication(fresh, req);
+      fresh = (await store.findUserById(fresh.id)) ?? fresh;
     }
 
     return ok(res, { user: publicUser(fresh!) });
