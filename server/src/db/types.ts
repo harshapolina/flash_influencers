@@ -237,6 +237,8 @@ export type Handshake = {
   enteredBy: { brand?: string; creator?: string };
   attempts: { brand: number; creator: number };
   issuedAt: string;
+  /** End phase: when the creator tapped "Shoot completed", which brings up the end codes on both phones. */
+  wrapAt?: string;
 };
 
 export type BookingStatus =

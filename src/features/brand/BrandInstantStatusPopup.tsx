@@ -182,7 +182,9 @@ export function BrandInstantStatusPopup({
     : done
       ? `${formatInr(m?.balance ?? 0)} balance charged — ${formatInr(m?.paid ?? 0)} paid in total.`
       : started
-        ? "When the shoot is done, swap end codes. The balance is charged when both match."
+        ? booking?.handshake?.wrapAt
+          ? "Swap end codes to finish. The balance is charged when they match."
+          : "The creator taps Shoot completed when you're done, then you swap end codes."
         : accepted
           ? `${firstName} can now see your location and is on the way. Swap start codes when you meet.`
           : groupWaiting > 0
@@ -262,9 +264,11 @@ export function BrandInstantStatusPopup({
           </div>
         )}
 
-        {accepted && booking && <TripPanel booking={booking} role="brand" onBooking={setBooking} />}
         {accepted && booking && (
-          <ShootPanel bookingId={bookingId} booking={booking} role="brand" onBooking={setBooking} />
+          <div className="ibp-live">
+            {status === "accepted" && <TripPanel booking={booking} role="brand" onBooking={setBooking} />}
+            <ShootPanel bookingId={bookingId} booking={booking} role="brand" onBooking={setBooking} />
+          </div>
         )}
         {booking && !closed && !done && groupWaiting === 0 && !counter && (
           <CloseBookingPanel booking={booking} role="brand" onBooking={setBooking} />

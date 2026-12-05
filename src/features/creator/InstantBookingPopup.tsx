@@ -372,14 +372,18 @@ export function InstantBookingPopup({
               {done
                 ? "Both end codes matched and the brand's payment went through."
                 : started
-                  ? "When you're done, swap end codes with the brand to finish and get paid."
+                  ? booking.handshake?.wrapAt
+                    ? "Swap end codes with the brand to finish and get paid."
+                    : "Tap Shoot completed when you're done, then swap end codes to get paid."
                   : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
             </p>
             {progress}
 
-            {!done && <ShootSpot booking={booking} role="creator" />}
-            <TripPanel booking={booking} role="creator" onBooking={setBooking} />
+            <div className="ibp-live">
+            {booking.status === "accepted" && <ShootSpot booking={booking} role="creator" />}
+            {booking.status === "accepted" && <TripPanel booking={booking} role="creator" onBooking={setBooking} />}
             <ShootPanel bookingId={booking.id} booking={booking} role="creator" onBooking={setBooking} />
+            </div>
             {!done && (
               <CloseBookingPanel
                 booking={booking}

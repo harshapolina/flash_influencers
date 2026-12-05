@@ -365,6 +365,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ code }),
     }),
+  markShootDone: (id: string) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/shoot-done`, { method: "POST" }),
   refreshShootCode: (id: string) =>
     request<{ booking: import("../types").Booking }>(`/bookings/${id}/handshake/refresh`, { method: "POST" }),
   listMessages: (tab = "all") =>

@@ -963,6 +963,32 @@ bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), as
   }
 });
 
+/** Creator taps "Shoot completed": the end codes come up on both phones. */
+bookingsRouter.post("/:id/shoot-done", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const already = Boolean(a.booking.handshake?.wrapAt);
+    const saved = await save(a.booking, escrow.markShootDone(a.booking, Date.now()));
+    if (!already) {
+      const creator = saved.creatorName || "The creator";
+      await announce(
+        saved,
+        {
+          brand: `${creator} marked the shoot as done. Read them your end code to finish.`,
+          creator: `You marked the shoot as done. Ask ${saved.brandName || "the brand"} for their end code.`,
+          work: { status: "Wrapping up" },
+        },
+        "brand",
+      );
+    }
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
 /** New code for the caller (when the other side ran out of tries). */
 bookingsRouter.post("/:id/handshake/refresh", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {

@@ -270,6 +270,8 @@ export type BookingHandshake = {
   iEntered: boolean;
   theyEntered: boolean;
   attemptsLeft: number;
+  /** End phase: set once the creator tapped "Shoot completed". */
+  wrapAt?: string;
 };
 
 export type BookingOffer = {

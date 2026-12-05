@@ -41,6 +41,7 @@ export function CreatorSearchPreferences({
   const [budget, setBudget] = useState(50000);
   const [count, setCount] = useState(5);
   const [collaboration, setCollaboration] = useState("Paid");
+  const [notes, setNotes] = useState("");
   const [dragging, setDragging] = useState(false);
   const { state, setExactLocation } = useAppStore();
   const [locationOpen, setLocationOpen] = useState(false);
@@ -106,6 +107,14 @@ export function CreatorSearchPreferences({
     };
   }, []);
 
+  // Filters on "More filters" that differ from the defaults, shown as a count on the tab.
+  const extraCount =
+    (platforms.length !== 1 || platforms[0] !== "Instagram" ? 1 : 0) +
+    (creatorTypes.length !== 1 || creatorTypes[0] !== "Micro" ? 1 : 0) +
+    (collaboration !== "Paid" ? 1 : 0) +
+    (deliverables.length !== 1 || deliverables[0] !== "Reel" ? 1 : 0) +
+    (notes.trim() ? 1 : 0);
+
   const toggle = (
     value: string,
     list: string[],
@@ -153,7 +162,8 @@ export function CreatorSearchPreferences({
           </button>
         </header>
 
-        <div className="preference-tabs" role="tablist">
+        <div className={`preference-tabs pf-tabs${advanced ? " right" : ""}`} role="tablist">
+          <span className="pf-tab-pill" aria-hidden />
           <button
             type="button"
             role="tab"
@@ -171,12 +181,13 @@ export function CreatorSearchPreferences({
             onClick={() => setAdvanced(true)}
           >
             More filters
+            {extraCount > 0 && <i className="pf-tab-count">{extraCount}</i>}
           </button>
         </div>
 
         <div className="preference-scroll">
           {!advanced ? (
-            <div className="quick-preferences">
+            <div className="quick-preferences pf-pane" key="essentials">
               <label className="preference-field">
                 <span>
                   CAMPAIGN PURPOSE <b>Optional</b>
@@ -195,16 +206,17 @@ export function CreatorSearchPreferences({
                 <span>
                   CATEGORY <b>Multi-select</b>
                 </span>
-                <div className="compact-chips">
+                <div className="pf-chips">
                   {["Fashion", "Beauty", "Lifestyle", "Food", "Tech", "Fitness"].map((item) => (
                     <button
                       type="button"
-                      className={categories.includes(item) ? "active" : ""}
+                      aria-pressed={categories.includes(item)}
+                      className={categories.includes(item) ? "on" : ""}
                       onClick={() => toggle(item, categories, setCategories)}
                       key={item}
                     >
+                      {categories.includes(item) && <Icon name="check" size={12} />}
                       {item}
-                      {categories.includes(item) && <Icon name="check" size={10} />}
                     </button>
                   ))}
                 </div>
@@ -257,12 +269,12 @@ export function CreatorSearchPreferences({
               </div>
             </div>
           ) : (
-            <div className="advanced-preferences">
+            <div className="advanced-preferences pf-pane" key="more">
               <div className="preference-field">
                 <span>
                   PLATFORMS <b>Multi-select</b>
                 </span>
-                <div className="platform-preference-grid">
+                <div className="pf-tiles">
                   {[
                     ["Instagram", "instagram"],
                     ["YouTube", "youtube"],
@@ -270,13 +282,18 @@ export function CreatorSearchPreferences({
                   ].map(([item, icon]) => (
                     <button
                       type="button"
-                      className={platforms.includes(item) ? "active" : ""}
+                      aria-pressed={platforms.includes(item)}
+                      className={platforms.includes(item) ? "on" : ""}
                       onClick={() => toggle(item, platforms, setPlatforms)}
                       key={item}
                     >
-                      <Icon name={icon as IconName} size={17} />
-                      {item}
-                      {platforms.includes(item) && <Icon name="check" size={10} />}
+                      <span className="pf-tile-icon">
+                        <Icon name={icon as IconName} size={18} />
+                      </span>
+                      <b>{item}</b>
+                      <i className="pf-check" aria-hidden>
+                        <Icon name="check" size={10} />
+                      </i>
                     </button>
                   ))}
                 </div>
@@ -286,7 +303,7 @@ export function CreatorSearchPreferences({
                 <span>
                   CREATOR SIZE <b>Multi-select</b>
                 </span>
-                <div className="tier-grid">
+                <div className="pf-tiers">
                   {[
                     ["Nano", "1K–10K"],
                     ["Micro", "10K–100K"],
@@ -295,44 +312,56 @@ export function CreatorSearchPreferences({
                   ].map(([item, range]) => (
                     <button
                       type="button"
-                      className={creatorTypes.includes(item) ? "active" : ""}
+                      aria-pressed={creatorTypes.includes(item)}
+                      className={creatorTypes.includes(item) ? "on" : ""}
                       onClick={() => toggle(item, creatorTypes, setCreatorTypes)}
                       key={item}
                     >
                       <strong>{item}</strong>
-                      <small>{range}</small>
+                      <small>{range} followers</small>
+                      <i className="pf-check" aria-hidden>
+                        <Icon name="check" size={10} />
+                      </i>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <label className="preference-field">
-                <span>COLLABORATION</span>
-                <select
-                  value={collaboration}
-                  onChange={(event) => setCollaboration(event.target.value)}
-                >
-                  <option>Paid</option>
-                  <option>Barter</option>
-                  <option>Product exchange</option>
-                  <option>Affiliate commission</option>
-                </select>
-              </label>
+              <div className="preference-field">
+                <span>
+                  COLLABORATION <b>Pick one</b>
+                </span>
+                <div className="pf-chips" role="radiogroup" aria-label="Collaboration">
+                  {["Paid", "Barter", "Product exchange", "Affiliate"].map((item) => (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={collaboration === item}
+                      className={collaboration === item ? "on" : ""}
+                      onClick={() => setCollaboration(item)}
+                      key={item}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="preference-field">
                 <span>
                   DELIVERABLES <b>Multi-select</b>
                 </span>
-                <div className="compact-chips">
+                <div className="pf-chips">
                   {["Reel", "Story", "Post", "YouTube video", "Shorts", "UGC"].map((item) => (
                     <button
                       type="button"
-                      className={deliverables.includes(item) ? "active" : ""}
+                      aria-pressed={deliverables.includes(item)}
+                      className={deliverables.includes(item) ? "on" : ""}
                       onClick={() => toggle(item, deliverables, setDeliverables)}
                       key={item}
                     >
+                      {deliverables.includes(item) && <Icon name="check" size={12} />}
                       {item}
-                      {deliverables.includes(item) && <Icon name="check" size={10} />}
                     </button>
                   ))}
                 </div>
@@ -342,7 +371,15 @@ export function CreatorSearchPreferences({
                 <span>
                   NOTES <b>Optional</b>
                 </span>
-                <textarea placeholder="Example: Telugu-speaking creators comfortable with store visits…" />
+                <div className="pf-notes">
+                  <textarea
+                    maxLength={280}
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder="Example: Telugu-speaking creators comfortable with store visits…"
+                  />
+                  <small>{notes.length}/280</small>
+                </div>
               </label>
             </div>
           )}

@@ -305,7 +305,16 @@ export function viewHandshake(h: Handshake, role: Role) {
     iEntered: Boolean(h.enteredBy[role]),
     theyEntered: Boolean(h.enteredBy[otherSide(role)]),
     attemptsLeft: Math.max(0, HANDSHAKE_MAX_ATTEMPTS - h.attempts[role]),
+    wrapAt: h.wrapAt,
   };
+}
+
+/** The creator says the shoot is done: both phones move on to the end codes. */
+export function markShootDone(b: Booking, now: number): Booking {
+  if (b.status !== "in_progress") deny("The shoot hasn't started yet");
+  const ready = ensureHandshake(b, now);
+  if (ready.handshake!.wrapAt) return ready;
+  return { ...ready, handshake: { ...ready.handshake!, wrapAt: new Date(now).toISOString() } };
 }
 
 /**

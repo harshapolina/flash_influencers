@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
@@ -88,7 +88,7 @@ export function ShootPanel({
   const [own, setOwn] = useState<Booking | null>(null);
   const b = controlled ?? own;
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"" | "enter" | "refresh">("");
+  const [busy, setBusy] = useState<"" | "enter" | "refresh" | "done">("");
   const [error, setError] = useState("");
   const onBookingRef = useRef(onBooking);
   onBookingRef.current = onBooking;
@@ -163,7 +163,6 @@ export function ShootPanel({
   if (!h || !["accepted", "in_progress"].includes(b.status)) return null;
 
   const isEnd = h.phase === "end";
-  const both = h.iEntered && h.theyEntered;
 
   const submitCode = async (value: string) => {
     setBusy("enter");
@@ -193,108 +192,160 @@ export function ShootPanel({
     }
   };
 
-  const confirmed = (h.iEntered ? 1 : 0) + (h.theyEntered ? 1 : 0);
+  const markDone = async () => {
+    setBusy("done");
+    setError("");
+    try {
+      const { booking } = await api.markShootDone(b.id);
+      update(booking);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't mark the shoot as done");
+    } finally {
+      setBusy("");
+    }
+  };
 
-  const mine = (
-    <div className={`hs2-card ${h.theyEntered ? "ok" : ""}`} key="mine">
-      <div className="hs2-card-top">
-        <span>Your code</span>
-        {h.theyEntered ? (
-          <em className="hs2-tag ok">
-            <Icon name="check" size={11} /> Entered by {peer}
-          </em>
-        ) : (
-          <button type="button" className="hs2-refresh" disabled={!!busy} onClick={() => void refresh()}>
-            <Icon name="clock" size={12} /> {busy === "refresh" ? "Making…" : "New code"}
-          </button>
-        )}
-      </div>
-      <div className={`hs2-digits ${h.theyEntered ? "used" : ""}`} aria-label={`Your code ${h.myCode.split("").join(" ")}`}>
-        {h.myCode.split("").map((d, i) => (
-          <span key={`${h.myCode}-${i}`}>{d}</span>
+  // One thing at a time. The creator asks for the brand's code first, then reads theirs back.
+  const creatorEntered = role === "creator" ? h.iEntered : h.theyEntered;
+  const brandEntered = role === "brand" ? h.iEntered : h.theyEntered;
+  const shooting = isEnd && !h.wrapAt;
+  const myTurnToType = role === "creator" ? !creatorEntered : creatorEntered && !brandEntered;
+  const stage = shooting ? "shooting" : !creatorEntered ? "first" : "second";
+  const doneCount = (creatorEntered ? 1 : 0) + (brandEntered ? 1 : 0);
+  const label = isEnd ? "END CODES" : "START CODES";
+
+  const digits = (
+    <div className="hs3-digits" aria-label={`Your code ${h.myCode.split("").join(" ")}`}>
+      {h.myCode.split("").map((d, i) => (
+        <span key={`${h.myCode}-${i}`} style={{ animationDelay: `${i * 35}ms` }}>
+          {d}
+        </span>
+      ))}
+    </div>
+  );
+
+  const entry = (
+    <>
+      <label className={`hs3-boxes ${error ? "bad" : ""}`}>
+        <input
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          aria-label={`${peer}'s ${isEnd ? "end" : "start"} code`}
+          onChange={(e) => {
+            const next = e.target.value.replace(/\D/g, "").slice(0, 6);
+            setCode(next);
+            setError("");
+            if (next.length === 6 && !busy) void submitCode(next);
+          }}
+        />
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} className={i === code.length ? "caret" : code[i] ? "filled" : ""}>
+            {code[i] || ""}
+          </span>
         ))}
-      </div>
-      {!h.theyEntered && <p className="hs2-hint">Read this out to {peer}. They type it on their phone.</p>}
-    </div>
+      </label>
+      <p className={`hs3-hint ${error ? "bad" : ""}`}>
+        {error ||
+          (busy === "enter"
+            ? "Checking…"
+            : h.attemptsLeft < 5
+              ? `${h.attemptsLeft} ${h.attemptsLeft === 1 ? "try" : "tries"} left`
+              : "The code is checked as soon as you type the 6th digit")}
+      </p>
+    </>
   );
 
-  const theirs = (
-    <div className={`hs2-card ${h.iEntered ? "ok" : ""}`} key="theirs">
-      <div className="hs2-card-top">
-        <span>{peer}'s code</span>
-        {h.iEntered && (
-          <em className="hs2-tag ok">
-            <Icon name="check" size={11} /> Confirmed
-          </em>
+  const sinceStart = b.startedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(b.startedAt)) / 60000)) : 0;
+  const ranFor = sinceStart >= 60 ? `${Math.floor(sinceStart / 60)} h ${sinceStart % 60} min` : `${sinceStart} min`;
+
+  let body: ReactNode;
+  if (shooting) {
+    body = (
+      <div className="hs3-stage" key="shooting">
+        <div className="hs3-live">
+          <span className="hs3-live-dot" aria-hidden />
+          <div>
+            <strong>Shoot in progress</strong>
+            <small>Started {ranFor} ago</small>
+          </div>
+        </div>
+        {role === "creator" ? (
+          <>
+            <p className="hs3-copy">When you've wrapped up, tap below. You'll swap end codes with {peer} to finish and get paid.</p>
+            <button type="button" className="hs3-primary" disabled={!!busy} onClick={() => void markDone()}>
+              <Icon name="check" size={15} />
+              {busy === "done" ? "One moment…" : "Shoot completed"}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="hs3-copy">When the shoot is done, {peer} taps "Shoot completed" and you'll swap end codes here.</p>
+            <BalanceMode booking={b} role={role} onBooking={update} />
+          </>
         )}
       </div>
-      {!h.iEntered && (
-        <>
-          <label className={`hs2-boxes ${error ? "bad" : ""}`}>
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              aria-label={`${peer}'s ${isEnd ? "end" : "start"} code`}
-              onChange={(e) => {
-                const next = e.target.value.replace(/\D/g, "").slice(0, 6);
-                setCode(next);
-                setError("");
-                if (next.length === 6 && !busy) void submitCode(next);
-              }}
-            />
-            {Array.from({ length: 6 }, (_, i) => (
-              <span key={i} className={i === code.length ? "caret" : code[i] ? "filled" : ""}>
-                {code[i] || ""}
-              </span>
-            ))}
-          </label>
-          <p className={`hs2-hint ${error ? "bad" : ""}`}>
-            {error || (busy === "enter" ? "Checking…" : h.attemptsLeft < 5 ? `Ask ${peer} for their code · ${h.attemptsLeft} tries left` : `Ask ${peer} to read their code to you`)}
+    );
+  } else if (myTurnToType) {
+    body = (
+      <div className="hs3-stage" key={`${stage}-type`}>
+        <p className="hs3-ask">
+          Ask {peer} for their {isEnd ? "end" : "start"} code
+        </p>
+        <p className="hs3-copy">
+          {isEnd
+            ? b.balanceMode === "direct" && role === "creator"
+              ? `Check you've received ${formatInr(m?.balanceDue ?? 0)} from ${peer} first.`
+              : `Typing it in finishes the shoot${role === "brand" ? ` and charges the ${formatInr(m?.balanceDue ?? 0)} balance` : ""}.`
+            : `They'll find it on their phone. Type it here once you've met.`}
+        </p>
+        {entry}
+      </div>
+    );
+  } else {
+    const waitingOnThem = role === "creator" ? creatorEntered && !brandEntered : !creatorEntered;
+    body = (
+      <div className="hs3-stage" key={`${stage}-show`}>
+        {role === "creator" && creatorEntered && (
+          <p className="hs3-confirmed">
+            <Icon name="check" size={12} /> {peer}'s code matched
           </p>
-        </>
-      )}
-    </div>
-  );
+        )}
+        <p className="hs3-ask">Read your code to {peer}</p>
+        <p className="hs3-copy">
+          {waitingOnThem && role === "brand"
+            ? `${peer} types it on their phone${isEnd ? " to finish the shoot" : ""}.`
+            : `${peer} types it on their phone${isEnd ? ". That completes the booking" : ". The shoot starts when it matches"}.`}
+        </p>
+        {digits}
+        <button type="button" className="hs3-link" disabled={!!busy} onClick={() => void refresh()}>
+          <Icon name="clock" size={12} /> {busy === "refresh" ? "Making a new code…" : "Get a new code"}
+        </button>
+        {isEnd && role === "brand" && <BalanceMode booking={b} role={role} onBooking={update} />}
+      </div>
+    );
+  }
 
   return (
-    <section className={`hs2 ${isEnd ? "end" : "start"}`} aria-live="polite">
-      <header className="hs2-head">
-        <div>
-          <small>STEP {isEnd ? 2 : 1} OF 2</small>
-          <strong>{isEnd ? "Finish the shoot" : "Start the shoot"}</strong>
-        </div>
-        <span className={`hs2-count ${both ? "ok" : ""}`}>
-          <i className={confirmed > 0 ? "on" : ""} />
-          <i className={confirmed > 1 ? "on" : ""} />
-          {confirmed}/2
-        </span>
+    <section className={`hs3 ${isEnd ? "end" : "start"}`} aria-live="polite">
+      <header className="hs3-head">
+        <small>{shooting ? "SHOOT" : label}</small>
+        {!shooting && (
+          <div className="hs3-progress" aria-label={`${doneCount} of 2 codes matched`}>
+            <i className={doneCount > 0 ? "on" : stage === "first" ? "now" : ""} />
+            <i className={doneCount > 1 ? "on" : stage === "second" ? "now" : ""} />
+          </div>
+        )}
       </header>
-      <p className="hs2-sub">
-        {isEnd
-          ? role === "brand"
-            ? b.balanceMode === "direct"
-              ? `Pay ${peer} ${formatInr(m?.balanceDue ?? 0)} directly, then swap codes to close the booking.`
-              : `Swap codes when the shoot is done. The ${formatInr(m?.balanceDue ?? 0)} balance is charged when both match.`
-            : b.balanceMode === "direct"
-              ? `${b.brandName || "The brand"} pays you ${formatInr(m?.balanceDue ?? 0)} directly. Swap codes once you've received it.`
-              : `Swap codes when the shoot is done. Your ${formatInr(m?.payout ?? 0)} payout is released when both match.`
-          : `Meet ${peer} and swap codes. The shoot starts when both match.`}
-      </p>
-      {isEnd && <BalanceMode booking={b} role={role} onBooking={update} />}
-      <div className="hs2-cards">{role === "creator" ? [mine, theirs] : [theirs, mine]}</div>
-      {error && h.iEntered && <p className="booking-error">{error}</p>}
-      <p className="hs2-foot">
-        <Icon name="shield" size={11} />
-        {both
-          ? "Both codes matched"
-          : h.iEntered
-            ? `Waiting for ${peer} to enter your code`
-            : h.theyEntered
-              ? `${peer} has your code · enter theirs to continue`
-              : "Codes prove you met in person. Never share them in chat."}
-      </p>
+      {body}
+      {error && !myTurnToType && <p className="booking-error">{error}</p>}
+      {!shooting && (
+        <p className="hs3-foot">
+          <Icon name="shield" size={11} />
+          <span>Codes prove you met in person. Never share them in chat.</span>
+        </p>
+      )}
     </section>
   );
 }
