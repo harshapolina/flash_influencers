@@ -369,8 +369,19 @@ const transactions: Transaction[] = [
   },
 ];
 
+/**
+ * Only the catalogue creator rows are seeded. Sample campaigns, messages, work and wallet rows are no longer
+ * created: everything of that kind the app shows comes from real use.
+ */
 export function buildSeed() {
-  return { creators, campaigns, messages, workItems, transactions };
+  void [campaigns, messages, workItems, transactions];
+  return {
+    creators,
+    campaigns: [] as Campaign[],
+    messages: [] as Message[],
+    workItems: [] as WorkItem[],
+    transactions: [] as Transaction[],
+  };
 }
 
 const isDirectRun = process.argv[1]?.includes("seed");

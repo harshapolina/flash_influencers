@@ -2,10 +2,12 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
+import { onOpenLiveBooking } from "../../lib/bookingEvents";
 import { Icon } from "../../lib/icons";
 import { toIstIsoDate } from "../../lib/istDate";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
+import { CloseBookingPanel } from "../bookings/CloseBookingPanel";
 import { ShootPanel, ShootSpot } from "../bookings/ShootPanel";
 import { TripPanel } from "../bookings/TripPanel";
 import "../bookings/bookings.css";
@@ -19,10 +21,19 @@ function pickBooking(list: Booking[], dismissed: string[], today: string) {
   const pending = open.filter((b) => b.status === "pending");
   const request = pending.find(isInstant) || pending[0];
   if (request) return request;
+  // Live shoots already sit on the home screen's ongoing card; only a fresh one (accepted in the
+  // last few minutes, not yet seen) pops up by itself.
   return open.find(
-    (b) => (b.status === "in_progress" || b.status === "accepted") && (isInstant(b) || b.date === today),
+    (b) =>
+      (b.status === "in_progress" || b.status === "accepted") &&
+      (isInstant(b) || b.date === today) &&
+      !seenLive.has(b.id) &&
+      Date.now() - Date.parse(b.startedAt || b.acceptedAt || b.createdAt) < 5 * 60_000,
   );
 }
+
+/** Live bookings the creator has already looked at this session. */
+const seenLive = new Set<string>();
 
 /**
  * Creator-side booking popup.
@@ -63,6 +74,19 @@ export function InstantBookingPopup({
     }
   }, [dismissed]);
 
+  // "Open" on the home screen's live booking card brings this booking back, even if it was dismissed.
+  useEffect(
+    () =>
+      onOpenLiveBooking((id) => {
+        setDismissed((ids) => ids.filter((x) => x !== id));
+        api
+          .getBooking(id)
+          .then(({ booking: b }) => setBooking(b))
+          .catch(() => {});
+      }),
+    [],
+  );
+
   const live = booking && booking.status !== "pending";
   useEffect(() => {
     void load();
@@ -73,6 +97,7 @@ export function InstantBookingPopup({
   if (!booking) return null;
 
   const close = () => {
+    seenLive.add(booking.id);
     setDismissed((ids) => [...ids, booking.id]);
     setBooking(null);
     setError("");
@@ -234,6 +259,20 @@ export function InstantBookingPopup({
             {!done && <ShootSpot booking={booking} role="creator" />}
             <TripPanel booking={booking} role="creator" onBooking={setBooking} />
             <ShootPanel bookingId={booking.id} booking={booking} role="creator" onBooking={setBooking} />
+            {!done && (
+              <CloseBookingPanel
+                booking={booking}
+                role="creator"
+                onBooking={(next) => {
+                  if (next.status === "cancelled") {
+                    void refreshBookings();
+                    close();
+                    return;
+                  }
+                  setBooking(next);
+                }}
+              />
+            )}
 
             <div className="ibp-shoot-actions">
               {!done && (

@@ -65,7 +65,7 @@ campaignsRouter.get("/", async (req: AuthedRequest, res) => {
   if (role === "brand") {
     let list = [...campaigns];
     if (status) list = list.filter((c) => c.status === status);
-    const mine = list.filter((c) => !c.ownerUserId || c.ownerUserId === req.user!.id);
+    const mine = list.filter((c) => c.ownerUserId === req.user!.id);
     const bookings = await store.listBookings({ brandUserId: req.user!.id });
     const pendingBookings = bookings.filter((b) => b.status === "pending").length;
     const acceptedBookings = bookings.filter((b) => b.status === "accepted").length;

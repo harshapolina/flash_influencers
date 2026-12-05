@@ -454,6 +454,37 @@ export function cancel(b: Booking, by: Role, reason: string, now: number): Booki
   };
 }
 
+// ── closing a started shoot by agreement ─────────────
+
+/** One side asks to end a started shoot early; nothing moves until the other side agrees. */
+export function requestClose(b: Booking, by: Role, reason: string, now: number): Booking {
+  if (["pending", "accepted"].includes(b.status)) deny("This booking hasn't started — cancel it instead");
+  if (!["in_progress", "delivered"].includes(b.status)) deny("This booking is already closed");
+  if (b.closeRequest && b.closeRequest.by !== by) deny("The other side already asked to close — respond to their request");
+  return { ...b, closeRequest: { by, reason: reason.trim() || "No reason given", at: new Date(now).toISOString() } };
+}
+
+/** The other side agrees (held money goes back to the brand) or declines (the shoot carries on). */
+export function respondClose(b: Booking, by: Role, agree: boolean, now: number): Booking {
+  const req = b.closeRequest;
+  if (!req) deny("There is no close request on this booking");
+  if (agree && req!.by === by) deny("Waiting for the other side to agree");
+  if (!agree) return { ...b, closeRequest: undefined };
+  if (!["in_progress", "delivered"].includes(b.status)) deny("This booking is already closed");
+  const held = heldInEscrow(b);
+  const payments = [...(b.payments || [])];
+  if (held > 0) payments.push(pay("refund", held, "Closed by agreement — held payment refunded", now));
+  return {
+    ...b,
+    status: "cancelled",
+    payments,
+    closeRequest: undefined,
+    autoApproveAt: undefined,
+    cancel: { by: req!.by, reason: req!.reason, at: new Date(now).toISOString() },
+    closedReason: "Closed by agreement",
+  };
+}
+
 // ── disputes ─────────────────────────────────────────
 
 export function openDispute(b: Booking, by: Role, reason: string, now: number): Booking {

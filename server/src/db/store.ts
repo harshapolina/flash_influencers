@@ -29,6 +29,12 @@ import {
   WorkItemModel,
 } from "./models.js";
 
+/**
+ * Sample rows from the old demo seed ("camp-1", "tx-3", "msg-2") and the per-account sample wallet and work
+ * ("tx-ui-…", "work-ui-…"). They stay in the database but never reach the app: everything shown is real.
+ */
+export const isSampleId = (id?: string) => /^(camp|msg|work|tx)-(\d+|ui-.+)$/.test(String(id || ""));
+
 const emptyPrefs = (userId: string): UserPrefs => ({
   userId,
   likedCreatorIds: [],
@@ -186,7 +192,7 @@ export const store = {
   },
 
   async listCampaigns() {
-    return (await CampaignModel.find().lean()).map((c) => lean<Campaign>(c));
+    return (await CampaignModel.find().lean()).map((c) => lean<Campaign>(c)).filter((c) => !isSampleId(c.id));
   },
 
   async findCampaign(id: string) {
@@ -254,7 +260,9 @@ export const store = {
       await MessageModel.find({ userId: { $in: [userId, "system"] } })
         .sort({ _id: -1 })
         .lean()
-    ).map((m) => lean<Message>(m));
+    )
+      .map((m) => lean<Message>(m))
+      .filter((m) => !isSampleId(m.id));
   },
 
   async findMessageByThread(userId: string, threadId: string) {
@@ -351,7 +359,7 @@ export const store = {
   },
 
   async listWorkItems(creatorUserId: string) {
-    return (await WorkItemModel.find({ creatorUserId }).lean()).map((w) => lean<WorkItem>(w));
+    return (await WorkItemModel.find({ creatorUserId }).lean()).map((w) => lean<WorkItem>(w)).filter((w) => !isSampleId(w.id));
   },
 
   async findWorkItem(id: string) {
@@ -385,7 +393,9 @@ export const store = {
       await TransactionModel.find({ creatorUserId })
         .sort({ createdAt: -1 })
         .lean()
-    ).map((t) => lean<Transaction>(t));
+    )
+      .map((t) => lean<Transaction>(t))
+      .filter((t) => !isSampleId(t.id));
   },
 
   async createTransaction(tx: Transaction) {

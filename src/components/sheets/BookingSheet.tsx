@@ -38,6 +38,8 @@ export type BookingSheetPayload = {
 
 const FALLBACK_FEE_RATE = 0.08;
 const TIME_CHOICES = ["10:00", "12:00", "15:00", "17:30"];
+/** Quick offers as a discount off the listed price; 0 means the listed price itself. */
+const OFFER_STEPS = [10, 15, 20, 0];
 const REQUIREMENT_CHIPS = ["Face on camera", "Bring 2 outfits", "Product provided", "Raw footage too", "Trending audio"];
 const MAX_EXTRA_CREATORS = 3;
 
@@ -130,6 +132,14 @@ export function BookingSheet({
   const feeRate = fresh?.brandFeeRate ?? FALLBACK_FEE_RATE;
   const total = fresh ? fresh.total : fee + Math.round(fee * feeRate);
   const token = fresh ? fresh.token : Math.round(total * 0.2);
+  // Say why Reserve can't be tapped instead of leaving a silently disabled button.
+  const blocker = offerOn && !offerAmount
+    ? "Enter your offer"
+    : offerError
+      ? `Offer at least ${formatInr(minOffer)}`
+      : !remote && !spot
+        ? "Set the shoot spot to continue"
+        : "";
 
   const submit = async (paymentMethod: PayMethod) => {
     setSubmitting(true);
@@ -238,37 +248,64 @@ export function BookingSheet({
           <b>{formatInr(Math.round(creator.priceValue * 1.5))}</b>
         </button>
 
-        <button
-          type="button"
-          className={`ob-offer-toggle ${offerOn ? "on" : ""}`}
-          onClick={() => setOfferOn((v) => !v)}
-          aria-pressed={offerOn}
-        >
-          <span>
-            <Icon name="message" size={14} /> Make an offer instead
-          </span>
-          <small>{offerOn ? "On" : `${firstName} can accept or counter`}</small>
-        </button>
-        {offerOn && (
-          <>
-            <div className="ob-amount" style={{ marginTop: 8 }}>
-              <span>₹</span>
-              <input
-                inputMode="numeric"
-                aria-label="Your offer"
-                placeholder={String(Math.round(listPrice * 0.9))}
-                value={offer}
-                onChange={(e) => setOffer(e.target.value.replace(/\D/g, ""))}
-                autoFocus
-              />
+        <section className={`ob-offer ${offerOn ? "on" : ""}`}>
+          <button
+            type="button"
+            className="ob-offer-head"
+            role="switch"
+            aria-checked={offerOn}
+            onClick={() => {
+              if (!offerOn && !offer) setOffer(String(Math.round(listPrice * 0.9)));
+              setOfferOn((v) => !v);
+            }}
+          >
+            <span className="ob-offer-icon">
+              <Icon name="message" size={15} />
+            </span>
+            <span className="ob-offer-title">
+              <strong>Make an offer</strong>
+              <small>{offerOn ? `${firstName} can accept or counter in chat` : `Propose your own price instead of ${formatInr(listPrice)}`}</small>
+            </span>
+            <span className="ob-switch" aria-hidden="true">
+              <i />
+            </span>
+          </button>
+          {offerOn && (
+            <div className="ob-offer-body">
+              <div className={`ob-offer-field ${offerError ? "invalid" : ""}`}>
+                <span>₹</span>
+                <input
+                  inputMode="numeric"
+                  aria-label="Your offer"
+                  aria-invalid={Boolean(offerError)}
+                  value={offerAmount ? offerAmount.toLocaleString("en-IN") : ""}
+                  onChange={(e) => setOffer(e.target.value.replace(/\D/g, "").slice(0, 7))}
+                />
+                {offerAmount && offerAmount !== listPrice ? (
+                  <em className={offerError ? "bad" : offerAmount < listPrice ? "down" : "up"}>
+                    {offerAmount < listPrice ? "−" : "+"}
+                    {Math.round((Math.abs(listPrice - offerAmount) / listPrice) * 100)}% vs list
+                  </em>
+                ) : null}
+              </div>
+              <div className="ob-offer-quick" role="group" aria-label="Quick offer">
+                {OFFER_STEPS.map((pct) => {
+                  const value = Math.round((listPrice * (100 - pct)) / 100);
+                  return (
+                    <button key={pct} type="button" className={offerAmount === value ? "on" : ""} onClick={() => setOffer(String(value))}>
+                      {pct ? `−${pct}%` : "List price"}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className={`ob-offer-hint ${offerError ? "error" : ""}`}>
+                {offerError
+                  ? `${offerError} — half the listed price`
+                  : `Listed at ${formatInr(listPrice)} · minimum ${formatInr(minOffer)}`}
+              </p>
             </div>
-            {offerError ? (
-              <p className="booking-error">{offerError}</p>
-            ) : (
-              <p className="ob-small">Listed at {formatInr(listPrice)}</p>
-            )}
-          </>
-        )}
+          )}
+        </section>
 
         <div className="date-location">
           <button
@@ -418,11 +455,11 @@ export function BookingSheet({
         <button
           className="apply-button"
           type="button"
-          disabled={submitting || !fee || Boolean(offerError) || (!remote && !spot)}
+          disabled={submitting || Boolean(blocker)}
           onClick={() => setPaying(true)}
         >
-          {submitting ? "Sending…" : `Reserve · pay ${formatInr(token)}`}{" "}
-          {!submitting && <Icon name="arrow" size={16} />}
+          {submitting ? "Sending…" : blocker || `Reserve · pay ${formatInr(token)}`}{" "}
+          {!submitting && !blocker && <Icon name="arrow" size={16} />}
         </button>
         <p className="booking-note">
           <Icon name="shield" size={13} /> Token held by Orbitly · full refund if {firstName} declines or doesn't reply

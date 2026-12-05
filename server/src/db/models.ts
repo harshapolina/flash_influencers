@@ -171,6 +171,7 @@ const BookingSchema = new Schema(
     revisionNote: String,
     lastRevisionAt: String,
     cancel: { type: Schema.Types.Mixed, default: undefined },
+    closeRequest: { type: Schema.Types.Mixed, default: undefined },
     dispute: { type: Schema.Types.Mixed, default: undefined },
     statusBeforeDispute: String,
     closedReason: String,

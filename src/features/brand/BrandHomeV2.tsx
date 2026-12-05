@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  brandCampaigns,
-  buildBrandHomeMetrics,
-  creators as fallbackCreators,
-  formatCompactCount,
-  formatCompactInr,
-  formatInr,
-} from "../../data";
+import { formatCompactCount, formatCompactInr, formatInr } from "../../data";
 import { BrandHomeSheet, type BrandHomeSheetKind } from "../../components/sheets/BrandHomeSheet";
 import { VoiceSearchSheet } from "../../components/sheets/VoiceSearchSheet";
 import { Icon } from "../../lib/icons";
@@ -15,12 +8,13 @@ import { SectionTitle } from "../../components/ui/SectionTitle";
 import { istScheduleOptions } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
 import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
+import { LiveBookingCard } from "../bookings/LiveBookingCard";
 import {
   loadBookingSearchMode,
   saveBookingSearchMode,
   type BookingSearchMode,
 } from "../../lib/sessionPrefs";
-import type { AppFlow, Creator, IconName } from "../../types";
+import type { AppFlow, Booking, BookingStatus, Campaign, Creator, IconName } from "../../types";
 import { InstantCreatorDeck } from "./discovery/InstantCreatorDeck";
 import { api, type MatchResult } from "../../lib/api";
 import { CreatorSearchPreferences, type SearchPrefs } from "./discovery/CreatorSearchPreferences";
@@ -142,7 +136,7 @@ export function BrandHomeV2({
   onBookInstant?: (creator: Creator) => void;
 }) {
   const openFlow = onOpen;
-  const { state, setFilters, refreshCreators, setExactLocation, toggleSaveCreator, toggleSaveCampaign } =
+  const { state, setFilters, refreshCreators, setExactLocation, toggleSaveCreator } =
     useAppStore();
   const [exactOpen, setExactOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -189,12 +183,8 @@ export function BrandHomeV2({
 
   // Prefer live API cache so creator Instant toggles are reflected for brands.
   // Seed fallback only when the API is offline and cache is empty.
-  const allCreators =
-    state.creatorsCache.length > 0
-      ? state.creatorsCache
-      : state.apiOnline
-        ? []
-        : fallbackCreators;
+  // Real creator accounts only (the server already leaves out anyone without a connected social profile).
+  const allCreators = state.creatorsCache;
   const savedIds = state.savedIds;
 
   const creators = useMemo(() => {
@@ -226,29 +216,19 @@ export function BrandHomeV2({
     [creators],
   );
 
-  const metrics = useMemo(() => buildBrandHomeMetrics(allCreators), [allCreators]);
-  const {
-    featured: featuredCampaign,
-    applicationsCampaign,
-    activeCampaignCount,
-    applicationsPending,
-    pendingApprovals,
-    assignedCreators,
-    collaboratingCreators,
-    applicantCreators,
-    audienceReach,
-    totalSpend,
-    views,
-    engagement,
-    clicks,
-    conversions,
-    chartHighlight,
-    reachGrowth,
-    paymentDue,
-    attentionItems,
-  } = metrics;
-
-  const featuredSaved = state.savedCampaignIds.includes(featuredCampaign.id);
+  // Everything on this dashboard comes from the brand's own bookings and campaigns.
+  const [ownCampaigns, setOwnCampaigns] = useState<Campaign[]>([]);
+  useEffect(() => {
+    api
+      .listCampaigns({})
+      .then((data) => setOwnCampaigns(data.campaigns || []))
+      .catch(() => setOwnCampaigns([]));
+  }, []);
+  const home = useMemo(() => realBrandHome(state.bookings, allCreators), [state.bookings, allCreators]);
+  const replyTimes = allCreators
+    .map((c) => (c as Creator & { replyMinutes?: number | null }).replyMinutes)
+    .filter((v): v is number => typeof v === "number");
+  const avgReply = replyTimes.length ? Math.round(replyTimes.reduce((a, b) => a + b, 0) / replyTimes.length) : null;
   const scheduledLabel =
     [...scheduleOptions, ...fallbackDays].find((option) => option.iso === scheduledDay)?.label ||
     "selected day";
@@ -400,9 +380,11 @@ export function BrandHomeV2({
           <div className="brand-online-status">
             <span>
               <i />
-              <strong>{Math.max(creators.length, 1)} {Math.max(creators.length, 1) === 1 ? "creator" : "creators"} online</strong>
+              <strong>
+                {creators.length} {creators.length === 1 ? "creator" : "creators"} online
+              </strong>
             </span>
-            <small>Average response · 15 min</small>
+            {avgReply !== null ? <small>Average response · {formatMinutes(avgReply)}</small> : null}
           </div>
           <div className="brand-market-mode-actions">
             <button
@@ -436,45 +418,55 @@ export function BrandHomeV2({
         </div>
       </section>
 
+      <LiveBookingCard role="brand" creators={allCreators} />
+
       <SectionTitle title="Campaigns for you" action="See all" onClick={onCampaigns} />
       <div className="brand-market-deals">
-        {brandCampaigns.slice(0, 3).map((campaign, index) => (
-          <button
-            key={campaign.id}
-            type="button"
-            onClick={() =>
-              openFlow?.({
-                name: index === 0 ? "brand-campaign" : index === 1 ? "applications" : "payment",
-                role: "brand",
-                title: campaign.title,
-              })
-            }
-          >
-            <img src={fallbackCreators[index % fallbackCreators.length].image} alt="" />
-            <div className="brand-market-deal-shade" />
-            <span>
-              {campaign.status === "active"
-                ? `${campaign.progress}% complete`
-                : campaign.status === "applications"
-                  ? campaign.creatorsConfirmed
-                  : formatInr(paymentDue)}
-            </span>
-            <strong>{campaign.title}</strong>
-            <small>{campaign.deliverables}</small>
-            <b>Open</b>
-          </button>
-        ))}
+        {ownCampaigns.length === 0 ? (
+          <div className="real-empty">
+            <Icon name="briefcase" size={18} />
+            <p>
+              <strong>No campaigns yet</strong>
+              <small>Post a campaign and creators can apply to it.</small>
+            </p>
+            <button type="button" onClick={() => openFlow?.({ name: "campaign-create", role: "brand" })}>
+              Create
+            </button>
+          </div>
+        ) : (
+          ownCampaigns.slice(0, 3).map((campaign) => (
+            <button key={campaign.id} type="button" onClick={onCampaigns}>
+              <span className="real-cover" aria-hidden="true">
+                {campaign.title.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="brand-market-deal-shade" />
+              <span>{campaign.status === "completed" ? "Completed" : campaign.status === "applications" ? "Taking applications" : "Active"}</span>
+              <strong>{campaign.title}</strong>
+              <small>{campaign.deliverables || campaign.type}</small>
+              <b>Open</b>
+            </button>
+          ))
+        )}
       </div>
 
       <SectionTitle title="Creators ready now" action="Explore" onClick={onExplore} />
       <div className="brand-market-ready">
-        {creators.slice(0, 3).map((creator, index) => (
+        {creators.length === 0 && (
+          <div className="real-empty">
+            <Icon name="user" size={18} />
+            <p>
+              <strong>Nobody is available right now</strong>
+              <small>Try Schedule to book a creator for another day.</small>
+            </p>
+          </div>
+        )}
+        {creators.slice(0, 3).map((creator) => (
           <button key={creator.id} type="button" onClick={() => onCreator(creator)}>
             <img src={creator.image} alt={creator.name} />
             <p>
               <strong>{creator.name}</strong>
               <small>
-                {creator.niche} · replies in {8 + index * 3} min
+                {[creator.niche, creator.city].filter(Boolean).join(" · ")}
               </small>
             </p>
             <span>{creator.match}%</span>
@@ -550,7 +542,7 @@ export function BrandHomeV2({
               <strong>
                 {creators.length} matching creator{creators.length === 1 ? "" : "s"} online
               </strong>
-              <small>Average response in 15 minutes</small>
+              {avgReply !== null ? <small>Average response in {formatMinutes(avgReply)}</small> : null}
             </p>
             <button type="button" onClick={() => setPreferencesOpen(true)}>
               Search now <Icon name="arrow" size={13} />
@@ -591,7 +583,9 @@ export function BrandHomeV2({
           with the right <em>voices.</em>
         </h1>
         <p>
-          {attentionItems} item{attentionItems === 1 ? "" : "s"} need your attention today.
+          {home.attention.length
+            ? `${home.attention.length} item${home.attention.length === 1 ? " needs" : "s need"} your attention today.`
+            : "You're all caught up."}
         </p>
       </section>
 
@@ -599,86 +593,67 @@ export function BrandHomeV2({
         <button type="button" className="active">
           Overview
         </button>
-        <button type="button" onClick={() => setSheet("approvals")}>
-          Approvals {pendingApprovals > 0 ? <b>{pendingApprovals}</b> : null}
+        <button type="button" onClick={onCampaigns}>
+          Approvals {home.toReview > 0 ? <b>{home.toReview}</b> : null}
         </button>
-        <button type="button" onClick={() => setSheet("applications")}>
-          Applications {applicationsPending > 0 ? <b>{applicationsPending}</b> : null}
+        <button type="button" onClick={onCampaigns}>
+          Requests {home.waiting > 0 ? <b>{home.waiting}</b> : null}
         </button>
-        <button type="button" onClick={() => setSheet("reports")}>
-          Reports
+        <button type="button" onClick={onCampaigns}>
+          Live {home.live.length > 0 ? <b>{home.live.length}</b> : null}
         </button>
-        <button type="button" onClick={() => setSheet("live")}>
-          Live {activeCampaignCount > 0 ? <b>{activeCampaignCount}</b> : null}
-        </button>
-        <button type="button" onClick={() => setSheet("payment")}>
+        <button type="button" onClick={onCampaigns}>
           Payments
         </button>
       </div>
 
-      <section className="bv2-featured">
-        <div className="bv2-featured-media">
-          <img
-            src="https://images.unsplash.com/photo-1723218624898-2089a034fd36?crop=faces&fit=crop&w=850&h=600&q=88"
-            alt={`${featuredCampaign.title} campaign`}
-          />
-          <div className="bv2-featured-shade" />
-          <span className="bv2-live">
-            <i /> {featuredCampaign.status === "active" ? "ACTIVE" : featuredCampaign.status.toUpperCase()}
-          </span>
-          <button
-            type="button"
-            className={`bv2-save ${featuredSaved ? "saved" : ""}`}
-            onClick={() => void toggleSaveCampaign(featuredCampaign.id)}
-            aria-label="Save campaign"
-          >
-            <Icon name="bookmark" size={16} fill={featuredSaved} />
-          </button>
-          <div className="bv2-featured-copy">
-            <small>{featuredCampaign.title.toUpperCase()}</small>
-            <h2>
-              Colour made
-              <br />
-              for every day.
-            </h2>
-            <div>
-              <span>
-                <Icon name="user" size={12} /> {featuredCampaign.creatorsConfirmed.replace(" confirmed", "")}
-              </span>
-              <span>
-                <Icon name="calendar" size={12} /> Due {featuredCampaign.due}
-              </span>
+      {home.featured && (
+        <section className="bv2-featured real-featured">
+          <div className="bv2-featured-media">
+            <span className="real-cover" aria-hidden="true">
+              {(home.featured.creatorName || "C").slice(0, 1).toUpperCase()}
+            </span>
+            <div className="bv2-featured-shade" />
+            <span className="bv2-live">
+              <i /> {STATUS_TEXT[home.featured.status] || home.featured.status}
+            </span>
+            <div className="bv2-featured-copy">
+              <small>{(home.featured.creatorName || "Creator").toUpperCase()}</small>
+              <h2>{home.featured.deliverable}</h2>
+              <div>
+                <span>
+                  <Icon name="calendar" size={12} /> {home.featured.date}
+                  {home.featured.time ? ` · ${home.featured.time}` : ""}
+                </span>
+                <span>
+                  <Icon name="wallet" size={12} /> {formatInr(home.featured.creatorFee ?? home.featured.price)}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="bv2-campaign-progress">
-          <div className="bv2-progress-meta">
-            <span>Campaign progress</span>
-            <strong>{featuredCampaign.progress}%</strong>
+          <div className="bv2-campaign-progress">
+            <div className="bv2-progress-meta">
+              <span>Booking progress</span>
+              <strong>{bookingProgress(home.featured)}%</strong>
+            </div>
+            <div className="bv2-progress-track" aria-hidden>
+              <i style={{ width: `${bookingProgress(home.featured)}%` }} />
+            </div>
+            <button type="button" onClick={onCampaigns}>
+              Open booking <Icon name="arrow" size={13} />
+            </button>
           </div>
-          <div className="bv2-progress-track" aria-hidden>
-            <i style={{ width: `${featuredCampaign.progress}%` }} />
-          </div>
-          <button type="button" onClick={() => setSheet("live")}>
-            Manage campaign <Icon name="arrow" size={13} />
-          </button>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="bv2-stat-scroll bv2-hscroll">
         {(
           [
-            [String(activeCampaignCount), "Active campaigns", "briefcase", false, "campaigns"],
-            [
-              String(pendingApprovals),
-              "Pending approval",
-              "clock",
-              pendingApprovals > 0,
-              "submissions",
-            ],
-            [String(assignedCreators), "Creators", "user", false, "explore"],
-            [formatCompactInr(totalSpend), "Total spend", "wallet", false, "analytics"],
-            [formatCompactCount(audienceReach), "Audience reach", "trending", false, "analytics"],
+            [String(home.live.length), "Live bookings", "briefcase", false, "campaigns"],
+            [String(home.toReview), "To review", "clock", home.toReview > 0, "campaigns"],
+            [String(home.creatorCount), "Creators booked", "user", false, "campaigns"],
+            [formatCompactInr(home.spend), "Total spend", "wallet", false, "campaigns"],
+            [home.reach ? formatCompactCount(home.reach) : "—", "Audience reach", "trending", false, "campaigns"],
           ] as const
         ).map(([value, label, icon, attention, action]) => (
           <button
@@ -687,9 +662,6 @@ export function BrandHomeV2({
             key={label}
             onClick={() => {
               if (action === "campaigns") onCampaigns?.();
-              else if (action === "explore") onExplore();
-              else if (action === "submissions") setSheet("approvals");
-              else setSheet("reports");
             }}
           >
             <span>
@@ -788,205 +760,76 @@ export function BrandHomeV2({
         ))}
       </div>
 
-      <SectionTitle
-        title="Needs your attention"
-        action="See all"
-        onClick={() => setSheet("approvals")}
-      />
+      <SectionTitle title="Needs your attention" action="See all" onClick={onCampaigns} />
       <div className="bv2-list">
-        {(
-          [
-            [
-              "camera",
-              featuredCampaign.needsAttention || "Review submissions",
-              `${featuredCampaign.title} · Due ${featuredCampaign.due}`,
-              "Review",
-              "lavender",
-              "approvals",
-            ],
-            [
-              "user",
-              applicationsCampaign?.creatorsConfirmed || "Creator applications",
-              `${applicationsCampaign?.title || "Campaign"} · Due ${applicationsCampaign?.due || ""}`,
-              "View",
-              "green",
-              "applications",
-            ],
-            [
-              "wallet",
-              "Payment due tomorrow",
-              `${featuredCampaign.title} · ${formatInr(paymentDue)}`,
-              "Pay",
-              "orange",
-              "payment",
-            ],
-          ] as const
-        ).map(([icon, title, detail, action, tone, sheetKind]) => (
-          <button
-            type="button"
-            key={title}
-            onClick={() => setSheet(sheetKind)}
-          >
-            <span className={tone}>
-              <Icon name={icon} size={17} />
+        {home.attention.length === 0 && (
+          <div className="real-empty">
+            <Icon name="check" size={18} />
+            <p>
+              <strong>Nothing needs you right now</strong>
+              <small>Content to review and creator replies will show up here.</small>
+            </p>
+          </div>
+        )}
+        {home.attention.map((item) => (
+          <button type="button" key={item.booking.id} onClick={onCampaigns}>
+            <span className={item.tone}>
+              <Icon name={item.icon} size={17} />
             </span>
             <p>
-              <strong>{title}</strong>
-              <small>{detail}</small>
-            </p>
-            <b>{action}</b>
-          </button>
-        ))}
-      </div>
-
-      <SectionTitle
-        title="Performance"
-        action="Full report"
-        onClick={() => setSheet("reports")}
-      />
-      <section className="bv2-performance" onClick={() => setSheet("reports")}>
-        <header>
-          <div>
-            <small>TOTAL REACH</small>
-            <strong>{formatCompactCount(audienceReach)}</strong>
-          </div>
-          <span>
-            <Icon name="trending" size={13} /> {reachGrowth}%
-          </span>
-        </header>
-        <div className="bv2-chart">
-          <svg viewBox="0 0 350 120" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="bv2Fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#278fc5" stopOpacity=".24" />
-                <stop offset="1" stopColor="#278fc5" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path
-              className="bv2-area"
-              d="M0 100c42-4 45-38 81-31s45 22 78-11 48 7 78-19 51-16 113-31v112H0Z"
-            />
-            <path
-              className="bv2-line"
-              d="M0 100c42-4 45-38 81-31s45 22 78-11 48 7 78-19 51-16 113-31"
-            />
-          </svg>
-          <span>
-            <b>{formatCompactCount(chartHighlight)}</b> Jun 18
-          </span>
-        </div>
-        <div className="bv2-performance-grid">
-          {[
-            [formatCompactCount(views), "Views"],
-            [formatCompactCount(engagement), "Engagement"],
-            [formatCompactCount(clicks), "Clicks"],
-            [conversions.toLocaleString("en-IN"), "Conversions"],
-          ].map(([value, label]) => (
-            <div key={label}>
-              <strong>{value}</strong>
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <SectionTitle
-        title="Creator applications"
-        action={`${applicationsPending} new`}
-        onClick={() => setSheet("applications")}
-      />
-      <div className="bv2-applications bv2-hscroll">
-        {applicantCreators.map((creator) => (
-          <article key={creator.id}>
-            <img src={creator.image} alt={creator.name} />
-            <div>
-              <span>{creator.match}% MATCH</span>
-              <strong>{creator.name}</strong>
+              <strong>{item.title}</strong>
               <small>
-                {creator.niche} · {creator.followers}
+                {item.booking.creatorName || "Creator"} · {item.booking.deliverable}
               </small>
-              <p>{applicationsCampaign?.title || featuredCampaign.title}</p>
-            </div>
-            <aside>
-              <strong>{creator.price}</strong>
-              <button type="button" onClick={() => setSheet("applications")}>
-                Review
+            </p>
+            <b>{item.action}</b>
+          </button>
+        ))}
+      </div>
+
+      {home.collaborators.length > 0 && (
+        <>
+          <SectionTitle title="Collaborating creators" action={`${home.collaborators.length} live`} onClick={onCampaigns} />
+          <div className="bv2-collaborators bv2-hscroll">
+            {home.collaborators.map(({ booking, creator }) => (
+              <button type="button" key={booking.id} onClick={() => (creator ? onCreator(creator) : onCampaigns?.())}>
+                <div>
+                  {creator?.image ? <img src={creator.image} alt={booking.creatorName || ""} /> : <span className="real-avatar">{(booking.creatorName || "C").slice(0, 1).toUpperCase()}</span>}
+                  <i />
+                </div>
+                <strong>{(booking.creatorName || "Creator").split(" ")[0]}</strong>
+                <small>{STATUS_TEXT[booking.status] || booking.status}</small>
               </button>
-            </aside>
-          </article>
-        ))}
-      </div>
-
-      <SectionTitle
-        title="Collaborating creators"
-        action={`${collaboratingCreators.length} live`}
-        onClick={onExplore}
-      />
-      <div className="bv2-collaborators bv2-hscroll">
-        {collaboratingCreators.map((creator, index) => (
-          <button type="button" key={creator.id} onClick={() => onCreator(creator)}>
-            <div>
-              <img src={creator.image} alt={creator.name} />
-              <i className={creator.available ? "" : "away"} />
-            </div>
-            <strong>{creator.name.split(" ")[0]}</strong>
-            <small>
-              {creator.available
-                ? ["Submitted", "Creating", "Awaiting", "Approved"][index % 4]
-                : "Unavailable"}
-            </small>
-          </button>
-        ))}
-      </div>
-
-      <section className="bv2-insight">
-        <header>
-          <span>
-            <Icon name="sparkles" size={16} />
-          </span>
-          <div>
-            <small>AI INSIGHT</small>
-            <strong>A regional opportunity</strong>
+            ))}
           </div>
-        </header>
-        <h3>Telugu lifestyle creators are outperforming your category by 1.8×.</h3>
-        <p>Based on audience overlap and 42 recent fashion campaigns.</p>
-        <div className="bv2-insight-actions">
-          <button type="button" onClick={onExplore}>
-            Explore creators
-          </button>
-          <button type="button" onClick={() => openFlow?.({ name: "ai-assistant", role: "brand" })}>
-            Ask AI <Icon name="arrow" size={13} />
-          </button>
-        </div>
-      </section>
+        </>
+      )}
 
-      <SectionTitle
-        title="Recent activity"
-        action="All activity"
-        onClick={() => openFlow?.({ name: "notifications", role: "brand" })}
-      />
+      <SectionTitle title="Recent activity" action="All bookings" onClick={onCampaigns} />
       <div className="bv2-activity">
-        {[
-          ["check", "Aarohi accepted your invitation", "Summer Edit 2025", "12m"],
-          ["camera", "Rhea submitted a final reel", "Monsoon Stories", "1h"],
-          ["wallet", "Payment processed", "Everyday Active · ₹18K", "1d"],
-        ].map(([icon, title, detail, time], index) => (
-          <button
-            type="button"
-            key={title}
-            onClick={() =>
-              setSheet(index === 0 ? "applications" : index === 1 ? "approvals" : "payment")
-            }
-          >
-            <span className={`tone-${index}`}>
-              <Icon name={icon as IconName} size={15} />
+        {home.recent.length === 0 && (
+          <div className="real-empty">
+            <Icon name="clock" size={18} />
+            <p>
+              <strong>No activity yet</strong>
+              <small>Your bookings and their updates appear here.</small>
+            </p>
+          </div>
+        )}
+        {home.recent.map((booking, index) => (
+          <button type="button" key={booking.id} onClick={onCampaigns}>
+            <span className={`tone-${index % 3}`}>
+              <Icon name={ACTIVITY_ICON[booking.status] || "clock"} size={15} />
             </span>
             <p>
-              <strong>{title}</strong>
-              <small>{detail}</small>
+              <strong>
+                {booking.creatorName || "Creator"} · {STATUS_TEXT[booking.status] || booking.status}
+              </strong>
+              <small>
+                {booking.deliverable} · {formatInr(booking.creatorFee ?? booking.price)}
+              </small>
             </p>
-            <time>{time}</time>
+            <time>{timeAgo(booking.completedAt || booking.acceptedAt || booking.createdAt)}</time>
             <Icon name="chevron" size={12} />
           </button>
         ))}
@@ -1003,7 +846,7 @@ export function BrandHomeV2({
           </div>
         </div>
         <div className="bv2-prompts bv2-hscroll">
-          {["Find Telugu creators", "Plan a ₹50K launch", "Analyze Summer Edit"].map((item) => (
+          {["Find creators near me", "Plan a launch budget", "Write a campaign brief"].map((item) => (
             <button type="button" key={item} onClick={() => setPrompt(item)}>
               {item}
             </button>
@@ -1103,4 +946,81 @@ export function BrandHomeV2({
       )}
     </div>
   );
+}
+
+const STATUS_TEXT: Partial<Record<BookingStatus, string>> = {
+  pending: "Awaiting reply",
+  accepted: "Booked",
+  in_progress: "Shooting",
+  delivered: "Content delivered",
+  completed: "Paid",
+  disputed: "Under review",
+  cancelled: "Cancelled",
+  declined: "Declined",
+  rejected: "Declined",
+  expired: "Expired",
+  refunded: "Refunded",
+  filled: "Filled",
+};
+
+const ACTIVITY_ICON: Partial<Record<BookingStatus, IconName>> = {
+  pending: "clock",
+  accepted: "check",
+  in_progress: "camera",
+  delivered: "camera",
+  completed: "wallet",
+  disputed: "shield",
+};
+
+const LIVE: BookingStatus[] = ["accepted", "in_progress", "delivered", "disputed"];
+
+/** How far a booking is along: requested → booked → shooting → delivered → paid. */
+function bookingProgress(b: Booking) {
+  return ({ pending: 10, accepted: 35, in_progress: 60, delivered: 85, disputed: 85, completed: 100 } as Partial<Record<BookingStatus, number>>)[b.status] ?? 0;
+}
+
+function formatMinutes(min: number) {
+  return min < 60 ? `${min} min` : `${Math.round(min / 60)} h`;
+}
+
+function timeAgo(iso?: string) {
+  if (!iso) return "";
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m`;
+  if (s < 86400) return `${Math.round(s / 3600)}h`;
+  return `${Math.round(s / 86400)}d`;
+}
+
+type AttentionItem = { booking: Booking; title: string; action: string; icon: IconName; tone: string };
+
+/** The brand dashboard, computed only from this brand's real bookings. */
+function realBrandHome(bookings: Booking[], creators: Creator[]) {
+  const byNewest = [...bookings].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const live = byNewest.filter((b) => LIVE.includes(b.status));
+  const paid = bookings.filter((b) => ["accepted", "in_progress", "delivered", "completed"].includes(b.status));
+  const creatorIds = new Set(paid.map((b) => b.creatorId));
+  const creatorById = new Map(creators.map((c) => [c.id, c]));
+  const attention: AttentionItem[] = [
+    ...bookings
+      .filter((b) => b.status === "delivered")
+      .map((booking) => ({ booking, title: "Content ready to review", action: "Review", icon: "camera" as IconName, tone: "lavender" })),
+    ...bookings
+      .filter((b) => b.status === "pending" && b.offers?.some((o) => o.status === "open" && o.by === "creator"))
+      .map((booking) => ({ booking, title: "Creator sent a counter offer", action: "Reply", icon: "message" as IconName, tone: "orange" })),
+    ...bookings
+      .filter((b) => b.status === "disputed")
+      .map((booking) => ({ booking, title: "Issue under review", action: "View", icon: "shield" as IconName, tone: "orange" })),
+  ].slice(0, 4);
+  return {
+    live,
+    featured: live[0] || null,
+    toReview: bookings.filter((b) => b.status === "delivered").length,
+    waiting: bookings.filter((b) => b.status === "pending").length,
+    creatorCount: creatorIds.size,
+    spend: paid.reduce((sum, b) => sum + (b.creatorFee ?? b.price ?? 0), 0),
+    reach: [...creatorIds].reduce((sum, id) => sum + (creatorById.get(id)?.followersCount || 0), 0),
+    attention,
+    collaborators: live.slice(0, 8).map((booking) => ({ booking, creator: creatorById.get(booking.creatorId) })),
+    recent: byNewest.slice(0, 5),
+  };
 }

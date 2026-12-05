@@ -5,9 +5,9 @@ import { api, type SocialAccount } from "../../lib/api";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { istGreeting } from "../../lib/istDate";
-import { creators as portraitCreators } from "../../data";
 import { useAppStore } from "../../store/AppStore";
 import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
+import { LiveBookingCard } from "../bookings/LiveBookingCard";
 import { ensureMotionPermission, useGyroWater } from "../../lib/useGyroWater";
 
 function socialAccounts(profile?: Record<string, unknown>) {
@@ -67,7 +67,7 @@ export function CreatorHomeScreen({
     useAppStore();
   const [exactOpen, setExactOpen] = useState(false);
   const [campaigns, setCampaigns] = useState<
-    Array<Campaign & { icon?: string; type?: string; pay?: string; match?: number }>
+    Array<Campaign & { icon?: string; type?: string; pay?: string; match?: number; image?: string }>
   >([]);
   const [work, setWork] = useState<WorkItem[]>([]);
   const [earnings, setEarnings] = useState<{ available: number; earnedThisMonth: number } | null>(
@@ -227,17 +227,28 @@ export function CreatorHomeScreen({
         </div>
       </section>
 
+      <LiveBookingCard role="creator" />
+
       <SectionTitle title="Opportunities for you" action="See all" onClick={onExplore} />
       <div className="brand-market-deals">
-        {(matched.length ? matched : []).map((campaign, index) => (
+        {matched.length === 0 && (
+          <div className="real-empty">
+            <Icon name="briefcase" size={18} />
+            <p>
+              <strong>No open campaigns yet</strong>
+              <small>When a brand posts a campaign that fits you, it shows up here.</small>
+            </p>
+          </div>
+        )}
+        {matched.map((campaign) => (
           <button
             key={campaign.id}
             type="button"
             onClick={() => (onOpenCampaign ? onOpenCampaign(campaign.id) : onExplore())}
           >
-            <img src={portraitCreators[index % portraitCreators.length].image} alt="" />
+            <CoverArt image={campaign.image} label={campaign.brand || campaign.title} />
             <div className="brand-market-deal-shade" />
-            <span>{campaign.match ?? 96 - index * 3}% match</span>
+            <span>{typeof campaign.match === "number" ? `${campaign.match}% match` : "Open campaign"}</span>
             <strong>{campaign.title}</strong>
             <small>
               {campaign.brand} · {campaign.type}
@@ -255,7 +266,7 @@ export function CreatorHomeScreen({
           </span>
           <p>
             <strong>Profile strength</strong>
-            <small>{strength}% · Add one portfolio sample</small>
+            <small>{strength >= 100 ? "Profile complete" : `${strength}% complete · finish it to rank higher`}</small>
           </p>
           <span>{strength}%</span>
         </button>
@@ -285,24 +296,23 @@ export function CreatorHomeScreen({
 
       <SectionTitle title="Active collaborations" action="View work" onClick={onWork} />
       <div className="brand-market-deals creator-active-collaborations">
-        {(activeItems.length
-          ? activeItems
-          : [
-              {
-                id: "empty-work",
-                title: "No active collaboration",
-                brand: "Orbitly",
-                status: "Browse opportunities",
-              },
-            ]
-        ).map((item, index) => (
-          <button key={item.id} type="button" onClick={() => (item.id === "empty-work" ? onExplore() : onWork?.())}>
-            <img src={portraitCreators[index % portraitCreators.length].image} alt="" />
+        {activeItems.length === 0 && (
+          <div className="real-empty">
+            <Icon name="camera" size={18} />
+            <p>
+              <strong>No active collaborations</strong>
+              <small>Accepted bookings and campaigns you're working on appear here.</small>
+            </p>
+          </div>
+        )}
+        {activeItems.map((item) => (
+          <button key={item.id} type="button" onClick={() => onWork?.()}>
+            <CoverArt label={item.brand || item.title} />
             <div className="brand-market-deal-shade" />
             <span>ACTIVE COLLABORATION</span>
             <strong>{item.title}</strong>
             <small>{item.brand}</small>
-            <b>{"status" in item ? item.status : "Open"}</b>
+            <b>{item.status || "Open"}</b>
           </button>
         ))}
       </div>
@@ -335,7 +345,7 @@ export function CreatorHomeScreen({
           </span>
           <p>
             <strong>Inbox</strong>
-            <small>{campaigns.length} opportunities · best fit {matched[0]?.match ?? 96}%</small>
+            <small>{campaigns.length ? `${campaigns.length} open ${campaigns.length === 1 ? "opportunity" : "opportunities"}` : "Messages from brands"}</small>
           </p>
           <span>{campaigns.length}</span>
         </button>
@@ -352,6 +362,16 @@ export function CreatorHomeScreen({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Campaign / collaboration cover: the real image when there is one, otherwise a clean initial tile. */
+function CoverArt({ image, label }: { image?: string; label: string }) {
+  if (image) return <img src={image} alt="" />;
+  return (
+    <span className="real-cover" aria-hidden="true">
+      {label.trim().slice(0, 1).toUpperCase() || "O"}
+    </span>
   );
 }
 

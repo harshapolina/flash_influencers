@@ -24,7 +24,11 @@ const MONTH_LOOKUP: Record<string, number> = {
   dec: 11,
 };
 
-const BUSY_BOOKING_STATUSES = new Set(["pending", "accepted", "in_progress"]);
+/**
+ * Only a confirmed booking takes the creator's day. A request that hasn't been answered yet doesn't:
+ * otherwise one unanswered (or test) request would hide the creator from every brand all day.
+ */
+const BUSY_BOOKING_STATUSES = new Set(["accepted", "in_progress"]);
 
 /** Start of calendar day in IST. */
 export function startOfDay(value: Date = new Date()) {
@@ -100,11 +104,25 @@ function googleBusyOnDate(availability: CreatorAvailability | undefined, iso: st
   return Boolean(availability?.googleCalendar?.connected && availability.googleCalendar.busyDates?.includes(iso));
 }
 
+/**
+ * The day a stored booking happens. "Today" / "Tomorrow" / instant bookings are relative to when the
+ * booking was made, not to now; otherwise an old instant booking would block every day after it.
+ */
+export function bookingDay(booking: Pick<Booking, "date" | "bookingType" | "createdAt">) {
+  const raw = String(booking.date || "").trim();
+  const relative = !raw || /^(today|now|tomorrow)$/i.test(raw);
+  if (!relative) return parseBookingDate(raw, "scheduled");
+  const made = booking.createdAt ? new Date(booking.createdAt) : new Date();
+  const day = startOfDay(Number.isNaN(made.getTime()) ? new Date() : made);
+  if (/^tomorrow$/i.test(raw)) day.setDate(day.getDate() + 1);
+  return startOfDay(day);
+}
+
 export function bookingsOnDate(bookings: Booking[], date: Date) {
   const iso = toIsoDate(date);
   return bookings.filter((booking) => {
     if (!BUSY_BOOKING_STATUSES.has(booking.status)) return false;
-    return toIsoDate(parseBookingDate(booking.date, booking.bookingType || "scheduled")) === iso;
+    return toIsoDate(bookingDay(booking)) === iso;
   });
 }
 

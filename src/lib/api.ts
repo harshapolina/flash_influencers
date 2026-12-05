@@ -280,7 +280,8 @@ export const api = {
       | "journey/start"
       | "journey/ping"
       | "balance-mode"
-      | "check-in" | "deliver" | "revision" | "approve" | "rate" | "cancel" | "dispute" | "resolve",
+      | "check-in" | "deliver" | "revision" | "approve" | "rate" | "cancel" | "dispute" | "resolve"
+      | "close-request" | "close-respond",
     body: Record<string, unknown> = {},
   ) =>
     request<{ booking: import("../types").Booking }>(`/bookings/${id}/${action}`, {

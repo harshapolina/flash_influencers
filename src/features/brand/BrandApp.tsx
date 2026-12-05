@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { onOpenBookingChat, onOpenLiveBooking } from "../../lib/bookingEvents";
 import { CreatorDetail } from "../../components/sheets/CreatorDetail";
 import { FilterSheet } from "../../components/sheets/FilterSheet";
 import { BookingSheet } from "../../components/sheets/BookingSheet";
@@ -30,6 +31,27 @@ export function BrandApp() {
     threadId?: string;
   } | null>(null);
   const [activeFlow, setActiveFlow] = useState<AppFlow | null>(null);
+
+  // "Open" and "Chat" on the home screen's live booking card.
+  const creatorFor = (id: number, name?: string): Creator =>
+    state.creatorsCache.find((c) => c.id === id) ||
+    ({ id, name: name || "Creator", image: "", handle: "", city: "", niche: "", followers: "", followersCount: 0, engagement: "", views: "", price: "", priceValue: 0, match: 0, available: true, category: "influencer", tags: [] } as unknown as Creator);
+  useEffect(
+    () =>
+      onOpenLiveBooking((bookingId) => {
+        const b = state.bookings.find((x) => x.id === bookingId);
+        api
+          .getBooking(bookingId)
+          .then(({ booking }) => setInstantStatus({ bookingId, creator: creatorFor(booking.creatorId, booking.creatorName), threadId: booking.threadId }))
+          .catch(() => b && setInstantStatus({ bookingId, creator: creatorFor(b.creatorId, b.creatorName), threadId: b.threadId }));
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.bookings, state.creatorsCache],
+  );
+  useEffect(
+    () => onOpenBookingChat(({ threadId, creatorId }) => openChat({ threadId, campaign: "Booking", peerCreatorId: creatorId })),
+    [openChat],
+  );
   const [campaignPublished, setCampaignPublished] = useState(false);
   const [paymentComplete, setPaymentComplete] = useState(false);
   const [notificationsRead, setNotificationsRead] = useState(false);

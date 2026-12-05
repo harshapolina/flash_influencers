@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
+import { CloseBookingPanel } from "../bookings/CloseBookingPanel";
 import { ShootPanel } from "../bookings/ShootPanel";
 import { TripPanel } from "../bookings/TripPanel";
 import "../bookings/bookings.css";
@@ -105,10 +106,14 @@ export function BrandInstantStatusPopup({
     }
   };
 
+  const cancelled = status === "cancelled";
+  const closedByAgreement = booking?.closedReason === "Closed by agreement";
   const eyebrow = closed
     ? status === "expired"
       ? "NO RESPONSE"
-      : "REQUEST DECLINED"
+      : cancelled
+        ? "BOOKING CLOSED"
+        : "REQUEST DECLINED"
     : done
       ? "SHOOT COMPLETE"
       : started
@@ -119,7 +124,13 @@ export function BrandInstantStatusPopup({
   const title = closed
     ? status === "expired"
       ? `${firstName} didn't respond in time.`
-      : `${firstName} declined your request.`
+      : cancelled
+        ? closedByAgreement
+          ? `Booking with ${firstName} closed.`
+          : booking?.cancel?.by === "creator"
+            ? `${firstName} cancelled the booking.`
+            : `You cancelled this booking.`
+        : `${firstName} declined your request.`
     : done
       ? `Shoot with ${firstName} is complete.`
       : started
@@ -132,7 +143,9 @@ export function BrandInstantStatusPopup({
               ? `Your request is with ${firstName} and ${groupWaiting} more.`
               : `Your request is with ${firstName}.`;
   const body = closed
-    ? `Your ${formatInr(m?.refunded ?? 0)} token is refunded in full. Keep swiping for another creator.`
+    ? cancelled
+      ? `${formatInr(m?.refunded ?? 0)} refunded to you${(m?.paidOut ?? 0) > 0 ? `, ${formatInr(m?.paidOut ?? 0)} paid to ${firstName} for the late cancel` : ""}.`
+      : `Your ${formatInr(m?.refunded ?? 0)} token is refunded in full. Keep swiping for another creator.`
     : done
       ? `${formatInr(m?.balance ?? 0)} balance charged — ${formatInr(m?.paid ?? 0)} paid in total.`
       : started
@@ -159,7 +172,11 @@ export function BrandInstantStatusPopup({
           <Icon name="close" size={15} />
         </button>
         <div className="request-popup-person">
-          <img src={creator.image} alt={creator.name} />
+          {creator.image ? (
+            <img src={creator.image} alt={creator.name} />
+          ) : (
+            <b className="request-popup-initial">{creator.name.slice(0, 1).toUpperCase()}</b>
+          )}
           <span>
             <Icon name={done ? "wallet" : accepted ? "check" : closed ? "close" : "clock"} size={18} />
           </span>
@@ -181,6 +198,9 @@ export function BrandInstantStatusPopup({
         {accepted && booking && <TripPanel booking={booking} role="brand" onBooking={setBooking} />}
         {accepted && booking && (
           <ShootPanel bookingId={bookingId} booking={booking} role="brand" onBooking={setBooking} />
+        )}
+        {booking && !closed && !done && groupWaiting === 0 && (
+          <CloseBookingPanel booking={booking} role="brand" onBooking={setBooking} />
         )}
 
         <div className="ibp-shoot-actions">

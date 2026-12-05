@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { creators } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { useAppStore } from "../../store/AppStore";
@@ -57,6 +56,19 @@ export function CampaignScreen({
   const live = bookings.filter((b) => ["accepted", "in_progress", "delivered", "disputed"].includes(b.status));
   const done = bookings.filter((b) => ["completed", "cancelled", "refunded", "expired", "rejected", "declined", "filled"].includes(b.status));
 
+  // Real to-dos from the brand's own bookings.
+  const attention = [
+    ...bookings
+      .filter((b) => b.status === "delivered")
+      .map((booking) => ({ booking, title: "Content ready to review", icon: "camera" as const, tone: "" })),
+    ...bookings
+      .filter((b) => b.status === "disputed")
+      .map((booking) => ({ booking, title: "Issue under review", icon: "shield" as const, tone: "yellow" })),
+    ...pending
+      .filter((b) => b.offers?.some((o) => o.status === "open" && o.by === "creator"))
+      .map((booking) => ({ booking, title: "Creator sent a counter offer", icon: "message" as const, tone: "yellow" })),
+  ].slice(0, 4);
+
   const actionLabel = (b: Booking) =>
     b.status === "accepted" ? "Start OTP" : b.status === "delivered" ? "Review" : b.status === "disputed" ? "Issue" : "Track";
 
@@ -87,7 +99,7 @@ export function CampaignScreen({
             key={tab}
           >
             {tab}
-            {tab === "Active" && <span>{(campaignPublished ? 5 : 4) + live.length}</span>}
+            {tab === "Active" && live.length > 0 && <span>{live.length}</span>}
             {tab === "Applications" && pending.length > 0 && <span>{pending.length}</span>}
             {tab === "Completed" && done.length > 0 && <span>{done.length}</span>}
           </button>
@@ -96,43 +108,15 @@ export function CampaignScreen({
 
       {activeTab === "Active" && (
         <div className="brand-campaigns-panel">
-          <div className="active-campaign">
-            <div className="campaign-cover">
-              <div>
-                <span>THE LOOM</span>
-                <h2>
-                  Summer
-                  <br />
-                  in colour.
-                </h2>
-              </div>
-              <span className="status-chip">IN PROGRESS</span>
+          {live.length === 0 && (
+            <div className="real-empty">
+              <Icon name="briefcase" size={18} />
+              <p>
+                <strong>No live bookings</strong>
+                <small>Bookings a creator has accepted show up here until the shoot is paid.</small>
+              </p>
             </div>
-            <div className="campaign-body">
-              <div>
-                <strong>Summer Edit 2025</strong>
-                <span>6 of 8 creators confirmed</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => open?.({ name: "brand-campaign", role: "brand" })}
-                aria-label="Open campaign"
-              >
-                <Icon name="chevron" size={16} />
-              </button>
-              <div className="progress">
-                <span style={{ width: "72%" }} />
-              </div>
-              <footer>
-                <span>
-                  <Icon name="calendar" size={14} /> Due 28 Jun
-                </span>
-                <span>
-                  <Icon name="camera" size={14} /> 12 deliverables
-                </span>
-              </footer>
-            </div>
-          </div>
+          )}
 
           {live.length > 0 && (
             <>
@@ -183,39 +167,29 @@ export function CampaignScreen({
             </>
           )}
 
-          <div className="brand-section-head">
-            <h3 className="small-title">Needs attention</h3>
-            <button
-              type="button"
-              className="brand-view-all"
-              onClick={() => open?.({ name: "submissions", role: "brand" })}
-            >
-              View all
-              <Icon name="arrow" size={13} />
-            </button>
-          </div>
-          <div className="task-list brand-task-list">
-            <button type="button" onClick={() => open?.({ name: "submissions", role: "brand" })}>
-              <span className="task-icon">
-                <Icon name="camera" size={16} />
-              </span>
-              <p>
-                <strong>3 submissions to review</strong>
-                <small>Summer Edit 2025</small>
-              </p>
-              <Icon name="chevron" size={15} />
-            </button>
-            <button type="button" onClick={() => open?.({ name: "applications", role: "brand" })}>
-              <span className="task-icon yellow">
-                <Icon name="clock" size={16} />
-              </span>
-              <p>
-                <strong>2 responses expiring soon</strong>
-                <small>Monsoon Stories</small>
-              </p>
-              <Icon name="chevron" size={15} />
-            </button>
-          </div>
+          {attention.length > 0 && (
+            <>
+              <div className="brand-section-head">
+                <h3 className="small-title">Needs attention</h3>
+              </div>
+              <div className="task-list brand-task-list">
+                {attention.map((item) => (
+                  <button type="button" key={item.booking.id} onClick={() => setDetailId(item.booking.id)}>
+                    <span className={`task-icon ${item.tone}`}>
+                      <Icon name={item.icon} size={16} />
+                    </span>
+                    <p>
+                      <strong>{item.title}</strong>
+                      <small>
+                        {item.booking.creatorName || "Creator"} · {item.booking.deliverable}
+                      </small>
+                    </p>
+                    <Icon name="chevron" size={15} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
 
           {campaignPublished && (
             <button
@@ -249,7 +223,7 @@ export function CampaignScreen({
         <div className="brand-campaigns-panel">
           <div className="brand-section-head">
             <h3 className="small-title">Applications</h3>
-            {(pending.length > 3 || (!pending.length && creators.length > 3)) && (
+            {pending.length > 3 && (
               <button
                 type="button"
                 className="brand-view-all"
@@ -289,28 +263,15 @@ export function CampaignScreen({
                     </div>
                   </button>
                 ))
-              : (showAllApps ? creators.slice(0, 6) : creators.slice(0, 3)).map((creator) => (
-                  <button
-                    type="button"
-                    className="brand-booking-card as-button compact"
-                    onClick={() =>
-                      open?.({ name: "applications", role: "brand", context: creator.name })
-                    }
-                    key={creator.id}
-                  >
-                    <div className="brand-booking-top">
-                      <img className="brand-booking-avatar" src={creator.image} alt={creator.name} />
-                      <div className="brand-booking-copy">
-                        <small>{creator.match}% MATCH</small>
-                        <strong>{creator.name}</strong>
-                        <span>
-                          {creator.niche} · {creator.price}
-                        </span>
-                      </div>
-                      <Icon name="chevron" size={15} />
-                    </div>
-                  </button>
-                ))}
+              : (
+                  <div className="real-empty">
+                    <Icon name="user" size={18} />
+                    <p>
+                      <strong>No requests waiting</strong>
+                      <small>Booking requests and offers that creators haven't answered yet appear here.</small>
+                    </p>
+                  </div>
+                )}
           </div>
         </div>
       )}
@@ -319,7 +280,7 @@ export function CampaignScreen({
         <div className="brand-campaigns-panel">
           <div className="brand-section-head">
             <h3 className="small-title">Completed</h3>
-            {(done.length > 3 || done.length === 0) && (
+            {done.length > 3 && (
               <button
                 type="button"
                 className="brand-view-all"
@@ -354,33 +315,15 @@ export function CampaignScreen({
                     </div>
                   </button>
                 ))
-              : (showAllDone
-                  ? ["Festive Stories", "Winter Essentials", "City Pop-up", "Launch Reels"]
-                  : ["Festive Stories", "Winter Essentials"]
-                ).map((title, index) => (
-                  <button
-                    type="button"
-                    className="brand-booking-card as-button compact"
-                    onClick={() => open?.({ name: "brand-analytics", role: "brand", title })}
-                    key={title}
-                  >
-                    <div className="brand-booking-top">
-                      <span className="brand-booking-mark">
-                        {title
-                          .split(" ")
-                          .map((part) => part[0])
-                          .join("")
-                          .slice(0, 2)}
-                      </span>
-                      <div className="brand-booking-copy">
-                        <small>COMPLETED</small>
-                        <strong>{title}</strong>
-                        <span>{index % 2 ? "2.4M reach" : "3.8M reach"} · View report</span>
-                      </div>
-                      <Icon name="chevron" size={15} />
-                    </div>
-                  </button>
-                ))}
+              : (
+                  <div className="real-empty">
+                    <Icon name="check" size={18} />
+                    <p>
+                      <strong>Nothing completed yet</strong>
+                      <small>Finished and paid bookings are kept here.</small>
+                    </p>
+                  </div>
+                )}
           </div>
         </div>
       )}

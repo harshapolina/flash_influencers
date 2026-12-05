@@ -155,6 +155,8 @@ export type Booking = {
   revisionNote?: string;
   lastRevisionAt?: string;
   cancel?: { by: Role; reason: string; at: string };
+  /** Once the shoot has started, closing early needs both sides: one asks, the other agrees. */
+  closeRequest?: { by: Role; reason: string; at: string };
   dispute?: { by: Role; reason: string; at: string; resolution?: string; resolvedAt?: string };
   statusBeforeDispute?: BookingStatus;
   closedReason?: string;

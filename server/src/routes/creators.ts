@@ -116,7 +116,11 @@ creatorsRouter.get("/", optionalAuth, async (req: AuthedRequest, res) => {
     });
 
     const owners = await loadCreatorUsers(list.map((c) => c.userId || ""));
-    const live = list.map((c) => withLiveSocial(c, c.userId ? owners.get(c.userId) : undefined));
+    // Only real creator accounts with a connected social profile: no seed or placeholder profiles.
+    const live = list
+      .filter((c) => Boolean(c.userId))
+      .map((c) => withLiveSocial(c, owners.get(c.userId!)))
+      .filter((c) => c.socialVerified);
     return ok(res, {
       creators: live,
       total: live.length,
@@ -162,9 +166,8 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
     const targetDate = (q.date && parseIsoDate(q.date)) || startOfDay(new Date());
     const bookings = await store.listBookings();
     const all = (await store.listCreators()) as (CreatorProfile & { lat?: number; lon?: number })[];
-    // Instant map / deck: only real creator accounts (skip seed-only demo rows).
-    const candidates =
-      mode === "instant" ? all.filter((c) => Boolean(c.userId)) : all;
+    // Only real creator accounts (skip seed-only rows), for instant and scheduled alike.
+    const candidates = all.filter((c) => Boolean(c.userId));
     const free = candidates.filter((c) =>
       isCreatorFreeOnDate(
         c,
@@ -181,10 +184,8 @@ creatorsRouter.get("/match", optionalAuth, async (req: AuthedRequest, res) => {
       niches: list(q.niches),
       platforms: list(q.platforms),
     });
-    // Instant discovery is live-only: skip seed/demo profiles without connected socials.
-    if (mode === "instant") {
-      scored = scored.filter((c) => c.socialVerified);
-    }
+    // Live profiles only: a creator must have connected Instagram or YouTube to be found.
+    scored = scored.filter((c) => c.socialVerified);
     const byMatchThenDistance = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
       b.match - a.match || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9);
     // The brand's radius is a hard limit. Creators without a known location can't be

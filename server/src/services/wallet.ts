@@ -20,6 +20,8 @@ export function walletOf(txs: Transaction[], now = new Date()) {
   let paidToDate = 0;
   let earnedThisMonth = 0;
   let withdrawalPending = false;
+  // Money taken out to the bank. It lowers the balance, but it is never commission owed to Orbitly.
+  let withdrawn = 0;
   for (const tx of txs) {
     if (isDirectReceipt(tx)) continue;
     const value = signedAmount(tx.amount);
@@ -29,6 +31,10 @@ export function walletOf(txs: Transaction[], now = new Date()) {
       continue;
     }
     if (isPending && value < 0) withdrawalPending = true;
+    if (value < 0 && /withdraw/i.test(`${tx.desc} ${tx.name}`)) {
+      withdrawn += value;
+      continue;
+    }
     available += value;
     if (value > 0 && !/dues cleared/i.test(tx.desc)) {
       paidToDate += value;
@@ -36,10 +42,12 @@ export function walletOf(txs: Transaction[], now = new Date()) {
       if (when.getMonth() === now.getMonth() && when.getFullYear() === now.getFullYear()) earnedThisMonth += value;
     }
   }
-  available = Math.round(available);
+  // Dues come only from commission on directly paid bookings, never from a withdrawal.
+  const dues = Math.round(Math.max(0, -available));
+  available = dues > 0 ? -dues : Math.max(0, Math.round(available + withdrawn));
   return {
     available,
-    dues: Math.max(0, -available),
+    dues,
     pending: Math.round(pending),
     paidToDate: Math.round(paidToDate),
     earnedThisMonth: Math.round(earnedThisMonth),

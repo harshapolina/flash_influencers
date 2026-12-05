@@ -233,6 +233,7 @@ export type Booking = {
   revisionsIncluded?: number;
   revisionNote?: string;
   cancel?: { by: "brand" | "creator"; reason: string; at: string };
+  closeRequest?: { by: "brand" | "creator"; reason: string; at: string };
   dispute?: { by: "brand" | "creator"; reason: string; at: string; resolution?: string; resolvedAt?: string };
   closedReason?: string;
   rating?: number;

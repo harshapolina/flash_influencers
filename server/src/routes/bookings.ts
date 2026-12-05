@@ -925,6 +925,52 @@ bookingsRouter.post("/:id/cancel", async (req: AuthedRequest, res) => {
   }
 });
 
+bookingsRouter.post("/:id/close-request", async (req: AuthedRequest, res) => {
+  try {
+    const body = z.object({ reason: z.string().max(300).optional().default("") }).parse(req.body);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const saved = await save(a.booking, escrow.requestClose(a.booking, a.role, body.reason, Date.now()));
+    const by = a.role === "brand" ? saved.brandName || "The brand" : saved.creatorName || "The creator";
+    const why = saved.closeRequest?.reason && saved.closeRequest.reason !== "No reason given" ? ` Reason: ${saved.closeRequest.reason}` : "";
+    await announce(
+      saved,
+      {
+        brand: a.role === "brand" ? "You asked to close this booking. Waiting for the creator to agree." : `${by} asked to close this booking.${why}`,
+        creator: a.role === "creator" ? "You asked to close this booking. Waiting for the brand to agree." : `${by} asked to close this booking.${why}`,
+      },
+      a.role === "brand" ? "creator" : "brand",
+    );
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+bookingsRouter.post("/:id/close-respond", async (req: AuthedRequest, res) => {
+  try {
+    const body = z.object({ agree: z.boolean() }).parse(req.body);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const asker = a.booking.closeRequest?.by;
+    const saved = await save(a.booking, escrow.respondClose(a.booking, a.role, body.agree, Date.now()));
+    const m = escrow.moneyOf(saved);
+    if (body.agree) {
+      await announce(saved, {
+        brand: `Booking closed by agreement. ${escrow.formatInr(m.refunded)} refunded to you.`,
+        creator: "Booking closed by agreement.",
+        work: { status: "Closed", progress: 100, bucket: "completed", needsAccept: false },
+      });
+    } else {
+      const text = asker === a.role ? "Close request withdrawn. The booking carries on." : "Close request declined. The booking carries on.";
+      await announce(saved, { brand: text, creator: text });
+    }
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
 bookingsRouter.post("/:id/dispute", async (req: AuthedRequest, res) => {
   try {
     const body = z.object({ reason: z.string().min(3).max(800) }).parse(req.body);

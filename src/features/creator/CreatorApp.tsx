@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { onOpenBookingChat } from "../../lib/bookingEvents";
+import { useState, useEffect } from "react";
 import type { CreatorTab } from "../../types";
 import { useChat } from "../chat/ChatProvider";
 import { CreatorOpportunitiesScreen } from "./CreatorOpportunities";
@@ -32,6 +33,9 @@ export function CreatorApp() {
 
   const openThread = (threadId: string, campaign?: string) =>
     openChat({ threadId, campaign });
+
+  // "Chat" on the home screen's live booking card.
+  useEffect(() => onOpenBookingChat(({ threadId }) => openChat({ threadId, campaign: "Booking" })), [openChat]);
 
   const openCampaign = (campaignId: string) => {
     setOpenCampaignId(campaignId);

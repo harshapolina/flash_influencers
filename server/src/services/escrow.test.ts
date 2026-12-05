@@ -346,3 +346,28 @@ describe("paying the balance directly", () => {
     expect(E.moneyOf(done).direct).toBe(0);
   });
 });
+
+describe("closing a started shoot by agreement", () => {
+  const live = () => started(E.accept(make(), NOW));
+
+  it("needs the other side to agree, then refunds the held payment", () => {
+    const asked = E.requestClose(live(), "brand", "Location fell through", NOW);
+    expect(asked.status).toBe("in_progress");
+    expect(() => E.respondClose(asked, "brand", true, NOW)).toThrow(/other side/);
+    const closed = E.respondClose(asked, "creator", true, NOW);
+    expect(closed.status).toBe("cancelled");
+    expect(closed.closeRequest).toBeUndefined();
+    expect(E.moneyOf(closed).refunded).toBe(2160);
+    expect(E.moneyOf(closed).held).toBe(0);
+  });
+
+  it("declining or withdrawing keeps the shoot going", () => {
+    const asked = E.requestClose(live(), "creator", "", NOW);
+    expect(E.respondClose(asked, "brand", false, NOW)).toMatchObject({ status: "in_progress", closeRequest: undefined });
+    expect(E.respondClose(asked, "creator", false, NOW).closeRequest).toBeUndefined();
+  });
+
+  it("points bookings that haven't started to cancel", () => {
+    expect(() => E.requestClose(E.accept(make(), NOW), "brand", "", NOW)).toThrow(/cancel it instead/);
+  });
+});
