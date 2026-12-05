@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { store } from "../db/store.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
+import { can, requireCapability, restrictionMessage } from "../services/accessPolicy.js";
 import { fail, ok } from "../utils/http.js";
 import { ensurePairThread } from "../services/threads.js";
 import { broadcastThreadMessage } from "../ws/chatHub.js";
@@ -94,6 +95,10 @@ messagesRouter.post("/open", async (req: AuthedRequest, res) => {
       })
       .parse(req.body);
 
+    // Existing threads need messages.send; starting a new one needs messages.initiate.
+    if (!can(req.user!, body.threadId ? "messages.send" : "messages.initiate")) {
+      return fail(res, new Error(restrictionMessage(req.user!)), 403);
+    }
     if (body.threadId) {
       const payload = await loadThreadPayload(req.user!.id, body.threadId);
       if (!payload) return fail(res, new Error("Thread not found"), 404);
@@ -137,7 +142,7 @@ messagesRouter.post("/:id/read", async (req: AuthedRequest, res) => {
   return ok(res, { ok: true });
 });
 
-messagesRouter.post("/thread/:threadId/send", async (req: AuthedRequest, res) => {
+messagesRouter.post("/thread/:threadId/send", requireCapability("messages.send"), async (req: AuthedRequest, res) => {
   try {
     const threadId = req.params.threadId;
     if (isNumericId(threadId)) {
@@ -240,7 +245,7 @@ messagesRouter.get("/thread/:id", async (req: AuthedRequest, res) => {
   }
 });
 
-messagesRouter.post("/thread/:id", async (req: AuthedRequest, res) => {
+messagesRouter.post("/thread/:id", requireCapability("messages.send"), async (req: AuthedRequest, res) => {
   try {
     const id = req.params.id;
     const body = z.object({ text: z.string().trim().min(1).max(2000) }).parse(req.body);

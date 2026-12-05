@@ -1,49 +1,31 @@
-import cors from "cors";
-import express from "express";
 import { createServer } from "node:http";
 import { config } from "./config.js";
+import { createApp } from "./app.js";
 import { connectMongo } from "./db/mongo.js";
 import { buildSeed } from "./db/seed.js";
 import { store } from "./db/store.js";
-import { authRouter } from "./routes/auth.js";
-import { bookingsRouter } from "./routes/bookings.js";
-import { campaignsRouter } from "./routes/campaigns.js";
-import { creatorsRouter } from "./routes/creators.js";
-import { earningsRouter } from "./routes/earnings.js";
-import { messagesRouter } from "./routes/messages.js";
-import { onboardingRouter } from "./routes/onboarding.js";
-import { placesRouter } from "./routes/places.js";
-import { socialRouter } from "./routes/social.js";
 import { attachChatHub } from "./ws/chatHub.js";
+import { ensureDefaultRoles } from "./admin/session.js";
+import { ensureDefaultRequirements } from "./services/verification.js";
+import { runDocumentSweeps } from "./services/documents.js";
+import { expireInvitations } from "./services/waitlist.js";
 
-const app = express();
-app.use(cors({ origin: true, credentials: true }));
-app.use(express.json({ limit: "1mb" }));
+const app = createApp();
 
-app.get("/api/health", (_req, res) => {
-  res.json({
-    ok: true,
-    service: "orbitly-api",
-    db: "mongodb",
-    ws: "/ws/chat",
-    time: new Date().toISOString(),
-  });
-});
-
-app.use("/api/auth", authRouter);
-app.use("/api/onboarding", onboardingRouter);
-app.use("/api/creators", creatorsRouter);
-app.use("/api/campaigns", campaignsRouter);
-app.use("/api/bookings", bookingsRouter);
-app.use("/api/messages", messagesRouter);
-app.use("/api/earnings", earningsRouter);
-app.use("/api/places", placesRouter);
-app.use("/api/social", socialRouter);
-
-app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err);
-  res.status(500).json({ error: "Internal server error" });
-});
+/** Background jobs: invitation expiry and document expiry/retention. */
+function startJobs() {
+  const run = async () => {
+    try {
+      const expired = await expireInvitations();
+      const docs = await runDocumentSweeps();
+      if (expired || docs.expired || docs.purged) console.log(`[jobs] invitations expired ${expired}, documents expired ${docs.expired}, purged ${docs.purged}`);
+    } catch (error) {
+      console.warn("[jobs] sweep failed", error);
+    }
+  };
+  setTimeout(run, 15_000);
+  setInterval(run, 10 * 60_000).unref();
+}
 
 async function start() {
   await connectMongo();
@@ -52,14 +34,18 @@ async function start() {
   if (seeded) console.log("MongoDB seeded with demo creators & campaigns");
   const synced = await store.syncCreatorAvailability(seed.creators);
   if (synced) console.log(`Synced availability prefs for ${synced} creators`);
+  await ensureDefaultRoles();
+  await ensureDefaultRequirements();
 
   const server = createServer(app);
   attachChatHub(server);
+  startJobs();
 
   server.listen(config.port, () => {
     console.log(`Orbitly API listening on http://localhost:${config.port}`);
     console.log(`Orbitly chat WS on ws://localhost:${config.port}/ws/chat`);
     if (config.smtp.user) console.log(`[mail] SMTP account configured`);
+    if (config.allowDemoLogin) console.log("[security] demo login is ENABLED (development)");
   });
 }
 

@@ -7,11 +7,14 @@ import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { verifyGoogleIdToken } from "../services/googleAuth.js";
 import { sendOtpEmail } from "../services/mail.js";
 import { fail, ok, publicUser } from "../utils/http.js";
+import { audit } from "../admin/audit.js";
+import { cityKeyOf } from "../services/capacity.js";
+import { refreshVerificationFlags } from "../services/verification.js";
 import {
   generateOtp,
   hashOtp,
   hashPassword,
-  signToken,
+  issueUserToken,
   verifyPassword,
 } from "../utils/crypto.js";
 
@@ -43,7 +46,10 @@ authRouter.post("/register", async (req, res) => {
       onboardingDone: false,
       onboardingStep: 0,
       onboardingPhase: "common" as const,
-      profile: { company: body.role === "brand" ? "The Loom" : undefined },
+      profile: {},
+      applicationStatus: "draft" as const,
+      accountStatus: "restricted" as const,
+      tokenVersion: 0,
       createdAt: now,
       updatedAt: now,
     };
@@ -51,7 +57,7 @@ authRouter.post("/register", async (req, res) => {
     await store.createUser(user);
     await store.ensurePrefs(user.id, { likedCreatorIds: [2] });
 
-    const token = await signToken({ sub: user.id, role: user.role, email: user.email });
+    const token = await issueUserToken(user);
     return ok(res, { token, user: publicUser(user) }, 201);
   } catch (error) {
     return fail(res, error);
@@ -74,7 +80,7 @@ authRouter.post("/login", async (req, res) => {
     if (!(await verifyPassword(body.password, user.passwordHash))) {
       return fail(res, new Error("Invalid email or password"), 401);
     }
-    const token = await signToken({ sub: user.id, role: user.role, email: user.email });
+    const token = await issueUserToken(user);
     return ok(res, { token, user: publicUser(user) });
   } catch (error) {
     return fail(res, error);
@@ -123,6 +129,9 @@ authRouter.post("/google", async (req, res) => {
         onboardingStep: 0,
         onboardingPhase: "common",
         profile: {},
+        applicationStatus: "draft",
+        accountStatus: "restricted",
+        tokenVersion: 0,
         createdAt: now,
         updatedAt: now,
       };
@@ -135,13 +144,13 @@ authRouter.post("/google", async (req, res) => {
         name: user.name || profile.name,
         emailVerified: true,
         authProvider: user.authProvider === "password" ? "password" : "google",
-        ...(body.role && !user.onboardingDone ? { role: body.role } : {}),
+        ...(body.role && !user.onboardingDone && ["draft", undefined].includes(user.applicationStatus) ? { role: body.role } : {}),
         updatedAt: now,
       });
     }
 
     if (!user) return fail(res, new Error("Unable to complete Google sign-in"), 500);
-    const token = await signToken({ sub: user.id, role: user.role, email: user.email });
+    const token = await issueUserToken(user);
     return ok(res, { token, user: publicUser(user) });
   } catch (error) {
     return fail(res, error, 401);
@@ -221,11 +230,12 @@ authRouter.post("/otp/verify", async (req, res) => {
         emailVerified: true,
         updatedAt: new Date().toISOString(),
       });
+      if (user) await refreshVerificationFlags(user.id).catch((e) => console.warn("[verification] refresh failed", e));
     }
 
     if (!user) return ok(res, { verified: true });
 
-    const token = await signToken({ sub: user.id, role: user.role, email: user.email });
+    const token = await issueUserToken(user);
     return ok(res, { verified: true, token, user: publicUser(user) });
   } catch (error) {
     return fail(res, error);
@@ -238,6 +248,8 @@ authRouter.get("/me", requireAuth, (req: AuthedRequest, res) => {
 
 authRouter.post("/demo-login", async (req, res) => {
   try {
+    // Public quick-start accounts: development only unless ALLOW_DEMO_LOGIN=true.
+    if (!config.allowDemoLogin) return fail(res, new Error("Not found"), 404);
     const body = z.object({ role: z.enum(["brand", "creator"]) }).parse(req.body);
     const email = body.role === "brand" ? "neha@theloom.in" : "aarohi@orbitly.app";
     const name = body.role === "brand" ? "Neha Kapoor" : "Aarohi Mehta";
@@ -283,12 +295,32 @@ authRouter.post("/demo-login", async (req, res) => {
 
     if (!user) return fail(res, new Error("Unable to create demo user"), 500);
 
+    // Demo accounts start approved (dev only, audited). Admin decisions made later are kept.
+    if (!user.applicationStatus) {
+      user =
+        (await store.updateUser(user.id, {
+          applicationStatus: "approved",
+          accountStatus: "active",
+          requirementsMet: true,
+        })) ?? user;
+      await audit({
+        actor: { type: "system", id: "demo-login" },
+        action: "application.demo_auto_approve",
+        category: "application",
+        targetType: "user",
+        targetId: user.id,
+        after: { applicationStatus: "approved", accountStatus: "active" },
+        reason: "Development demo account (ALLOW_DEMO_LOGIN)",
+        req,
+      });
+    }
+
     // Demo creator Aarohi ↔ catalog creator id 1 so brand bookings reach this account
     if (user.role === "creator" || body.role === "creator") {
       await store.linkCreatorUser(1, user.id);
     }
 
-    const token = await signToken({ sub: user.id, role: user.role, email: user.email });
+    const token = await issueUserToken(user);
     return ok(res, { token, user: publicUser(user) });
   } catch (error) {
     return fail(res, error);
@@ -360,6 +392,8 @@ authRouter.patch("/me/location", requireAuth, async (req: AuthedRequest, res) =>
           updatedAt: new Date().toISOString(),
         },
       },
+      city: body.city,
+      cityKey: cityKeyOf(body.city),
       updatedAt: new Date().toISOString(),
     });
 

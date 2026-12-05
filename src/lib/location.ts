@@ -9,6 +9,10 @@ export type AppLocation = {
   lon: number;
   source: "gps" | "ip" | "cached" | "manual";
   updatedAt: number;
+  /** GPS uncertainty in metres (GPS fixes only). */
+  accuracy?: number;
+  /** Full street address from the reverse lookup (GPS fixes only). */
+  address?: string;
 };
 
 export type LocationStatus = "idle" | "loading" | "ready" | "denied" | "error";
@@ -57,24 +61,66 @@ function toAppLocation(
   };
 }
 
+/** Good enough to stop listening early (typical outdoor GPS). */
+const TARGET_ACCURACY_M = 25;
+/** How long to keep refining the fix before taking the best one so far. */
+const REFINE_MS = 8_000;
+
+/**
+ * Exact position: the first fix is often a coarse Wi-Fi/cell guess, so keep listening for a
+ * few seconds and keep the most accurate reading (stops early once it's within ~25 m).
+ */
 function readGps(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("Geolocation unavailable"));
       return;
     }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 12000,
-      maximumAge: 60_000,
-    });
+    let best: GeolocationPosition | null = null;
+    let settled = false;
+    let watchId = -1;
+    let timer = 0;
+    const stop = () => {
+      settled = true;
+      navigator.geolocation.clearWatch(watchId);
+      window.clearTimeout(timer);
+    };
+    const finish = () => {
+      if (settled || !best) return;
+      stop();
+      resolve(best);
+    };
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        if (!best || position.coords.accuracy < best.coords.accuracy) best = position;
+        if (position.coords.accuracy <= TARGET_ACCURACY_M) finish();
+      },
+      (error) => {
+        if (best) finish();
+        else if (!settled) {
+          stop();
+          reject(error);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+    );
+    timer = window.setTimeout(finish, REFINE_MS);
   });
 }
 
 async function fromGps(): Promise<AppLocation> {
-  const position = await readGps();
-  const { place } = await api.reversePlace(position.coords.latitude, position.coords.longitude);
-  return toAppLocation(place, "gps");
+  const { latitude, longitude, accuracy } = (await readGps()).coords;
+  const { place } = await api.reversePlace(latitude, longitude);
+  const base = toAppLocation(place, "gps");
+  return {
+    ...base,
+    // Keep the device's own coordinates; the lookup only supplies names.
+    lat: latitude,
+    lon: longitude,
+    accuracy: Math.round(accuracy),
+    label: [place.area, base.city].filter(Boolean).join(", ") || base.label,
+    address: place.label,
+  };
 }
 
 async function fromIp(): Promise<AppLocation> {

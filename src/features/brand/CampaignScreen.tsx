@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BookingTrackScreen } from "./BookingTrackScreen";
 import { creators } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
@@ -15,7 +16,12 @@ export function CampaignScreen({
   campaignPublished = false,
   paymentComplete = false,
   onPublishCampaign,
+  trackBookingId = null,
+  onTrackOpened,
 }: {
+  /** Open live tracking for this booking right away (e.g. from a notification). */
+  trackBookingId?: string | null;
+  onTrackOpened?: () => void;
   onOpen?: (flow: AppFlow) => void;
   onOpenFlow?: (flow: AppFlow) => void;
   campaignPublished?: boolean;
@@ -35,6 +41,13 @@ export function CampaignScreen({
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [otpById, setOtpById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [trackingId, setTrackingId] = useState<string | null>(trackBookingId);
+
+  useEffect(() => {
+    if (!trackBookingId) return;
+    setTrackingId(trackBookingId);
+    onTrackOpened?.();
+  }, [trackBookingId, onTrackOpened]);
   const [error, setError] = useState("");
   const [showAllLive, setShowAllLive] = useState(false);
   const [showAllApps, setShowAllApps] = useState(false);
@@ -89,6 +102,7 @@ export function CampaignScreen({
 
   return (
     <div className="screen simple-screen brand-campaigns-screen sky-page">
+      {trackingId && <BookingTrackScreen bookingId={trackingId} onClose={() => setTrackingId(null)} />}
       <StatusBar />
       <header className="simple-head brand-campaigns-head">
         <div>
@@ -199,6 +213,14 @@ export function CampaignScreen({
                           {otpById[booking.id] ? ` · OTP ${otpById[booking.id]}` : ""}
                         </span>
                       </div>
+                      <button
+                        type="button"
+                        className="brand-booking-btn track"
+                        onClick={() => setTrackingId(booking.id)}
+                        aria-label={`Track ${booking.creatorName || "creator"}`}
+                      >
+                        <Icon name="pin" size={13} /> Track
+                      </button>
                       {booking.status === "accepted" && (
                         <button
                           type="button"

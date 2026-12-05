@@ -12,6 +12,8 @@ function resolveApiBase() {
 }
 
 const API_BASE = resolveApiBase();
+/** Base URL for native HTTP calls made outside `request` (e.g. background location). */
+export const apiBaseUrl = () => API_BASE;
 /** Native: try configured base, then localhost (adb reverse) as backup. */
 const API_BASES = Capacitor.isNativePlatform()
   ? Array.from(new Set([API_BASE, "http://localhost:3001/api"].filter(Boolean)))
@@ -33,7 +35,33 @@ export type ApiUser = {
   profile: Record<string, unknown>;
   avatarUrl?: string;
   authProvider?: string;
+  /** Marketplace access; missing means restricted (deny by default). */
+  accountStatus?: "restricted" | "active" | "suspended" | "blocked" | "deactivated" | "deletion_pending" | "deleted";
+  applicationStatus?: "draft" | "submitted" | "pending_review" | "under_review" | "info_required" | "waitlisted" | "approved" | "rejected" | "withdrawn";
 };
+
+export type AccountRequirement = { key: string; label: string; description?: string; kind: string; documentType?: string; mandatory: boolean; satisfied: boolean; state: string; detail?: string };
+export type AccountDocument = { id: string; type: string; label: string; version: number; status: string; scanStatus: string; uploadedAt: string; expiresAt?: string; rejectionReason?: string };
+export type AccountStatusInfo = {
+  accountStatus: NonNullable<ApiUser["accountStatus"]>;
+  applicationStatus: NonNullable<ApiUser["applicationStatus"]>;
+  capabilities: string[];
+  message: string | null;
+  application: {
+    status: string;
+    submittedAt?: string;
+    decidedAt?: string;
+    reason: string | null;
+    infoRequests: { id: string; message: string; items: string[]; requestedAt: string }[];
+    canReapply: boolean;
+    reapplyAfter: string | null;
+  };
+  requirements: AccountRequirement[];
+  documents: AccountDocument[];
+  documentTypes: Record<string, string>;
+  waitlist: { status: string; reason: string | null; enteredAt: string; queue: { position: number; total: number } | null; invitation: { expiresAt: string; sentAt: string } | null } | null;
+};
+export type SupportTicketSummary = { id: string; subject: string; status: string; messages: { fromType: string; text: string; at: string }[]; createdAt: string; updatedAt: string };
 
 export function getToken() {
   const token = localStorage.getItem(TOKEN_KEY);
@@ -55,6 +83,8 @@ export function setToken(token: string | null) {
     localStorage.removeItem(TOKEN_SAVED_AT_KEY);
   }
 }
+
+export const ACCOUNT_ACCESS_EVENT = "orbitly:account-access";
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
@@ -82,6 +112,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       status?: number;
     };
     err.status = res.status;
+    if (res.status === 403 && (data.code === "ACCOUNT_RESTRICTED" || data.code === "ACCOUNT_BLOCKED")) {
+      // Access changed server-side (review decision, suspension…): let the app re-check.
+      window.dispatchEvent(new CustomEvent(ACCOUNT_ACCESS_EVENT, { detail: data.code }));
+    }
     throw err;
   }
   return data as T;
@@ -127,6 +161,21 @@ export const api = {
       body: JSON.stringify({ email, code }),
     }),
   me: () => request<{ user: ApiUser }>("/auth/me"),
+  accountStatus: () => request<AccountStatusInfo>("/account/status"),
+  uploadDocument: (type: string, file: File) =>
+    request<{ document: AccountDocument }>(`/account/documents?type=${encodeURIComponent(type)}`, {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    }),
+  resubmitApplication: () => request<{ applicationStatus: string }>("/account/application/resubmit", { method: "POST" }),
+  reapply: () => request<{ applicationStatus: string }>("/account/application/reapply", { method: "POST" }),
+  withdrawApplication: () => request<{ applicationStatus: string }>("/account/application/withdraw", { method: "POST" }),
+  acceptInvitation: (token?: string) => request<{ applicationStatus: string }>("/account/invitation/accept", { method: "POST", body: JSON.stringify({ token }) }),
+  supportTickets: () => request<{ tickets: SupportTicketSummary[] }>("/account/support"),
+  contactSupport: (body: { subject: string; message: string; category: string }) =>
+    request<{ ticket: { id: string } }>("/account/support", { method: "POST", body: JSON.stringify(body) }),
+  reactivateAccount: () => request<{ accountStatus: string }>("/account/reactivate", { method: "POST" }),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     request<{ changed: boolean }>("/auth/me/password", { method: "POST", body: JSON.stringify(body) }),
   saveOnboardingProgress: (body: Record<string, unknown>) =>
@@ -338,6 +387,16 @@ export const api = {
   reversePlace: (lat: number, lon: number) =>
     request<{ place: PlaceResult }>(`/places/reverse?lat=${lat}&lon=${lon}`),
   ipPlace: () => request<{ place: PlaceResult & { source?: string; ip?: string } }>("/places/ip"),
+  /** Creator's live position (used for booking tracking and nearby matching). */
+  updateCreatorLocation: (body: { city: string; label?: string; lat: number; lon: number; accuracy?: number }) =>
+    request<{ creator: unknown }>("/creators/me/location", { method: "PATCH", body: JSON.stringify(body) }),
+  trackBooking: (id: string) => request<BookingTrack>(`/bookings/${encodeURIComponent(id)}/track`),
+  listNotifications: () => request<{ notifications: AppNotification[]; unread: number }>("/notifications"),
+  markNotificationsRead: (ids?: string[]) =>
+    request<{ ok: true }>("/notifications/read", { method: "POST", body: JSON.stringify({ ids }) }),
+  pushKey: () => request<{ publicKey: string }>("/notifications/push-key"),
+  subscribePush: (subscription: PushSubscriptionJSON) =>
+    request<{ ok: true }>("/notifications/subscribe", { method: "POST", body: JSON.stringify(subscription) }),
   updateMyLocation: (body: { city: string; label?: string; lat?: number; lon?: number }) =>
     request<{ user: ApiUser }>("/auth/me/location", {
       method: "PATCH",
@@ -358,6 +417,9 @@ export const api = {
 export type PlaceResult = {
   id: number;
   label: string;
+  /** Neighbourhood, e.g. "Gachibowli" (reverse lookups only). */
+  area?: string;
+  street?: string;
   city: string;
   region: string;
   country: string;
@@ -416,4 +478,47 @@ export type MatchResult = {
   topMatch: number | null;
   avgReplyMinutes: number | null;
   nearestOutsideKm: number | null;
+};
+
+export type AppNotification = {
+  id: string;
+  kind: "booking_new" | "booking_accepted" | "booking_declined" | "booking_started" | "booking_completed";
+  title: string;
+  body: string;
+  bookingId?: string;
+  threadId?: string;
+  createdAt: string;
+  readAt?: string;
+};
+
+export type BookingTrack = {
+  booking: {
+    id: string;
+    status: "pending" | "accepted" | "rejected" | "in_progress" | "completed" | "declined";
+    deliverable: string;
+    price: number;
+    date: string;
+    time?: string;
+    bookingType?: "instant" | "scheduled";
+    createdAt: string;
+    startedAt?: string;
+    completedAt?: string;
+    threadId?: string;
+  };
+  creator: { id: number; name: string; image: string; handle: string; city: string } | null;
+  creatorLocation: {
+    lat: number;
+    lon: number;
+    updatedAt: string | null;
+    /** GPS uncertainty in metres, when the device reported it. */
+    accuracy: number | null;
+    city: string;
+  } | null;
+  destination: { lat: number; lon: number; label: string } | null;
+  route: {
+    coordinates: [number, number][];
+    distanceMeters: number;
+    durationSeconds: number;
+    provider: "osrm";
+  } | null;
 };

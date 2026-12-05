@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { NOTIFICATION_OPEN_EVENT, type NotificationTarget } from "../../components/BookingNotifications";
 import { CreatorDetail } from "../../components/sheets/CreatorDetail";
 import { FilterSheet } from "../../components/sheets/FilterSheet";
 import { BookingSheet } from "../../components/sheets/BookingSheet";
@@ -33,6 +34,8 @@ export function BrandApp() {
   const [campaignPublished, setCampaignPublished] = useState(false);
   const [paymentComplete, setPaymentComplete] = useState(false);
   const [notificationsRead, setNotificationsRead] = useState(false);
+  const [trackFromAlert, setTrackFromAlert] = useState<string | null>(null);
+  const clearTrackFromAlert = useCallback(() => setTrackFromAlert(null), []);
 
   const filtered = useMemo(
     () => filterCreators(query),
@@ -49,6 +52,18 @@ export function BrandApp() {
   };
 
   const openFlow = (flow: AppFlow) => setActiveFlow({ ...flow, role: flow.role || "brand" });
+
+  // Tapping a booking notification opens Campaigns, and live tracking once accepted.
+  useEffect(() => {
+    const onAlert = (event: Event) => {
+      const { kind, bookingId } = (event as CustomEvent<NotificationTarget>).detail || {};
+      setActiveFlow(null);
+      go("Campaigns");
+      if (bookingId && (kind === "booking_accepted" || kind === "booking_started")) setTrackFromAlert(bookingId);
+    };
+    window.addEventListener(NOTIFICATION_OPEN_EVENT, onAlert);
+    return () => window.removeEventListener(NOTIFICATION_OPEN_EVENT, onAlert);
+  }, []);
 
   return (
     <div className="stage">
@@ -102,6 +117,8 @@ export function BrandApp() {
         )}
         {tab === "Campaigns" && (
           <CampaignScreen
+            trackBookingId={trackFromAlert}
+            onTrackOpened={clearTrackFromAlert}
             onOpen={openFlow}
             onOpenFlow={openFlow}
             campaignPublished={campaignPublished}

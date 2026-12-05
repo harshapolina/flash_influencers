@@ -8,7 +8,8 @@ placesRouter.use(requireAuth);
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 const headers = {
   Accept: "application/json",
-  "User-Agent": "Orbitly/1.0 (creator-marketing; contact: editcomediaofficial@gmail.com)",
+  // Nominatim asks for an identifying User-Agent; keep personal details out of it.
+  "User-Agent": "Orbitly/1.0 (creator-marketing app)",
 };
 
 type NominatimPlace = {
@@ -31,9 +32,20 @@ function present(place: NominatimPlace) {
     "";
   const region = address.state || address.region || "";
   const country = address.country || "";
+  // Neighbourhood-level name, e.g. "Gachibowli", for an exact but short label.
+  const area =
+    address.suburb ||
+    address.neighbourhood ||
+    address.quarter ||
+    address.city_district ||
+    address.residential ||
+    "";
+  const street = address.road || address.pedestrian || "";
   return {
     id: place.place_id,
     label: place.display_name,
+    area: area && area !== city ? area : "",
+    street,
     city,
     region,
     country,

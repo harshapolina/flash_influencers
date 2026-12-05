@@ -17,9 +17,41 @@ const UserSchema = new Schema(
     profile: { type: Schema.Types.Mixed, default: {} },
     createdAt: { type: String, required: true },
     updatedAt: { type: String, required: true },
+    applicationStatus: {
+      type: String,
+      enum: [
+        "draft",
+        "submitted",
+        "pending_review",
+        "under_review",
+        "info_required",
+        "waitlisted",
+        "approved",
+        "rejected",
+        "withdrawn",
+      ],
+    },
+    accountStatus: {
+      type: String,
+      enum: ["restricted", "active", "suspended", "blocked", "deactivated", "deletion_pending", "deleted"],
+    },
+    tokenVersion: { type: Number, default: 0 },
+    phone: String,
+    phoneVerified: { type: Boolean, default: false },
+    identityVerified: { type: Boolean, default: false },
+    city: String,
+    cityKey: String,
+    lastActiveAt: String,
+    requirementsMet: { type: Boolean, default: false },
   },
   { versionKey: false },
 );
+UserSchema.index({ role: 1, applicationStatus: 1 });
+UserSchema.index({ role: 1, accountStatus: 1 });
+UserSchema.index({ createdAt: -1 });
+UserSchema.index({ cityKey: 1, role: 1 });
+UserSchema.index({ lastActiveAt: -1 });
+UserSchema.index({ name: "text", email: "text" });
 
 const OtpSchema = new Schema(
   {
@@ -41,6 +73,9 @@ const CreatorSchema = new Schema(
     city: String,
     lat: Number,
     lon: Number,
+    /** When lat/lon were last reported by the creator's device (ISO). */
+    locationUpdatedAt: String,
+    locationAccuracy: Number,
     niche: String,
     followers: String,
     followersCount: Number,
@@ -135,7 +170,9 @@ const BookingSchema = new Schema(
     createdAt: String,
     startOtpHash: String,
     startOtpExpiresAt: String,
+    startOtpAttempts: { type: Number, default: 0 },
     startedAt: String,
+    closedReason: String,
     completedAt: String,
   },
   { versionKey: false },
@@ -235,6 +272,42 @@ const ChatLineSchema = new Schema(
   { versionKey: false },
 );
 
+const NotificationSchema = new Schema(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, index: true },
+    kind: String,
+    title: String,
+    body: String,
+    bookingId: String,
+    threadId: String,
+    createdAt: { type: String, index: true },
+    readAt: String,
+    dedupeKey: { type: String, unique: true, sparse: true },
+  },
+  { versionKey: false },
+);
+
+const PushSubscriptionSchema = new Schema(
+  {
+    userId: { type: String, index: true },
+    endpoint: { type: String, required: true, unique: true },
+    p256dh: String,
+    auth: String,
+    createdAt: String,
+  },
+  { versionKey: false },
+);
+
+/** Small key/value settings the server generates once (e.g. Web Push keys). */
+const AppSettingSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    value: Schema.Types.Mixed,
+  },
+  { versionKey: false },
+);
+
 export const UserModel = mongoose.models.User || mongoose.model("User", UserSchema);
 export const OtpModel = mongoose.models.Otp || mongoose.model("Otp", OtpSchema);
 export const CreatorModel = mongoose.models.Creator || mongoose.model("Creator", CreatorSchema);
@@ -251,6 +324,13 @@ export const TransactionModel =
 export const PrefsModel = mongoose.models.Prefs || mongoose.model("Prefs", PrefsSchema);
 export const ChatLineModel =
   mongoose.models.ChatLine || mongoose.model("ChatLine", ChatLineSchema);
+
+export const NotificationModel =
+  mongoose.models.Notification || mongoose.model("Notification", NotificationSchema);
+export const PushSubscriptionModel =
+  mongoose.models.PushSubscription || mongoose.model("PushSubscription", PushSubscriptionSchema);
+export const AppSettingModel =
+  mongoose.models.AppSetting || mongoose.model("AppSetting", AppSettingSchema);
 
 export function lean<T>(doc: any): T {
   if (!doc) return doc;

@@ -13,6 +13,8 @@ export function fail(res: Response, error: unknown, status = 400) {
     });
   }
   const message = error instanceof Error ? error.message : "Request failed";
+  const coded = error as { status?: number; code?: string } | null;
+  if (coded && typeof coded.status === "number" && coded.code) return res.status(coded.status).json({ error: message, code: coded.code });
   return res.status(status).json({ error: message });
 }
 
@@ -47,6 +49,8 @@ export function publicUser(user: {
   avatarUrl?: string;
   authProvider?: string;
   googleId?: string;
+  accountStatus?: string;
+  applicationStatus?: string;
 }) {
   return {
     id: user.id,
@@ -60,5 +64,8 @@ export function publicUser(user: {
     profile: publicProfile(user.profile),
     avatarUrl: user.avatarUrl,
     authProvider: user.authProvider || "password",
+    // Accounts from before the review system have no status yet: shown as draft/restricted.
+    accountStatus: user.accountStatus || "restricted",
+    applicationStatus: user.applicationStatus || "draft",
   };
 }

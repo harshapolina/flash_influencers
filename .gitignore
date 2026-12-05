@@ -34,3 +34,14 @@ android/.cxx/
 Thumbs.db
 .vscode/
 .idea/
+
+# private document storage (encrypted user documents)
+server/storage/
+server/node_modules.icloud-stalled/
+node_modules.icloud-stalled/
+
+# Local database backups (contain personal data)
+server/backups/
+
+# iCloud duplicate folders (e.g. "node_modules 2"); never project files
+node_modules */

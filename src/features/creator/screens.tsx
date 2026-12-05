@@ -4,6 +4,7 @@ import type { Campaign, CreatorTab, IconName, WorkItem } from "../../types";
 import { api, type SocialAccount } from "../../lib/api";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
+import { HomeBookings } from "../../components/HomeBookings";
 import { istGreeting } from "../../lib/istDate";
 import { creators as portraitCreators } from "../../data";
 import { useAppStore } from "../../store/AppStore";
@@ -216,6 +217,8 @@ export function CreatorHomeScreen({
           {instantError ? <p className="instant-avail-error">{instantError}</p> : null}
         </div>
       </section>
+
+      <HomeBookings role="creator" onSeeAll={onWork} />
 
       <SectionTitle title="Opportunities for you" action="See all" onClick={onExplore} />
       <div className="brand-market-deals">

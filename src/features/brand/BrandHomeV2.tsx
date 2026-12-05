@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HomeBookings } from "../../components/HomeBookings";
 import {
   brandCampaigns,
   buildBrandHomeMetrics,
@@ -425,6 +426,8 @@ export function BrandHomeV2({
           </div>
         </div>
       </section>
+
+      <HomeBookings role="brand" onSeeAll={onCampaigns} />
 
       <SectionTitle title="Campaigns for you" action="See all" onClick={onCampaigns} />
       <div className="brand-market-deals">

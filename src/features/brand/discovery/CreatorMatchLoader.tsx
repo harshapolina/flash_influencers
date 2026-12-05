@@ -398,7 +398,7 @@ export function CreatorMatchLoader({
             </div>
           </>
         ) : (
-          <div className="matches-ready">
+          <div className={`matches-ready${!error && total > 0 ? " has-results" : ""}`}>
             {error ? (
               <>
                 <h2>Matching didn’t finish.</h2>
@@ -487,30 +487,53 @@ export function CreatorMatchLoader({
                 </button>
               </>
             ) : (
-              <>
-                <div className="ready-match-stack">
+              <div className="mr">
+                <div className="mr-hero">
+                  <span className="mr-badge" aria-hidden="true">
+                    <Icon name="check" size={22} />
+                  </span>
+                  <span className="mr-kicker">
+                    <Icon name="sparkles" size={12} /> Matching complete
+                  </span>
+                  <h2>
+                    {total} {total === 1 ? "creator is" : "creators are"} ready
+                  </h2>
+                  <p>
+                    {result?.radiusExpanded
+                      ? `No Instant creators inside ${formatKm(radius)}${center?.label ? ` of ${center.label}` : ""}. Showing the nearest Instant-available creators instead.`
+                      : `Ranked by niche fit, distance, budget, audience quality and platform, within ${formatKm(radius)}${center?.label ? ` of ${center.label}` : " of you"}.`}
+                  </p>
+                </div>
+
+                <div className="mr-list" aria-label="Top matches">
+                  <div className="mr-list-head">
+                    <span>Top {Math.min(total, 3) === 1 ? "match" : "matches"}</span>
+                    {total > 3 && <small>+{total - 3} more</small>}
+                  </div>
                   {found.slice(0, 3).map((creator, index) => (
-                    <div className={`ready-match-card rmc-${index + 1}`} key={creator.id}>
-                      <img src={creator.image} alt={creator.name} />
-                      <span>{creator.match}%</span>
+                    <div className="mr-row" key={creator.id} style={{ animationDelay: `${index * 70}ms` }}>
+                      <img src={creator.image} alt="" />
+                      <span className="mr-row-text">
+                        <strong>
+                          {creator.name}
+                          {creator.verified && (
+                            <span className="mr-verified" aria-label="Verified">
+                              <Icon name="check" size={9} />
+                            </span>
+                          )}
+                        </strong>
+                        <small>
+                          {[creator.niche, creator.distanceKm != null ? `${formatKm(creator.distanceKm)} away` : creator.city]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </span>
+                      <span className="mr-score">{creator.match}%</span>
                     </div>
                   ))}
-                  <div className="ready-match-check">
-                    <Icon name="check" size={25} />
-                  </div>
                 </div>
-                <span className="ready-result-kicker">
-                  <Icon name="sparkles" size={12} /> MATCHING COMPLETE
-                </span>
-                <h2>
-                  {total} {total === 1 ? "creator is" : "creators are"} ready.
-                </h2>
-                <p>
-                  {result?.radiusExpanded
-                    ? `No Instant creators inside ${formatKm(radius)}${center?.label ? ` of ${center.label}` : ""}. Showing the nearest Instant-available creators instead.`
-                    : `Ranked by niche fit, distance, budget, audience quality and platform, within ${formatKm(radius)}${center?.label ? ` of ${center.label}` : " of you"}.`}
-                </p>
-                <div className="ready-result-stats">
+
+                <div className="mr-stats">
                   <div>
                     <strong>{result?.topMatch ?? "—"}%</strong>
                     <span>Top match</span>
@@ -524,13 +547,16 @@ export function CreatorMatchLoader({
                     <span>Avg. reply</span>
                   </div>
                 </div>
-                <button className="view-match-results" onClick={onResults}>
-                  View matched {total === 1 ? "creator" : "creators"} <Icon name="arrow" size={16} />
-                </button>
-                <button className="refine-results" onClick={onClose}>
-                  Refine search
-                </button>
-              </>
+
+                <div className="mr-actions">
+                  <button className="mr-primary" onClick={onResults}>
+                    View {total === 1 ? "matched creator" : `${total} matched creators`} <Icon name="arrow" size={16} />
+                  </button>
+                  <button className="mr-secondary" onClick={onClose}>
+                    Refine search
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         )}

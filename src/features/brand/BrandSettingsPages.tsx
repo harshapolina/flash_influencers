@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { googleMapsPlaceUrl } from "../../lib/maps/googleMapsLinks";
 import { Icon } from "../../lib/icons";
 import type { ThemePreference } from "../../lib/preferences";
 import { useAppStore } from "../../store/AppStore";
@@ -642,7 +643,9 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
                           ? "Location access is blocked in your browser"
                           : locationLabel
                             ? state.location?.source === "gps"
-                              ? "From your device’s GPS"
+                              ? `From your device’s GPS${
+                                  state.location.accuracy != null ? ` · accurate to ±${Math.max(1, state.location.accuracy)} m` : ""
+                                }`
                               : state.location?.source === "ip"
                                 ? "Approximate, from your network. Allow location for GPS."
                                 : "Last known location"
@@ -653,6 +656,20 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
                     {locating ? "Locating…" : locationLabel ? "Update" : "Use current location"}
                   </button>
                 </div>
+                {state.location?.source === "gps" && state.location.address && (
+                  <p className="bs-location-address">{state.location.address}</p>
+                )}
+                {state.location && state.location.source !== "ip" && (
+                  <a
+                    className="bs-location-maps"
+                    href={googleMapsPlaceUrl(state.location)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Icon name="pin" size={14} />
+                    View on Google Maps
+                  </a>
+                )}
               </div>
               <Field label="Website">
                 <input

@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { store } from "../db/store.js";
 import type { Campaign, Transaction } from "../db/types.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
+import { requireCapability } from "../services/accessPolicy.js";
 import { fail, ok } from "../utils/http.js";
 
 export const earningsRouter = Router();
@@ -119,7 +120,7 @@ earningsRouter.get("/", async (req: AuthedRequest, res) => {
   });
 });
 
-earningsRouter.post("/withdraw", async (req: AuthedRequest, res) => {
+earningsRouter.post("/withdraw", requireCapability("payouts.withdraw"), async (req: AuthedRequest, res) => {
   if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
   if (req.user!.profile?.withdrawn) return fail(res, new Error("Withdrawal already requested"));
   const txs = await store.listTransactions(req.user!.id);
