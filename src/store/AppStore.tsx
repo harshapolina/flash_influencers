@@ -102,6 +102,7 @@ type AppStoreValue = {
   setTwoStepVerification: (enabled: boolean) => void;
   addBooking: (input: {
     creatorId: number;
+    creatorIds?: number[];
     deliverable: string;
     price: number;
     date: string;
@@ -578,8 +579,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setFilters,
       clearFilters: () => setState((s) => ({ ...s, filters: { ...defaultFilters } })),
       addBooking: async (input) => {
-        const { booking } = await api.createBooking(input);
-        setState((s) => ({ ...s, bookings: [booking, ...s.bookings.filter((b) => b.id !== booking.id)] }));
+        const { booking, bookings: group } = await api.createBooking(input);
+        const created = group?.length ? group : [booking];
+        const ids = new Set(created.map((b) => b.id));
+        setState((s) => ({ ...s, bookings: [...created, ...s.bookings.filter((b) => !ids.has(b.id))] }));
         return booking;
       },
       syncCampaignPrefs,

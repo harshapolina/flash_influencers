@@ -20,6 +20,8 @@ type Outbound =
   | { type: "account"; accountStatus: string };
 
 export type ChatPayload = {
+  kind?: "text" | "offer" | "deal";
+  meta?: { bookingId: string; offerId?: string; amount?: number; by?: "brand" | "creator" };
   id: string;
   senderUserId: string;
   text: string;

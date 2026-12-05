@@ -62,9 +62,20 @@ export function heldInEscrow(b: Booking) {
   return sumOf(b, "token", "topup", "balance") - sumOf(b, "refund", "payout", "cancellation_fee");
 }
 
+/** Keeps exactly 20% of the current total in escrow (demo top-up or refund of the difference). */
+export function trueUpToken(b: Booking, now: number, label = "agreed price"): Booking {
+  const q = quote(b.creatorFee ?? b.price, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
+  const held = heldInEscrow(b);
+  const payments = [...(b.payments || [])];
+  if (q.token > held) payments.push(pay("topup", q.token - held, `Token top-up for ${label}`, now));
+  if (q.token < held) payments.push(pay("refund", held - q.token, `Token difference refunded (${label})`, now));
+  return { ...b, price: q.total, payments };
+}
+
 export function moneyOf(b: Booking) {
   const q = quote(b.creatorFee ?? b.price, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
-  const paid = sumOf(b, "token", "topup", "balance");
+  const direct = sumOf(b, "direct");
+  const paid = sumOf(b, "token", "topup", "balance") + direct;
   return {
     ...q,
     paid,
@@ -72,6 +83,8 @@ export function moneyOf(b: Booking) {
     balanceDue: Math.max(0, q.total - paid),
     refunded: sumOf(b, "refund"),
     paidOut: sumOf(b, "payout", "cancellation_fee"),
+    direct,
+    commissionDue: sumOf(b, "commission_due"),
   };
 }
 
@@ -114,13 +127,20 @@ export function newBookingMoney(input: {
 const openOffer = (b: Booking) => (b.offers || []).find((o) => o.status === "open");
 
 export function makeOffer(b: Booking, by: Role, amount: number, note: string, now: number): Booking {
-  if (b.status !== "pending") deny("Offers can only be made before the booking is accepted");
+  if (b.status !== "pending" && b.status !== "accepted") deny("The price can't change once the shoot has started");
   const list = b.listPrice ?? b.creatorFee ?? b.price;
   if (amount < list * MIN_OFFER_RATE) deny(`Minimum offer is ${formatInr(list * MIN_OFFER_RATE)}`);
   if (amount > list * 3) deny("That offer is unusually high — check the amount");
   const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "countered" as const } : o));
   offers.push({ id: nanoid(8), by, amount: Math.round(amount), note: note.trim(), at: new Date(now).toISOString(), status: "open" });
-  return { ...b, offers, expiresAt: new Date(now + RESPONSE_WINDOW_MS.scheduled).toISOString() };
+  return b.status === "pending" ? { ...b, offers, expiresAt: new Date(now + RESPONSE_WINDOW_MS.scheduled).toISOString() } : { ...b, offers };
+}
+
+/** Withdraw your own open offer. */
+export function withdrawOffer(b: Booking, by: Role): Booking {
+  const offer = openOffer(b);
+  if (!offer || offer.by !== by) deny("You have no open offer to withdraw");
+  return { ...b, offers: (b.offers || []).map((o) => (o.id === offer!.id ? { ...o, status: "countered" as const } : o)) };
 }
 
 /**
@@ -131,22 +151,35 @@ export function acceptOffer(b: Booking, by: Role, now: number): Booking {
   const offer = openOffer(b);
   if (!offer) deny("There's no open offer to accept");
   if (offer!.by === by) deny("Wait for the other side to respond to your offer");
-  if (b.status !== "pending") deny("This booking is no longer open for offers");
-  const q = quote(offer!.amount, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
-  const held = heldInEscrow(b);
-  const payments = [...(b.payments || [])];
-  if (q.token > held) payments.push(pay("topup", q.token - held, "Token top-up for agreed price", now));
-  if (q.token < held) payments.push(pay("refund", held - q.token, "Token difference refunded", now));
+  if (b.status !== "pending" && b.status !== "accepted") deny("This booking is no longer open for offers");
+  const trued = trueUpToken({ ...b, creatorFee: Math.round(offer!.amount) }, now);
   return {
-    ...b,
-    creatorFee: q.creatorFee,
-    price: q.total,
-    payments,
+    ...trued,
     offers: (b.offers || []).map((o) => (o.id === offer!.id ? { ...o, status: "accepted" as const } : o)),
     status: "accepted",
-    acceptedAt: new Date(now).toISOString(),
-    handshake: newHandshake("start", now),
+    acceptedAt: b.acceptedAt || new Date(now).toISOString(),
+    handshake: b.handshake ?? newHandshake("start", now),
   };
+}
+
+// ── group requests ───────────────────────────────────
+
+/**
+ * A request sent to several creators holds one token. It lives on one member; when that member
+ * closes while others are still open, or another member accepts, the payments move across.
+ */
+export function moveToken(from: Booking, to: Booking, now: number): [Booking, Booking] {
+  const moving = (from.payments || []).filter((p) => ["token", "topup", "refund"].includes(p.kind));
+  if (!moving.length) return [from, to];
+  const moved = { ...to, payments: [...(to.payments || []), ...moving.map((p) => ({ ...p, label: `${p.label} · group request` }))] };
+  const rest = (from.payments || []).filter((p) => !moving.includes(p));
+  return [{ ...from, payments: rest }, trueUpToken(moved, now, "this creator's price")];
+}
+
+/** Closes a group member because `winnerId` accepted. */
+export function fill(b: Booking, winnerId: string): Booking {
+  if (b.status !== "pending") return b;
+  return { ...b, status: "filled", filledBy: winnerId, closedReason: "Another creator accepted first" };
 }
 
 // ── acceptance / expiry ──────────────────────────────
@@ -154,6 +187,7 @@ export function acceptOffer(b: Booking, by: Role, now: number): Booking {
 export function accept(b: Booking, now: number): Booking {
   if (b.status !== "pending") deny("Booking already reviewed");
   if (openOffer(b)?.by === "creator") deny("You have a counter-offer out — wait for the brand to respond");
+  if (openOffer(b)?.by === "brand") return acceptOffer(b, "creator", now);
   const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "accepted" as const } : o));
   return { ...b, offers, status: "accepted", acceptedAt: new Date(now).toISOString(), handshake: newHandshake("start", now) };
 }
@@ -202,6 +236,40 @@ export function checkIn(b: Booking, fix: { lat: number; lon: number; accuracy: n
     throw err;
   }
   return { ...b, checkIn: { at: new Date(now).toISOString(), ...fix, distanceM: d } };
+}
+
+// ── journey to the shoot spot ────────────────────────
+
+const CITY_KMH = 22;
+const ROAD_FACTOR = 1.35;
+
+export function startJourney(b: Booking, now: number): Booking {
+  if (b.status !== "accepted") deny("You can start the trip once the booking is confirmed");
+  if (b.journey?.arrivedAt) return b;
+  return { ...b, journey: { ...(b.journey || {}), startedAt: b.journey?.startedAt || new Date(now).toISOString() } };
+}
+
+/** A live GPS point from the creator on the way. Distance and ETA are measured to the shoot pin. */
+export function pingJourney(b: Booking, fix: { lat: number; lon: number; accuracy: number }, now: number): Booking {
+  if (!b.journey) deny("Start the trip first");
+  if (!["accepted", "in_progress"].includes(b.status)) return b;
+  const at = new Date(now).toISOString();
+  const journey = { ...b.journey!, last: { ...fix, at } };
+  if (b.geo) {
+    const d = Math.round(distanceM(fix, b.geo));
+    journey.distanceM = d;
+    journey.etaMin = Math.max(1, Math.round(((d * ROAD_FACTOR) / 1000 / CITY_KMH) * 60));
+    if (!journey.arrivedAt && d <= CHECKIN_RADIUS_M + Math.min(Math.max(0, fix.accuracy), 200)) {
+      journey.arrivedAt = at;
+      journey.etaMin = 0;
+    }
+  }
+  return { ...b, journey };
+}
+
+export function setBalanceMode(b: Booking, mode: "app" | "direct"): Booking {
+  if (!["accepted", "in_progress"].includes(b.status)) deny("Choose how to pay before the shoot ends");
+  return { ...b, balanceMode: mode };
 }
 
 // ── two-way shoot codes ──────────────────────────────
@@ -326,11 +394,21 @@ export function approve(b: Booking, now: number, auto = false, balanceLabel?: st
   if (b.status !== "delivered" && !(b.status === "in_progress" && !auto)) deny("Nothing to approve yet");
   const m = moneyOf(b);
   const payments = [...(b.payments || [])];
-  if (m.balanceDue > 0)
-    payments.push(
-      pay("balance", m.balanceDue, balanceLabel || (auto ? "Balance auto-charged after 72h" : "Balance paid on approval"), now),
-    );
-  payments.push(pay("payout", m.payout, `Creator payout (fee minus ${Math.round((b.commissionRate ?? 0) * 100)}% commission)`, now));
+  const commissionPct = Math.round((b.commissionRate ?? 0) * 100);
+  if (b.balanceMode === "direct" && !auto) {
+    // Brand paid the creator outside Orbitly. Orbitly keeps its fees from the token it holds;
+    // whatever is left goes to the creator, and a shortfall becomes a minus balance they owe.
+    if (m.balanceDue > 0) payments.push(pay("direct", m.balanceDue, "Balance paid directly to the creator", now));
+    const net = m.payout - m.balanceDue;
+    if (net > 0) payments.push(pay("payout", net, `Rest of payout from escrow (fee minus ${commissionPct}% commission)`, now));
+    if (net < 0) payments.push(pay("commission_due", -net, "Commission owed — balance was paid directly", now));
+  } else {
+    if (m.balanceDue > 0)
+      payments.push(
+        pay("balance", m.balanceDue, balanceLabel || (auto ? "Balance auto-charged after 72h" : "Balance paid on approval"), now),
+      );
+    payments.push(pay("payout", m.payout, `Creator payout (fee minus ${commissionPct}% commission)`, now));
+  }
   return { ...b, status: "completed", payments, completedAt: new Date(now).toISOString(), autoApproved: auto || undefined };
 }
 

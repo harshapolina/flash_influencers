@@ -202,6 +202,23 @@ export type Booking = {
   handshake?: Handshake;
   /** Area-level place the creator sees before accepting; the street and pin are revealed on accept. */
   locationArea?: string;
+  /** Several creators asked at once: the first to accept gets it, the rest are closed as "filled". */
+  groupId?: string;
+  groupSize?: number;
+  /** Set on a group member closed because another creator accepted: that booking's id. */
+  filledBy?: string;
+  /** Creator's trip to the shoot spot, shared live with the brand. */
+  journey?: BookingJourney;
+  /** How the brand settles the balance at the end: through Orbitly (default) or paid to the creator directly. */
+  balanceMode?: "app" | "direct";
+};
+
+export type BookingJourney = {
+  startedAt: string;
+  last?: { lat: number; lon: number; accuracy: number; at: string };
+  distanceM?: number;
+  etaMin?: number;
+  arrivedAt?: string;
 };
 
 /**
@@ -227,7 +244,8 @@ export type BookingStatus =
   | "expired"
   | "cancelled"
   | "disputed"
-  | "refunded";
+  | "refunded"
+  | "filled";
 
 export type BookingOffer = {
   id: string;
@@ -240,7 +258,7 @@ export type BookingOffer = {
 
 export type BookingPayment = {
   id: string;
-  kind: "token" | "topup" | "balance" | "refund" | "payout" | "cancellation_fee";
+  kind: "token" | "topup" | "balance" | "refund" | "payout" | "cancellation_fee" | "direct" | "commission_due";
   amount: number;
   label: string;
   at: string;
@@ -269,6 +287,9 @@ export type ChatMessage = {
   senderUserId: string;
   text: string;
   createdAt: string;
+  /** "offer" = a price proposal card, "deal" = a booking update shown as a centred note. */
+  kind?: "text" | "offer" | "deal";
+  meta?: { bookingId: string; offerId?: string; amount?: number; by?: Role };
 };
 
 export type ChatLine = {

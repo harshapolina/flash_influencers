@@ -4,6 +4,7 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { store } from "../db/store.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
+import { rateLimit } from "../middleware/rateLimit.js";
 import { verifyGoogleIdToken } from "../services/googleAuth.js";
 import { sendOtpEmail } from "../services/mail.js";
 import { fail, ok, publicUser } from "../utils/http.js";
@@ -20,6 +21,10 @@ import {
 
 export const authRouter = Router();
 
+// 10 tries per 15 minutes per IP on each sign-in route; OTP sends are tighter.
+const signInLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
+const otpSendLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 5 });
+
 const registerSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
@@ -27,7 +32,7 @@ const registerSchema = z.object({
   role: z.enum(["brand", "creator"]),
 });
 
-authRouter.post("/register", async (req, res) => {
+authRouter.post("/register", signInLimit, async (req, res) => {
   try {
     const body = registerSchema.parse(req.body);
     const email = body.email.toLowerCase().trim();
@@ -64,7 +69,7 @@ authRouter.post("/register", async (req, res) => {
   }
 });
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", signInLimit, async (req, res) => {
   try {
     const body = z
       .object({
@@ -87,7 +92,7 @@ authRouter.post("/login", async (req, res) => {
   }
 });
 
-authRouter.post("/google", async (req, res) => {
+authRouter.post("/google", signInLimit, async (req, res) => {
   try {
     const body = z
       .object({
@@ -157,7 +162,7 @@ authRouter.post("/google", async (req, res) => {
   }
 });
 
-authRouter.post("/otp/send", async (req, res) => {
+authRouter.post("/otp/send", otpSendLimit, async (req, res) => {
   try {
     const body = z
       .object({
@@ -201,7 +206,7 @@ authRouter.post("/otp/send", async (req, res) => {
   }
 });
 
-authRouter.post("/otp/verify", async (req, res) => {
+authRouter.post("/otp/verify", signInLimit, async (req, res) => {
   try {
     const body = z
       .object({
@@ -246,7 +251,7 @@ authRouter.get("/me", requireAuth, (req: AuthedRequest, res) => {
   return ok(res, { user: publicUser(req.user!) });
 });
 
-authRouter.post("/demo-login", async (req, res) => {
+authRouter.post("/demo-login", signInLimit, async (req, res) => {
   try {
     // Public quick-start accounts: development only unless ALLOW_DEMO_LOGIN=true.
     if (!config.allowDemoLogin) return fail(res, new Error("Not found"), 404);

@@ -4,19 +4,21 @@ import { formatInr } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
+import { useAppStore } from "../../store/AppStore";
 import { ShootPanel } from "../bookings/ShootPanel";
+import { TripPanel } from "../bookings/TripPanel";
 import "../bookings/bookings.css";
 import type { Booking, Creator } from "../../types";
 
-const CLOSED = ["rejected", "declined", "expired", "cancelled", "refunded"];
+const CLOSED = ["rejected", "declined", "expired", "cancelled", "refunded", "filled"];
 
 /**
  * Brand-side status popup for a booking: waiting → accepted (swap start codes, chat) →
  * shoot running (swap end codes) → complete (balance charged).
  */
 export function BrandInstantStatusPopup({
-  bookingId,
-  creator,
+  bookingId: initialBookingId,
+  creator: initialCreator,
   threadId: initialThreadId,
   onClose,
   onOpenChat,
@@ -28,13 +30,33 @@ export function BrandInstantStatusPopup({
   onOpenChat: (threadId: string) => void;
 }) {
   useOrbitOverlay();
+  const { state } = useAppStore();
+  const [bookingId, setBookingId] = useState(initialBookingId);
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [groupWaiting, setGroupWaiting] = useState(0);
   const [threadId, setThreadId] = useState(initialThreadId || "");
   const [chatBusy, setChatBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const { booking: fresh } = await api.getBooking(bookingId);
+      if (fresh.groupId && CLOSED.includes(fresh.status)) {
+        // A request sent to several creators: follow whoever accepted, or keep waiting on the rest.
+        const { bookings } = await api.listBookings();
+        const group = bookings.filter((b) => b.groupId === fresh.groupId && b.id !== fresh.id);
+        const winner =
+          group.find((b) => b.id === fresh.filledBy) || group.find((b) => !CLOSED.includes(b.status) && b.status !== "pending");
+        if (winner) {
+          setBookingId(winner.id);
+          setGroupWaiting(0);
+          setBooking(winner);
+          setThreadId(winner.threadId || "");
+          return;
+        }
+        setGroupWaiting(group.filter((b) => b.status === "pending").length);
+      } else {
+        setGroupWaiting(fresh.groupId && fresh.status === "pending" ? Math.max(0, (fresh.groupSize || 1) - 1) : 0);
+      }
       setBooking(fresh);
       if (fresh.threadId) setThreadId(fresh.threadId);
     } catch {
@@ -48,7 +70,16 @@ export function BrandInstantStatusPopup({
     return () => window.clearInterval(id);
   }, [refresh]);
 
-  const status = booking?.status ?? "pending";
+  const creator =
+    booking && booking.creatorId !== initialCreator.id
+      ? state.creatorsCache.find((c) => c.id === booking.creatorId) || {
+          ...initialCreator,
+          name: booking.creatorName || "Creator",
+        }
+      : initialCreator;
+  const rawStatus = booking?.status ?? "pending";
+  // While others in a group request are still deciding, a decline from one isn't the end.
+  const status = groupWaiting > 0 && CLOSED.includes(rawStatus) ? "pending" : rawStatus;
   const closed = CLOSED.includes(status);
   const accepted = !closed && status !== "pending";
   const done = status === "completed";
@@ -95,7 +126,11 @@ export function BrandInstantStatusPopup({
         ? `Shooting with ${firstName}.`
         : accepted
           ? `${firstName} accepted your request.`
-          : `Your request is with ${firstName}.`;
+          : groupWaiting > 0 && rawStatus !== "pending"
+            ? `Waiting on ${groupWaiting} more creator${groupWaiting === 1 ? "" : "s"}.`
+            : groupWaiting > 0
+              ? `Your request is with ${firstName} and ${groupWaiting} more.`
+              : `Your request is with ${firstName}.`;
   const body = closed
     ? `Your ${formatInr(m?.refunded ?? 0)} token is refunded in full. Keep swiping for another creator.`
     : done
@@ -104,7 +139,9 @@ export function BrandInstantStatusPopup({
         ? "When the shoot is done, swap end codes. The balance is charged when both match."
         : accepted
           ? `${firstName} can now see your location and is on the way. Swap start codes when you meet.`
-          : "We'll update this the moment they respond. Your token is held safely until then.";
+          : groupWaiting > 0
+            ? "The first creator to accept gets the booking. Your one token is held safely until then."
+            : "We'll update this the moment they respond. Your token is held safely until then.";
 
   const step = (label: string, on: boolean, icon: "check" | "clock" | "camera" | "wallet") => (
     <div className={on ? "done" : "waiting"}>
@@ -141,6 +178,7 @@ export function BrandInstantStatusPopup({
           </div>
         )}
 
+        {accepted && booking && <TripPanel booking={booking} role="brand" onBooking={setBooking} />}
         {accepted && booking && (
           <ShootPanel bookingId={bookingId} booking={booking} role="brand" onBooking={setBooking} />
         )}

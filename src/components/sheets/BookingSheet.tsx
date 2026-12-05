@@ -24,6 +24,10 @@ export type BookingSheetPayload = {
   deliverable: string;
   price: number;
   date: string;
+  time?: string;
+  brief?: string;
+  /** Extra creators who get the same request — the first to accept wins. */
+  creatorIds?: number[];
   location: string;
   bookingType: BookingType;
   multiplier: number;
@@ -33,6 +37,14 @@ export type BookingSheetPayload = {
 };
 
 const FALLBACK_FEE_RATE = 0.08;
+const TIME_CHOICES = ["10:00", "12:00", "15:00", "17:30"];
+const REQUIREMENT_CHIPS = ["Face on camera", "Bring 2 outfits", "Product provided", "Raw footage too", "Trending audio"];
+const MAX_EXTRA_CREATORS = 3;
+
+const timeLabel = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
 
 export function BookingSheet({
   creator,
@@ -58,6 +70,9 @@ export function BookingSheet({
   const [remote, setRemote] = useState(false);
   const [spot, setSpot] = useState<AppLocation | null>(state.location);
   const [spotOpen, setSpotOpen] = useState(false);
+  const [time, setTime] = useState(bookingType === "instant" ? "" : "12:00");
+  const [brief, setBrief] = useState("");
+  const [extraIds, setExtraIds] = useState<number[]>([]);
   const [offerOn, setOfferOn] = useState(false);
   const [offer, setOffer] = useState("");
   const [quote, setQuote] = useState<BookingQuote | null>(null);
@@ -66,6 +81,19 @@ export function BookingSheet({
   const [error, setError] = useState("");
 
   const firstName = creator.name.split(" ")[0];
+  // Similar creators the brand can add to the same request: same niche first, then same city.
+  const similar = useMemo(() => {
+    const others = state.creatorsCache.filter((c) => c.id !== creator.id && c.priceValue > 0);
+    const score = (c: Creator) => (c.niche === creator.niche ? 2 : 0) + (c.city === creator.city ? 1 : 0);
+    return others
+      .filter((c) => score(c) > 0)
+      .sort((a, b) => score(b) - score(a) || Math.abs(a.priceValue - creator.priceValue) - Math.abs(b.priceValue - creator.priceValue))
+      .slice(0, 6);
+  }, [state.creatorsCache, creator]);
+  const toggleExtra = (id: number) =>
+    setExtraIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length < MAX_EXTRA_CREATORS ? [...ids, id] : ids));
+  const addChip = (chip: string) =>
+    setBrief((b) => (b.toLowerCase().includes(chip.toLowerCase()) ? b : b.trim() ? `${b.trim()}\n• ${chip}` : `• ${chip}`));
   const multiplier = deliverable === "bundle" ? 1.5 : 1;
   const listPrice = Math.round(creator.priceValue * multiplier);
   const offerAmount = offerOn ? Number(offer.replace(/\D/g, "")) || 0 : 0;
@@ -111,6 +139,9 @@ export function BookingSheet({
         deliverable: deliverableTitle,
         price: total,
         date: bookingType === "instant" ? todayIso : dateIso,
+        time: time || undefined,
+        brief: brief.trim() || undefined,
+        creatorIds: extraIds.length ? extraIds : undefined,
         location: remote
           ? "Remote"
           : [spot?.street, spot?.city].filter(Boolean).join(", ") || creator.city || "On-site",
@@ -137,7 +168,8 @@ export function BookingSheet({
           </div>
           <h2>{offerOn ? "Offer sent" : "Request sent"}</h2>
           <p>
-            {firstName} has {bookingType === "instant" ? "15 minutes" : "24 hours"} to respond. Your {formatInr(token)}{" "}
+            {extraIds.length ? `Sent to ${firstName} and ${extraIds.length} more — the first to accept gets it. ` : ""}
+            {extraIds.length ? "They have" : `${firstName} has`} {bookingType === "instant" ? "15 minutes" : "24 hours"} to respond. Your {formatInr(token)}{" "}
             token is held safely and refunded in full if they decline or don't reply.
           </p>
           <div>
@@ -268,6 +300,41 @@ export function BookingSheet({
           </button>
         </div>
 
+        <label>{bookingType === "instant" ? "ARRIVAL TIME" : "SHOOT TIME"}</label>
+        <div className="ob-time-row" role="radiogroup" aria-label="Shoot time">
+          {bookingType === "instant" && (
+            <button type="button" role="radio" aria-checked={!time} className={!time ? "on" : ""} onClick={() => setTime("")}>
+              As soon as possible
+            </button>
+          )}
+          {TIME_CHOICES.map((t) => (
+            <button key={t} type="button" role="radio" aria-checked={time === t} className={time === t ? "on" : ""} onClick={() => setTime(t)}>
+              {timeLabel(t)}
+            </button>
+          ))}
+          <label className={`ob-time-custom ${time && !TIME_CHOICES.includes(time) ? "on" : ""}`}>
+            <Icon name="clock" size={13} />
+            <input type="time" aria-label="Pick another time" value={TIME_CHOICES.includes(time) ? "" : time} onChange={(e) => setTime(e.target.value)} />
+          </label>
+        </div>
+
+        <label>CAMPAIGN REQUIREMENTS</label>
+        <textarea
+          className="ob-textarea"
+          rows={3}
+          maxLength={1000}
+          placeholder={`What should ${firstName} know? Look, script, product, dos and don'ts…`}
+          value={brief}
+          onChange={(e) => setBrief(e.target.value)}
+        />
+        <div className="ob-chip-row">
+          {REQUIREMENT_CHIPS.map((chip) => (
+            <button key={chip} type="button" className="ob-chip" onClick={() => addChip(chip)}>
+              + {chip}
+            </button>
+          ))}
+        </div>
+
         {!remote && (
           <>
             <label>SHOOT SPOT</label>
@@ -288,6 +355,44 @@ export function BookingSheet({
           </>
         )}
 
+        {similar.length > 0 && (
+          <div className="ob-group">
+            <div className="ob-group-head">
+              <span>
+                <strong>Send to more creators</strong>
+                <small>Same request, one token. The first to accept gets the booking — the rest close automatically.</small>
+              </span>
+              {extraIds.length > 0 && <em>+{extraIds.length}</em>}
+            </div>
+            <div className="ob-group-list">
+              {similar.map((c) => {
+                const on = extraIds.includes(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`ob-group-pick ${on ? "on" : ""}`}
+                    aria-pressed={on}
+                    disabled={!on && extraIds.length >= MAX_EXTRA_CREATORS}
+                    onClick={() => toggleExtra(c.id)}
+                  >
+                    {c.image ? <img src={c.image} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} /> : <span className="ob-group-initial">{c.name.slice(0, 1).toUpperCase()}</span>}
+                    <b>{c.name.split(" ")[0]}</b>
+                    <small>{formatInr(Math.round(c.priceValue * multiplier))}</small>
+                    <i>{on ? <Icon name="check" size={10} /> : "+"}</i>
+                  </button>
+                );
+              })}
+            </div>
+            {extraIds.length > 0 && (
+              <p className="ob-small">
+                {offerOn ? `Your ${formatInr(offerAmount)} offer goes to everyone.` : "Each creator is booked at their own listed price."} The token
+                is trued up to the price of whoever accepts.
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="ob-breakdown">
           <div className="ob-line">
             <span>Creator fee{offerOn ? " (your offer)" : ""}</span>
@@ -305,7 +410,7 @@ export function BookingSheet({
             <b>{formatInr(token)}</b>
           </div>
           <div className="ob-line">
-            <span>Balance after you approve the content</span>
+            <span>{remote ? "Balance after you approve the content" : "Balance when the shoot ends"}</span>
             <b>{formatInr(total - token)}</b>
           </div>
         </div>

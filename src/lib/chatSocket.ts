@@ -10,6 +10,8 @@ type ChatSocketHandlers = {
       text: string;
       createdAt: string;
       mine?: boolean;
+      kind?: import("../types").ChatLine["kind"];
+      meta?: import("../types").ChatLine["meta"];
     };
   }) => void;
   onTyping?: (payload: { threadId: string; userId: string }) => void;

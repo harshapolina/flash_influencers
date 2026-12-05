@@ -89,6 +89,12 @@ export const placeToLocation = (p: PlaceResult): AppLocation => ({
 });
 
 export function AccuracyChip({ location }: { location: Pick<AppLocation, "source" | "accuracy"> }) {
+  if (location.source === "ip" || location.source === "cached")
+    return (
+      <span className="ob-acc low" title="Based on your internet connection — can be several km off">
+        <i /> Approximate
+      </span>
+    );
   if (location.source !== "gps" || location.accuracy == null)
     return (
       <span className="ob-acc high">

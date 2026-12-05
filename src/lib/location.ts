@@ -192,9 +192,8 @@ export async function resolveDeviceLocation(options?: {
   const allowCache = options?.allowCache !== false;
   if (!options?.force && allowCache) {
     const cached = loadCachedLocation();
-    if (cached && Date.now() - cached.updatedAt < CACHE_TTL_MS) {
-      return { ...cached, source: "cached" };
-    }
+    // Keep the original source so an IP guess is never mistaken for a GPS fix later on.
+    if (cached && Date.now() - cached.updatedAt < CACHE_TTL_MS) return cached;
   }
 
   try {

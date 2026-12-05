@@ -12,7 +12,7 @@ const isProduction = process.env.NODE_ENV === "production";
 /** A production server refuses to start with a missing or placeholder secret. */
 function secret(name: string, devFallback: string) {
   const value = process.env[name];
-  if (value && value.length >= 32) return value;
+  if (value && value.length >= 32 && value !== devFallback) return value;
   if (isProduction) {
     throw new Error(`${name} must be set to a random value of at least 32 characters in production`);
   }
@@ -42,14 +42,20 @@ export const config = {
   allowDemoLogin: flag("ALLOW_DEMO_LOGIN", !isProduction),
   /** Seed catalog creators without accounts can appear in scheduled search (dev only). */
   allowSeedCatalog: flag("ALLOW_SEED_CATALOG", !isProduction),
-  corsOrigins: splitIds(process.env.CORS_ORIGINS),
+  /** Browser origins allowed to call the API. The Android/iOS app shells are always allowed. */
+  corsOrigins: [
+    ...splitIds(process.env.CORS_ORIGINS),
+    "capacitor://localhost",
+    "https://localhost",
+    "http://localhost",
+  ],
   adminAppUrl: process.env.ADMIN_APP_URL || "http://localhost:5173/admin.html",
   userAppUrl: process.env.USER_APP_URL || "http://localhost:5173/",
   isProduction,
   mongoUri: process.env.MONGODB_URI || "",
   otpTtlMs: 5 * 60 * 1000,
   platformFeeRate: 0.08,
-  isDev: process.env.NODE_ENV !== "production",
+  isDev: !isProduction,
   googleClientIds: splitIds(
     process.env.GOOGLE_CLIENT_IDS || process.env.GOOGLE_CLIENT_ID || "",
   ),

@@ -401,7 +401,7 @@ export function BrandHomeV2({
           <div className="brand-online-status">
             <span>
               <i />
-              <strong>{Math.max(creators.length, 1)} creators online</strong>
+              <strong>{Math.max(creators.length, 1)} {Math.max(creators.length, 1) === 1 ? "creator" : "creators"} online</strong>
             </span>
             <small>Average response · 15 min</small>
           </div>

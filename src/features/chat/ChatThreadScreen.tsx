@@ -4,7 +4,9 @@ import { connectChatSocket } from "../../lib/chatSocket";
 import { formatIstTime } from "../../lib/istDate";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
-import type { ChatLine } from "../../types";
+import { useAppStore } from "../../store/AppStore";
+import type { Booking, ChatLine } from "../../types";
+import { DealBar, DealMessage } from "./DealBar";
 
 function dayLabel(iso: string) {
   const date = new Date(iso);
@@ -42,6 +44,10 @@ export function ChatThreadScreen({
   const [error, setError] = useState("");
   const [typing, setTyping] = useState(false);
   const [live, setLive] = useState(false);
+  const { state: app } = useAppStore();
+  const role = app.role === "creator" ? "creator" : "brand";
+  const [bookingId, setBookingId] = useState("");
+  const [booking, setBooking] = useState<Booking | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<ReturnType<typeof connectChatSocket> | null>(null);
   const typingHideRef = useRef<number | undefined>(undefined);
@@ -64,6 +70,7 @@ export function ChatThreadScreen({
         setPeerImage(data.peer.image || "");
         setCampaign(data.campaign || campaignHint || "");
         setMessages(data.messages || []);
+        if (data.bookingId) setBookingId(data.bookingId);
       })
       .catch(() => {
         if (alive) setError("Could not open this chat.");
@@ -93,6 +100,8 @@ export function ChatThreadScreen({
               text: message.text,
               createdAt: message.createdAt,
               mine: Boolean(message.mine),
+              kind: message.kind,
+              meta: message.meta,
             },
           ];
         });
@@ -124,6 +133,34 @@ export function ChatThreadScreen({
       if (typingHideRef.current) window.clearTimeout(typingHideRef.current);
     };
   }, [threadId]);
+
+  // The newest price card points at the booking this chat is about (a pair can have several bookings).
+  const latestDealBooking = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const id = messages[i].meta?.bookingId;
+      if (id) return id;
+    }
+    return "";
+  }, [messages]);
+  const dealMessages = useMemo(() => messages.filter((m) => m.kind && m.kind !== "text").length, [messages]);
+  const activeBookingId = latestDealBooking || bookingId;
+
+  useEffect(() => {
+    if (!activeBookingId) return;
+    let alive = true;
+    const load = () =>
+      api
+        .getBooking(activeBookingId)
+        .then(({ booking: b }) => alive && setBooking(b))
+        .catch(() => {});
+    void load();
+    const id = window.setInterval(load, 6000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+    // A new price card or deal note means the booking changed: reload right away.
+  }, [activeBookingId, dealMessages]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -199,7 +236,9 @@ export function ChatThreadScreen({
         </div>
       </header>
 
-      {campaign ? (
+      {booking ? (
+        <DealBar booking={booking} role={role} onBooking={setBooking} />
+      ) : campaign ? (
         <div className="orbit-chat-context">
           <span>COLLAB</span>
           <strong>{campaign}</strong>
@@ -219,6 +258,8 @@ export function ChatThreadScreen({
             <div className="orbit-chat-day" key={row.id}>
               <span>{row.label}</span>
             </div>
+          ) : row.message.kind === "offer" || row.message.kind === "deal" ? (
+            <DealMessage key={row.id} message={row.message} booking={booking} role={role} onBooking={setBooking} />
           ) : (
             <div
               key={row.id}

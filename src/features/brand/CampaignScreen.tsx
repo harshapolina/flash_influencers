@@ -68,7 +68,7 @@ export function CampaignScreen({
 
   const pending = bookings.filter((b) => b.status === "pending");
   const live = bookings.filter((b) => ["accepted", "in_progress", "delivered", "disputed"].includes(b.status));
-  const done = bookings.filter((b) => ["completed", "cancelled", "refunded", "expired", "rejected", "declined"].includes(b.status));
+  const done = bookings.filter((b) => ["completed", "cancelled", "refunded", "expired", "rejected", "declined", "filled"].includes(b.status));
 
   const actionLabel = (b: Booking) =>
     b.status === "accepted" ? "Start OTP" : b.status === "delivered" ? "Review" : b.status === "disputed" ? "Issue" : "Track";

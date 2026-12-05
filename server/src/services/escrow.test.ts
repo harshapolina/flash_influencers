@@ -272,3 +272,77 @@ describe("chat safety", () => {
     expect(E.maskContactInfo("Shoot at 11, bring 3 outfits. Budget ₹25,000").masked).toBe(false);
   });
 });
+
+describe("price changes after the deal", () => {
+  it("lets either side change the price before the shoot and trues up the token", () => {
+    const accepted = E.accept(make(), NOW);
+    const offered = E.makeOffer(accepted, "creator", 12000, "extra reel", NOW);
+    expect(offered.status).toBe("accepted");
+    const agreed = E.acceptOffer(offered, "brand", NOW);
+    expect(agreed.creatorFee).toBe(12000);
+    expect(E.moneyOf(agreed).held).toBe(E.moneyOf(agreed).token);
+    expect(agreed.acceptedAt).toBe(accepted.acceptedAt);
+    expect(agreed.handshake).toEqual(accepted.handshake);
+  });
+
+  it("locks the price once the shoot has started", () => {
+    const running = started(E.accept(make(), NOW));
+    expect(() => E.makeOffer(running, "brand", 9000, "", NOW)).toThrow(/can't change/);
+  });
+
+  it("only the sender can withdraw an offer", () => {
+    const offered = E.makeOffer(make(), "brand", 9000, "", NOW);
+    expect(() => E.withdrawOffer(offered, "creator")).toThrow();
+    expect(E.withdrawOffer(offered, "brand").offers!.some((o) => o.status === "open")).toBe(false);
+  });
+});
+
+describe("group requests", () => {
+  it("moves the single token to the creator who accepts and fills the rest", () => {
+    const lead = make({ id: "A", groupId: "G" });
+    const other = { ...make({ id: "B", groupId: "G" }), payments: [] };
+    const [from, to] = E.moveToken(lead, other, NOW);
+    expect(E.heldInEscrow(from)).toBe(0);
+    expect(E.heldInEscrow(to)).toBe(E.moneyOf(to).token);
+    const filled = E.fill(from, "B");
+    expect(filled.status).toBe("filled");
+    expect(filled.filledBy).toBe("B");
+  });
+});
+
+describe("trip to the shoot spot", () => {
+  const spot = { lat: 19.0596, lon: 72.8295 };
+  it("tracks distance and ETA and marks arrival near the pin", () => {
+    const b = E.startJourney(E.accept(make({ geo: spot }), NOW), NOW);
+    const far = E.pingJourney(b, { lat: 19.1, lon: 72.85, accuracy: 20 }, NOW + 60_000);
+    expect(far.journey!.distanceM).toBeGreaterThan(4000);
+    expect(far.journey!.etaMin).toBeGreaterThan(5);
+    expect(far.journey!.arrivedAt).toBeUndefined();
+    const near = E.pingJourney(far, { lat: 19.0597, lon: 72.8296, accuracy: 10 }, NOW + 20 * 60_000);
+    expect(near.journey!.arrivedAt).toBeTruthy();
+    expect(near.journey!.etaMin).toBe(0);
+  });
+
+  it("needs a confirmed booking", () => {
+    expect(() => E.startJourney(make(), NOW)).toThrow();
+  });
+});
+
+describe("paying the balance directly", () => {
+  it("records the direct payment and turns the shortfall into commission due", () => {
+    const b = E.setBalanceMode(started(E.accept(make(), NOW)), "direct");
+    const done = E.approve(b, NOW, false);
+    const m = E.moneyOf(done);
+    expect(m.direct).toBe(8640);
+    expect(m.balanceDue).toBe(0);
+    // Creator got 8,640 directly but earns 8,500 → owes 140; Orbitly keeps the 2,160 token.
+    expect(m.commissionDue).toBe(140);
+    expect(m.paidOut).toBe(0);
+  });
+
+  it("auto-approval always charges through the app", () => {
+    const b = { ...E.setBalanceMode(started(E.accept(make(), NOW)), "direct"), status: "delivered" as const };
+    const done = E.approve(b, NOW, true);
+    expect(E.moneyOf(done).direct).toBe(0);
+  });
+});
