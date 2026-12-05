@@ -175,7 +175,7 @@ export const adminApi = {
   overrides: () => raw<{ overrides: OverrideRequest[] }>("/applications/overrides"),
   decideOverride: (id: string, body: { decision: "approve" | "reject"; reason: string; expectedVersion: number }) => raw(`/applications/overrides/${encodeURIComponent(id)}/decide`, { method: "POST", body: json(body) }),
 
-  documentQueue: () => raw<{ documents: (DocumentRow & { userId: string })[] }>("/documents/queue"),
+  documentQueue: () => raw<{ documents: (DocumentRow & { userId: string; userName?: string; userRole?: string })[] }>("/documents/queue"),
   document: (id: string) => raw<{ document: DocumentRow & { userId: string; history: HistoryEntry[]; scanDetail?: string }; versions: DocumentRow[]; canDownload: boolean }>("/documents/" + encodeURIComponent(id)),
   documentLink: (id: string, disposition: "inline" | "attachment") => raw<{ url: string; mimeType: string }>(`/documents/${encodeURIComponent(id)}/link`, { method: "POST", body: json({ disposition }) }),
   documentAction: (id: string, action: string, body: { expectedRev: number; reason?: string; expiresAt?: string }) => raw(`/documents/${encodeURIComponent(id)}/${action}`, { method: "POST", body: json(body) }),

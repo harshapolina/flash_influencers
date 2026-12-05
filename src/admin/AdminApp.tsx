@@ -99,6 +99,10 @@ function Console({ session, signOut, onExit }: { session: Session; signOut: () =
   const nav = NAV.filter((n) => !n.permission || auth.can(n.permission));
   const section = parts[0] || nav[0]?.path || "account";
   const [codes, setCodes] = useState(session.recoveryCodes || null);
+  // On phones the sections are one swipeable row: keep the current one in view.
+  useEffect(() => {
+    document.querySelector('.adm-links a[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [section]);
 
   return (
     <AuthContext.Provider value={auth}>
@@ -313,7 +317,6 @@ function SignIn({ onSignedIn, onInvite, onExit }: { onSignedIn: (s: Session) => 
             <button type="button" className="btn link" onClick={() => setInviteOpen(true)}>Got an invitation? Set your password</button>
           )
         )}
-        {onExit && <button type="button" className="btn link adm-exit" onClick={onExit}>← Back to Orbitly app</button>}
         {(step === "setup" || step === "code" || step === "recover") && (
           <form className="stack" onSubmit={submitCode}>
             <h1>{step === "setup" ? "Set up two-factor sign-in" : step === "recover" ? "Use a recovery code" : "Enter your code"}</h1>
@@ -341,6 +344,7 @@ function SignIn({ onSignedIn, onInvite, onExit }: { onSignedIn: (s: Session) => 
             {step === "recover" && <button type="button" className="btn link" onClick={() => { setCode(""); setStep("code"); }}>Use authenticator code instead</button>}
           </form>
         )}
+        {onExit && <button type="button" className="btn link adm-exit" onClick={onExit}>← Back to Orbitly app</button>}
       </div>
     </div>
   );

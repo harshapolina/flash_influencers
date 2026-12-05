@@ -11,14 +11,29 @@ export function DocumentsPage({ id }: { id?: string }) {
       {error && <ErrorState error={error} onRetry={reload} />}
       {!data && loading && <Loading rows={6} />}
       {data && (data.documents.length === 0 ? <div className="card"><Empty title="Nothing to review">Uploaded documents waiting for review will appear here.</Empty></div> : (
-        <div className="tbl-wrap">
+        <>
+        <ul className="queue-cards" aria-label="Documents waiting for review">
+          {data.documents.map((d) => (
+            <li key={d.id}>
+              <button type="button" className="queue-card" onClick={() => go(`documents/${d.id}`)}>
+                <span className="queue-card-main">
+                  <strong>{d.userName || d.userId}</strong>
+                  <span>{d.userRole ? `${humanize(d.userRole === "creator" ? "influencer" : d.userRole)} · ` : ""}{d.label} v{d.version}</span>
+                  <small>Uploaded {fmtDateTime(d.uploadedAt)}</small>
+                </span>
+                <span className="queue-card-side"><Pill value={d.status} /><b>Review →</b></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="tbl-wrap queue-table">
           <table className="tbl">
             <thead><tr><th>Document</th><th>User</th><th>Status</th><th>Scan</th><th>Uploaded</th><th></th></tr></thead>
             <tbody>
               {data.documents.map((d) => (
                 <tr key={d.id} className="clickable" onClick={() => go(`documents/${d.id}`)}>
                   <td>{d.label} <span className="small muted">v{d.version}</span></td>
-                  <td><button className="btn link" onClick={(e) => { e.stopPropagation(); go(`users/${d.userId}`); }}>{d.userId}</button></td>
+                  <td><button className="btn link" onClick={(e) => { e.stopPropagation(); go(`users/${d.userId}`); }}>{d.userName || d.userId}</button>{d.userRole && <span className="small muted"> · {d.userRole}</span>}</td>
                   <td><Pill value={d.status} /></td>
                   <td><Pill value={d.scanStatus} /></td>
                   <td>{fmtDateTime(d.uploadedAt)}</td>
@@ -28,6 +43,7 @@ export function DocumentsPage({ id }: { id?: string }) {
             </tbody>
           </table>
         </div>
+        </>
       ))}
       {id && <DocumentReview id={id} onClose={() => go("documents")} onChanged={reload} />}
     </>

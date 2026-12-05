@@ -1,7 +1,7 @@
 /** Document review and access. Every open/download is audited; files are only reachable via 2-minute signed links. */
 import { Router, type Response } from "express";
 import { z } from "zod";
-import { lean } from "../../db/models.js";
+import { UserModel, lean } from "../../db/models.js";
 import { AdminSessionModel, ApplicationModel, UserDocumentModel } from "../../admin/models.js";
 import { audit } from "../../admin/audit.js";
 import { route } from "../../admin/http.js";
@@ -87,7 +87,15 @@ adminDocumentsRouter.get(
       filter.userId = { $in: ids };
     }
     const docs = (await UserDocumentModel.find(filter).sort({ uploadedAt: 1 }).limit(200).lean()).map((d) => lean<DocumentRecord>(d));
-    res.json({ documents: docs.map((d) => ({ ...publicDocument(d), userId: d.userId, rev: d.rev })) });
+    // Reviewers work by person, not by id: include who uploaded it.
+    const owners = await UserModel.find({ id: { $in: [...new Set(docs.map((d) => d.userId))] } }, { id: 1, name: 1, displayName: 1, role: 1, email: 1 }).lean();
+    const ownerById = new Map(owners.map((u) => [u.id as string, u]));
+    res.json({
+      documents: docs.map((d) => {
+        const owner = ownerById.get(d.userId);
+        return { ...publicDocument(d), userId: d.userId, rev: d.rev, userName: (owner?.displayName || owner?.name || "") as string, userRole: (owner?.role || "") as string };
+      }),
+    });
   }),
 );
 
