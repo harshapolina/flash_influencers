@@ -159,7 +159,7 @@ export type Booking = {
   bookingType: BookingType;
   mode?: "instant" | "schedule";
   brief?: string;
-  status: "pending" | "accepted" | "rejected" | "in_progress" | "completed" | "declined";
+  status: BookingStatus;
   creatorName?: string;
   campaignId?: string;
   workItemId?: string;
@@ -167,11 +167,84 @@ export type Booking = {
   createdAt: string;
   startOtpHash?: string;
   startOtpExpiresAt?: string;
-  startOtpAttempts?: number;
+  otpAttempts?: number;
   startedAt?: string;
-  /** Why the platform closed this booking (e.g. a party was suspended). */
-  closedReason?: string;
   completedAt?: string;
+
+  // ── payment protection (see services/escrow.ts) ──
+  /** Creator's listed price for the package. */
+  listPrice?: number;
+  /** Agreed creator fee (after any negotiation). `price` stays the brand's all-in total. */
+  creatorFee?: number;
+  brandFeeRate?: number;
+  commissionRate?: number;
+  offers?: BookingOffer[];
+  payments?: BookingPayment[];
+  expiresAt?: string;
+  acceptedAt?: string;
+  /** Exact shoot spot. */
+  geo?: { lat: number; lon: number };
+  checkIn?: { at: string; lat: number; lon: number; accuracy: number; distanceM: number };
+  delivery?: { at: string; link?: string; note?: string };
+  deliveredAt?: string;
+  autoApproveAt?: string;
+  autoApproved?: boolean;
+  revisionsUsed?: number;
+  revisionsIncluded?: number;
+  revisionNote?: string;
+  lastRevisionAt?: string;
+  cancel?: { by: Role; reason: string; at: string };
+  dispute?: { by: Role; reason: string; at: string; resolution?: string; resolvedAt?: string };
+  statusBeforeDispute?: BookingStatus;
+  closedReason?: string;
+  rating?: number;
+  /** Two-way shoot codes for the start and the end of an on-site shoot (see escrow.verifyHandshake). */
+  handshake?: Handshake;
+  /** Area-level place the creator sees before accepting; the street and pin are revealed on accept. */
+  locationArea?: string;
+};
+
+/**
+ * Each side has its own 6-digit code and reads it out to the other, who types it in.
+ * `codes.brand` is shown to the brand; `enteredBy.brand` means the brand typed the creator's code.
+ */
+export type Handshake = {
+  phase: "start" | "end";
+  codes: { brand: string; creator: string };
+  enteredBy: { brand?: string; creator?: string };
+  attempts: { brand: number; creator: number };
+  issuedAt: string;
+};
+
+export type BookingStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "in_progress"
+  | "delivered"
+  | "completed"
+  | "declined"
+  | "expired"
+  | "cancelled"
+  | "disputed"
+  | "refunded";
+
+export type BookingOffer = {
+  id: string;
+  by: Role;
+  amount: number;
+  note: string;
+  at: string;
+  status: "open" | "accepted" | "countered";
+};
+
+export type BookingPayment = {
+  id: string;
+  kind: "token" | "topup" | "balance" | "refund" | "payout" | "cancellation_fee";
+  amount: number;
+  label: string;
+  at: string;
+  method: "demo" | "razorpay";
 };
 
 export type Message = {

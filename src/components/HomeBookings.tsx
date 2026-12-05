@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { Icon } from "../lib/icons";
-import { useAppStore } from "../store/AppStore";
 import { useChat } from "../features/chat/ChatProvider";
 import { BookingTrackScreen } from "../features/brand/BookingTrackScreen";
+import { BookingDetailSheet } from "../features/bookings/BookingDetailSheet";
 import type { Booking } from "../types";
 import { SectionTitle } from "./ui/SectionTitle";
 import { googleMapsDirectionsUrl, openExternal } from "../lib/maps/googleMapsLinks";
 
 const POLL_MS = 20_000;
-const OTP_KEY = (id: string) => `orbitly.startOtp.${id}`;
 
 type Role = "brand" | "creator";
-type IssuedOtp = { code: string; expiresAt: string };
 
 /* ---------------------------------------------------------------- time helpers */
 
@@ -67,30 +65,11 @@ function span(ms: number) {
   return `${days} day${days === 1 ? "" : "s"}`;
 }
 
-function readOtp(id: string): IssuedOtp | null {
-  try {
-    const raw = window.sessionStorage.getItem(OTP_KEY(id));
-    const parsed = raw ? (JSON.parse(raw) as IssuedOtp) : null;
-    return parsed && Date.parse(parsed.expiresAt) > Date.now() ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveOtp(id: string, otp: IssuedOtp) {
-  try {
-    window.sessionStorage.setItem(OTP_KEY(id), JSON.stringify(otp));
-  } catch {
-    /* storage blocked: the code stays visible until the screen closes */
-  }
-}
-
 /* ------------------------------------------------------------------- component */
 
 /**
  * Home-screen panel of booked (accepted) and live (in progress) bookings with their start
- * time, and the start-OTP step: the brand generates and shares the code, the creator
- * enters it on arrival to start the shoot.
+ * time. Shoot codes, delivery and completion happen in the booking sheet.
  */
 export function HomeBookings({ role, onSeeAll }: { role: Role; onSeeAll?: () => void }) {
   const [bookings, setBookings] = useState<Booking[] | null>(null);
@@ -168,12 +147,8 @@ function BookingCard({
   onChanged: () => Promise<void>;
   onTrack: () => void;
 }) {
-  const { issueBookingStartOtp, verifyBookingStart, updateBookingStatus } = useAppStore();
   const { openChat } = useChat();
-  const [otp, setOtp] = useState<IssuedOtp | null>(() => readOtp(booking.id));
-  const [entered, setEntered] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const isLive = booking.status === "in_progress";
   const threadId = booking.threadId;
@@ -195,38 +170,6 @@ function BookingCard({
     else timeNote = `Due ${span(-until)} ago`;
   }
   const soon = !isLive && start != null && start.getTime() - now < 60 * 60_000;
-
-  const otpLeft = otp ? Date.parse(otp.expiresAt) - now : 0;
-  const otpValid = otp != null && otpLeft > 0;
-
-  const run = async (task: () => Promise<unknown>) => {
-    setBusy(true);
-    setError("");
-    try {
-      await task();
-      await onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const generate = () =>
-    run(async () => {
-      const data = await issueBookingStartOtp(booking.id);
-      const issued = { code: data.code, expiresAt: data.expiresAt };
-      saveOtp(booking.id, issued);
-      setOtp(issued);
-    });
-
-  const startShoot = () =>
-    run(async () => {
-      await verifyBookingStart(booking.id, entered.trim());
-      setEntered("");
-    });
-
-  const complete = () => run(() => updateBookingStatus(booking.id, "completed"));
 
   // Directions to the brand's exact pinned location (falls back to the address text).
   const directions = async () => {
@@ -269,76 +212,28 @@ function BookingCard({
         <b className="hb-price">₹{booking.price.toLocaleString("en-IN")}</b>
       </div>
 
-      {/* Start OTP step */}
-      {!isLive && role === "brand" && (
+      {!isLive && (
         <div className="hb-otp">
-          {otpValid && otp ? (
-            <>
-              <div className="hb-otp-label">
-                <span>Start OTP</span>
-                <small>Expires in {Math.floor(otpLeft / 60_000)}:{String(Math.floor((otpLeft % 60_000) / 1000)).padStart(2, "0")}</small>
-              </div>
-              <div className="hb-otp-code" aria-label={`Start OTP ${otp.code.split("").join(" ")}`}>
-                {otp.code.split("").map((digit, index) => (
-                  <span key={index}>{digit}</span>
-                ))}
-              </div>
-              <p className="hb-otp-hint">Share this with {counterpart} when they arrive to start the shoot.</p>
-            </>
-          ) : (
-            <div className="hb-otp-row">
-              <p className="hb-otp-hint">
-                {otp ? "The OTP expired. Generate a new one when the creator arrives." : "Generate a start OTP when the creator arrives."}
-              </p>
-              <button type="button" className="hb-btn primary" disabled={busy} onClick={() => void generate()}>
-                <Icon name="shield" size={15} />
-                {busy ? "Generating…" : otp ? "New OTP" : "Start OTP"}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!isLive && role === "creator" && (
-        <form
-          className="hb-otp"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (entered.trim().length >= 4) void startShoot();
-          }}
-        >
-          <div className="hb-otp-label">
-            <span>Start with OTP</span>
-            <small>Ask {counterpart} for the code on arrival</small>
-          </div>
           <div className="hb-otp-row">
-            <input
-              className="hb-otp-input"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              placeholder="••••••"
-              aria-label="Start OTP"
-              value={entered}
-              onChange={(event) => setEntered(event.target.value.replace(/\D/g, ""))}
-            />
-            <button type="submit" className="hb-btn primary" disabled={busy || entered.length < 4}>
-              {busy ? "Starting…" : "Start shoot"}
+            <p className="hb-otp-hint">
+              On the shoot day you and {counterpart} swap shoot codes to start. Open the booking to see yours.
+            </p>
+            <button type="button" className="hb-btn primary" onClick={() => setSheetOpen(true)}>
+              <Icon name="shield" size={15} />
+              Shoot codes
             </button>
           </div>
-        </form>
+        </div>
       )}
 
       {isLive && (
         <div className="hb-live">
           <span className="hb-live-dot" aria-hidden="true" />
           {role === "brand"
-            ? `${counterpart} is shooting. Mark it complete once the deliverables are in.`
-            : `Shoot in progress for ${counterpart}. The brand marks it complete.`}
+            ? `${counterpart} is shooting. Swap end codes in the booking when you wrap up.`
+            : `Shoot in progress for ${counterpart}. Swap end codes in the booking when you wrap up.`}
         </div>
       )}
-
-      {error && <p className="hb-error">{error}</p>}
 
       <footer className="hb-actions">
         {role === "brand" && (
@@ -359,13 +254,19 @@ function BookingCard({
             Chat
           </button>
         )}
-        {role === "brand" && isLive && (
-          <button type="button" className="hb-btn dark" disabled={busy} onClick={() => void complete()}>
-            <Icon name="check" size={15} />
-            {busy ? "Saving…" : "Mark complete"}
-          </button>
-        )}
+        <button type="button" className="hb-btn dark" onClick={() => setSheetOpen(true)}>
+          Open booking
+        </button>
       </footer>
+      {sheetOpen && (
+        <BookingDetailSheet
+          bookingId={booking.id}
+          role={role}
+          onClose={() => setSheetOpen(false)}
+          onChat={(id) => openChat({ threadId: id })}
+          onChanged={() => void onChanged()}
+        />
+      )}
     </article>
   );
 }

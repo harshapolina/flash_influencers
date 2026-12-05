@@ -22,6 +22,7 @@ import {
 import type { Booking, Creator, ExploreFilters, OnboardingRole } from "../types";
 import {
   loadCachedLocation,
+  saveCachedLocation,
   resolveDeviceLocation,
   type AppLocation,
   type LocationStatus,
@@ -75,6 +76,8 @@ type AppStoreValue = {
   resetSession: () => void;
   setUser: (user: ApiUser | null, token?: string | null) => void;
   refreshLocation: (force?: boolean) => Promise<AppLocation | null>;
+  /** Saves an exact spot (precise GPS fix or a searched / pinned place) as the user's location. */
+  setExactLocation: (location: AppLocation) => void;
   refreshCreatorInstant: () => Promise<boolean>;
   setCreatorInstant: (next: boolean) => Promise<boolean>;
   toggleLike: (id: number) => Promise<void>;
@@ -108,13 +111,14 @@ type AppStoreValue = {
     bookingType?: import("../types").BookingType;
     brief?: string;
     multiplier?: number;
+    offerAmount?: number;
+    geo?: { lat: number; lon: number };
+    paymentMethod?: "upi" | "card" | "netbanking";
   }) => Promise<Booking>;
   updateBookingStatus: (
     id: string,
     status: "accepted" | "rejected" | "completed",
   ) => Promise<Booking>;
-  issueBookingStartOtp: (id: string) => Promise<{ booking: Booking; code: string; expiresAt: string }>;
-  verifyBookingStart: (id: string, code: string) => Promise<Booking>;
   refreshBookings: () => Promise<Booking[]>;
   filterCreators: (query: string) => Creator[];
   refreshCreators: (query?: string, filterOverride?: Partial<ExploreFilters>) => Promise<Creator[]>;
@@ -397,7 +401,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         typeof error === "object" &&
         error &&
         "code" in error &&
-        (error as GeolocationPositionError).code === 1;
+        ((error as GeolocationPositionError).code === 1 || (error as { code?: unknown }).code === "denied");
       setState((s) => ({
         ...s,
         locationStatus: denied ? "denied" : "error",
@@ -405,6 +409,27 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }));
       return null;
     }
+  }, []);
+
+  const setExactLocation = useCallback((location: AppLocation) => {
+    saveCachedLocation(location);
+    setState((s) => ({
+      ...s,
+      location,
+      locationStatus: "ready",
+      filters: { ...s.filters, city: location.city || s.filters.city },
+    }));
+    void api
+      .updateMyLocation({
+        city: location.city || location.label,
+        label: location.street ? `${location.street}, ${location.city}` : location.label,
+        lat: location.lat,
+        lon: location.lon,
+      })
+      .then(({ user }) => {
+        if (user) setState((s) => ({ ...s, user }));
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -525,6 +550,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }));
       },
       refreshLocation,
+      setExactLocation,
       refreshCreatorInstant,
       setCreatorInstant,
       setTheme: (theme) => updatePreferences({ theme }),
@@ -559,22 +585,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       syncCampaignPrefs,
       updateBookingStatus: async (id, status) => {
         const { booking } = await api.updateBookingStatus(id, status);
-        setState((s) => ({
-          ...s,
-          bookings: s.bookings.map((b) => (b.id === id ? booking : b)),
-        }));
-        return booking;
-      },
-      issueBookingStartOtp: async (id) => {
-        const data = await api.issueBookingStartOtp(id);
-        setState((s) => ({
-          ...s,
-          bookings: s.bookings.map((b) => (b.id === id ? data.booking : b)),
-        }));
-        return data;
-      },
-      verifyBookingStart: async (id, code) => {
-        const { booking } = await api.verifyBookingStart(id, code);
         setState((s) => ({
           ...s,
           bookings: s.bookings.map((b) => (b.id === id ? booking : b)),
@@ -666,6 +676,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     refreshSession,
     refreshCreators,
     refreshLocation,
+    setExactLocation,
     refreshCreatorInstant,
     setCreatorInstant,
     syncCampaignPrefs,

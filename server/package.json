@@ -8,7 +8,9 @@
     "start": "tsx src/index.ts",
     "seed": "tsx src/db/seed.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "vitest run src",
+    "test:integration": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
     "migrate:access": "tsx src/scripts/migrateAccess.ts",
     "admin:bootstrap": "tsx src/scripts/bootstrapAdmin.ts"
   },
@@ -35,6 +37,7 @@
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "tsx": "^4.19.3",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.7"
   }
 }

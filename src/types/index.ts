@@ -189,7 +189,7 @@ export type Booking = {
   bookingType?: BookingType;
   mode?: "instant" | "schedule";
   brief?: string;
-  status: "pending" | "accepted" | "rejected" | "in_progress" | "completed" | "declined";
+  status: BookingStatus;
   creatorName?: string;
   campaignId?: string;
   workItemId?: string;
@@ -197,6 +197,103 @@ export type Booking = {
   createdAt: string;
   startedAt?: string;
   completedAt?: string;
+
+  // ── payment protection (server/src/services/escrow.ts) ──
+  listPrice?: number;
+  creatorFee?: number;
+  brandFeeRate?: number;
+  commissionRate?: number;
+  offers?: BookingOffer[];
+  payments?: BookingPayment[];
+  money?: BookingMoney;
+  expiresAt?: string;
+  acceptedAt?: string;
+  geo?: { lat: number; lon: number };
+  checkIn?: { at: string; lat: number; lon: number; accuracy: number; distanceM: number };
+  /** Two-way shoot codes: your own code to read out, and whether each side has entered the other's. */
+  handshake?: BookingHandshake;
+  /** True while the creator hasn't accepted: `location` is only the area and `geo` is withheld. */
+  locationHidden?: boolean;
+  delivery?: { at: string; link?: string; note?: string };
+  deliveredAt?: string;
+  autoApproveAt?: string;
+  autoApproved?: boolean;
+  revisionsUsed?: number;
+  revisionsIncluded?: number;
+  revisionNote?: string;
+  cancel?: { by: "brand" | "creator"; reason: string; at: string };
+  dispute?: { by: "brand" | "creator"; reason: string; at: string; resolution?: string; resolvedAt?: string };
+  closedReason?: string;
+  rating?: number;
+};
+
+export type BookingStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "in_progress"
+  | "delivered"
+  | "completed"
+  | "declined"
+  | "expired"
+  | "cancelled"
+  | "disputed"
+  | "refunded";
+
+export type BookingHandshake = {
+  phase: "start" | "end";
+  myCode: string;
+  iEntered: boolean;
+  theyEntered: boolean;
+  attemptsLeft: number;
+};
+
+export type BookingOffer = {
+  id: string;
+  by: "brand" | "creator";
+  amount: number;
+  note: string;
+  at: string;
+  status: "open" | "accepted" | "countered";
+};
+
+export type BookingPayment = {
+  id: string;
+  kind: "token" | "topup" | "balance" | "refund" | "payout" | "cancellation_fee";
+  amount: number;
+  label: string;
+  at: string;
+  method: "demo" | "razorpay";
+};
+
+export type BookingMoney = {
+  creatorFee: number;
+  brandFee: number;
+  total: number;
+  token: number;
+  balance: number;
+  commission: number;
+  payout: number;
+  paid: number;
+  held: number;
+  balanceDue: number;
+  refunded: number;
+  paidOut: number;
+};
+
+export type BookingQuote = {
+  creatorFee: number;
+  brandFee: number;
+  total: number;
+  token: number;
+  balance: number;
+  commission: number;
+  payout: number;
+  brandFeeRate: number;
+  commissionRate: number;
+  completedTogether: number;
+  tokenRate: number;
+  tier: string;
 };
 
 export type ExploreFilters = {

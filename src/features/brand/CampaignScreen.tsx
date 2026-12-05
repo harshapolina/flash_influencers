@@ -6,6 +6,7 @@ import { Icon } from "../../lib/icons";
 import { useAppStore } from "../../store/AppStore";
 import { CreateCampaignSheet } from "../../components/sheets/CreateCampaignSheet";
 import { StatusBar } from "../../components/ui/StatusBar";
+import { BookingDetailSheet, STATUS_LABEL } from "../bookings/BookingDetailSheet";
 import type { AppFlow, Booking } from "../../types";
 
 type CampaignTab = "Active" | "Applications" | "Completed";
@@ -35,12 +36,11 @@ export function CampaignScreen({
   }) => void | Promise<void>;
 }) {
   const open = onOpen || onOpenFlow;
-  const { issueBookingStartOtp, updateBookingStatus, refreshBookings } = useAppStore();
+  const { refreshBookings } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<CampaignTab>("Active");
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [otpById, setOtpById] = useState<Record<string, string>>({});
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [trackingId, setTrackingId] = useState<string | null>(trackBookingId);
 
   useEffect(() => {
@@ -48,7 +48,6 @@ export function CampaignScreen({
     setTrackingId(trackBookingId);
     onTrackOpened?.();
   }, [trackBookingId, onTrackOpened]);
-  const [error, setError] = useState("");
   const [showAllLive, setShowAllLive] = useState(false);
   const [showAllApps, setShowAllApps] = useState(false);
   const [showAllDone, setShowAllDone] = useState(false);
@@ -68,37 +67,11 @@ export function CampaignScreen({
   }, [activeTab]);
 
   const pending = bookings.filter((b) => b.status === "pending");
-  const live = bookings.filter((b) => b.status === "accepted" || b.status === "in_progress");
-  const done = bookings.filter((b) => b.status === "completed");
+  const live = bookings.filter((b) => ["accepted", "in_progress", "delivered", "disputed"].includes(b.status));
+  const done = bookings.filter((b) => ["completed", "cancelled", "refunded", "expired", "rejected", "declined"].includes(b.status));
 
-  const generateOtp = async (id: string) => {
-    setBusyId(id);
-    setError("");
-    try {
-      const data = await issueBookingStartOtp(id);
-      setOtpById((m) => ({ ...m, [id]: data.code }));
-      await refreshBookings();
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not generate OTP");
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const completeBooking = async (id: string) => {
-    setBusyId(id);
-    setError("");
-    try {
-      await updateBookingStatus(id, "completed");
-      await refreshBookings();
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not complete booking");
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const actionLabel = (b: Booking) =>
+    b.status === "accepted" ? "Start OTP" : b.status === "delivered" ? "Review" : b.status === "disputed" ? "Issue" : "Track";
 
   return (
     <div className="screen simple-screen brand-campaigns-screen sky-page">
@@ -134,8 +107,6 @@ export function CampaignScreen({
           </button>
         ))}
       </div>
-
-      {error ? <p className="booking-error brand-campaign-error">{error}</p> : null}
 
       {activeTab === "Active" && (
         <div className="brand-campaigns-panel">
@@ -202,7 +173,7 @@ export function CampaignScreen({
                       <div className="brand-booking-copy">
                         <small>
                           {booking.bookingType === "instant" ? "INSTANT" : "SCHEDULED"} ·{" "}
-                          {booking.status === "in_progress" ? "IN PROGRESS" : "ACCEPTED"}
+                          {STATUS_LABEL[booking.status].toUpperCase()}
                         </small>
                         <strong>
                           {booking.creatorName || "Creator"} · {booking.deliverable}
@@ -210,35 +181,23 @@ export function CampaignScreen({
                         <span>
                           #{booking.id} · {booking.date}
                           {booking.time ? ` · ${booking.time}` : ""}
-                          {otpById[booking.id] ? ` · OTP ${otpById[booking.id]}` : ""}
                         </span>
                       </div>
                       <button
                         type="button"
-                        className="brand-booking-btn track"
-                        onClick={() => setTrackingId(booking.id)}
-                        aria-label={`Track ${booking.creatorName || "creator"}`}
+                        className={`brand-booking-btn ${booking.status === "delivered" ? "complete" : ""}`}
+                        onClick={() => setDetailId(booking.id)}
                       >
-                        <Icon name="pin" size={13} /> Track
+                        {actionLabel(booking)}
                       </button>
-                      {booking.status === "accepted" && (
+                      {(booking.status === "accepted" || booking.status === "in_progress") && (
                         <button
                           type="button"
-                          className="brand-booking-btn"
-                          disabled={busyId === booking.id}
-                          onClick={() => void generateOtp(booking.id)}
+                          className="brand-booking-btn track"
+                          onClick={() => setTrackingId(booking.id)}
+                          aria-label={`Track ${booking.creatorName || "creator"}`}
                         >
-                          {busyId === booking.id ? "…" : "Start OTP"}
-                        </button>
-                      )}
-                      {booking.status === "in_progress" && (
-                        <button
-                          type="button"
-                          className="brand-booking-btn complete"
-                          disabled={busyId === booking.id}
-                          onClick={() => void completeBooking(booking.id)}
-                        >
-                          {busyId === booking.id ? "…" : "Complete"}
+                          <Icon name="pin" size={13} /> Track
                         </button>
                       )}
                     </div>
@@ -328,14 +287,20 @@ export function CampaignScreen({
           <div className="brand-booking-list is-compact">
             {pending.length > 0
               ? (showAllApps ? pending : pending.slice(0, 3)).map((booking) => (
-                  <article className="brand-booking-card compact" key={booking.id}>
+                  <button
+                    type="button"
+                    className="brand-booking-card as-button compact"
+                    key={booking.id}
+                    onClick={() => setDetailId(booking.id)}
+                  >
                     <div className="brand-booking-top">
                       <span className="brand-booking-mark">
                         {(booking.creatorName || "CR").slice(0, 2).toUpperCase()}
                       </span>
                       <div className="brand-booking-copy">
                         <small>
-                          PENDING · {booking.bookingType === "instant" ? "INSTANT" : "SCHEDULED"}
+                          {(booking.offers?.length ? "NEGOTIATING" : "PENDING")} ·{" "}
+                          {booking.bookingType === "instant" ? "INSTANT" : "SCHEDULED"}
                         </small>
                         <strong>
                           {booking.creatorName || "Creator"} · {booking.deliverable}
@@ -344,8 +309,9 @@ export function CampaignScreen({
                           #{booking.id} · {booking.date}
                         </span>
                       </div>
+                      <Icon name="chevron" size={15} />
                     </div>
-                  </article>
+                  </button>
                 ))
               : (showAllApps ? creators.slice(0, 6) : creators.slice(0, 3)).map((creator) => (
                   <button
@@ -391,20 +357,26 @@ export function CampaignScreen({
           <div className="brand-booking-list is-compact">
             {done.length > 0
               ? (showAllDone ? done : done.slice(0, 3)).map((booking) => (
-                  <article className="brand-booking-card compact" key={booking.id}>
+                  <button
+                    type="button"
+                    className="brand-booking-card as-button compact"
+                    key={booking.id}
+                    onClick={() => setDetailId(booking.id)}
+                  >
                     <div className="brand-booking-top">
                       <span className="brand-booking-mark">
                         {(booking.creatorName || "OK").slice(0, 2).toUpperCase()}
                       </span>
                       <div className="brand-booking-copy">
-                        <small>COMPLETED</small>
+                        <small>{STATUS_LABEL[booking.status].toUpperCase()}</small>
                         <strong>
                           {booking.creatorName || "Creator"} · {booking.deliverable}
                         </strong>
                         <span>#{booking.id}</span>
                       </div>
+                      <Icon name="chevron" size={15} />
                     </div>
-                  </article>
+                  </button>
                 ))
               : (showAllDone
                   ? ["Festive Stories", "Winter Essentials", "City Pop-up", "Launch Reels"]
@@ -452,6 +424,18 @@ export function CampaignScreen({
               });
             }
           }}
+        />
+      )}
+      {detailId && (
+        <BookingDetailSheet
+          bookingId={detailId}
+          role="brand"
+          onClose={() => {
+            setDetailId(null);
+            void load();
+            void refreshBookings();
+          }}
+          onChanged={(next) => setBookings((list) => list.map((b) => (b.id === next.id ? next : b)))}
         />
       )}
     </div>

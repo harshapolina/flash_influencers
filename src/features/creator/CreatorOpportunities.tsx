@@ -7,6 +7,7 @@ import { useAppStore } from "../../store/AppStore";
 import { StatusBar } from "../../components/ui/StatusBar";
 import type { Booking, Campaign } from "../../types";
 import { CreatorBriefSheet } from "./CreatorBriefSheet";
+import { ShootPanel, ShootSpot } from "../bookings/ShootPanel";
 import {
   OpportunityFilterSheet,
   type OpportunityFilters,
@@ -124,9 +125,7 @@ export function CreatorOpportunitiesScreen({
   const [brandRequest, setBrandRequest] = useState<BrandRequestCard | null>(DEMO_BRAND_REQUEST);
   const [requestStatus, setRequestStatus] = useState<RequestStatus>("pending");
   const [requestBusy, setRequestBusy] = useState(false);
-  const [startOtp, setStartOtp] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpError, setOtpError] = useState("");
+  const [requestBooking, setRequestBooking] = useState<Booking | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("Spam or repeated requests");
   const [reportSent, setReportSent] = useState(false);
@@ -421,7 +420,7 @@ export function CreatorOpportunitiesScreen({
                 </span>
                 <div>
                   <strong>Request accepted</strong>
-                  <small>Ask the brand for the start OTP, then enter it below to begin.</small>
+                  <small>Go to the brand's location and swap start codes to begin.</small>
                 </div>
                 <button
                   type="button"
@@ -456,47 +455,17 @@ export function CreatorOpportunitiesScreen({
                 </button>
               </div>
               {brandRequest.bookingId && !brandRequest.isDemo ? (
-                <div className="ibp-otp-card incoming-otp-card">
-                  <label htmlFor="incoming-start-otp">Start OTP from brand</label>
-                  <div className="ibp-otp-row">
-                    <input
-                      id="incoming-start-otp"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="••••••"
-                      value={startOtp}
-                      onChange={(e) => {
-                        setStartOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-                        setOtpError("");
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="incoming-accept"
-                      disabled={otpBusy || startOtp.length < 4}
-                      onClick={() => {
-                        if (!brandRequest.bookingId) return;
-                        setOtpBusy(true);
-                        setOtpError("");
-                        void api
-                          .verifyBookingStart(brandRequest.bookingId, startOtp)
-                          .then(() => {
-                            showToast("Shoot started");
-                            setRequestStatus("hidden");
-                            setStartOtp("");
-                          })
-                          .catch((err) => {
-                            setOtpError(err instanceof Error ? err.message : "Invalid OTP");
-                          })
-                          .finally(() => setOtpBusy(false));
-                      }}
-                    >
-                      {otpBusy ? "Verifying…" : "Start shoot"}
-                    </button>
-                  </div>
-                  {otpError ? <p className="booking-error ibp-error">{otpError}</p> : null}
-                </div>
+                <>
+                  {requestBooking && <ShootSpot booking={requestBooking} role="creator" />}
+                  <ShootPanel
+                    bookingId={brandRequest.bookingId}
+                    role="creator"
+                    onBooking={(b) => {
+                      setRequestBooking(b);
+                      if (b.status === "in_progress" && b.startedAt && !requestBooking?.startedAt) showToast("Shoot started");
+                    }}
+                  />
+                </>
               ) : null}
             </div>
           )}

@@ -8,6 +8,7 @@ import { HomeBookings } from "../../components/HomeBookings";
 import { istGreeting } from "../../lib/istDate";
 import { creators as portraitCreators } from "../../data";
 import { useAppStore } from "../../store/AppStore";
+import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
 import { ensureMotionPermission, useGyroWater } from "../../lib/useGyroWater";
 
 function socialAccounts(profile?: Record<string, unknown>) {
@@ -63,8 +64,9 @@ export function CreatorHomeScreen({
   onProfile?: () => void;
   onAvailability?: () => void;
 }) {
-  const { state, refreshSession, refreshLocation, refreshCreatorInstant, setCreatorInstant } =
+  const { state, refreshSession, setExactLocation, refreshCreatorInstant, setCreatorInstant } =
     useAppStore();
+  const [exactOpen, setExactOpen] = useState(false);
   const [campaigns, setCampaigns] = useState<
     Array<Campaign & { icon?: string; type?: string; pay?: string; match?: number }>
   >([]);
@@ -136,11 +138,19 @@ export function CreatorHomeScreen({
             >
               {avatar ? <img src={avatar} alt="" /> : userName.slice(0, 1)}
             </button>
+            {exactOpen && (
+              <PreciseLocationSheet
+                current={state.location}
+                subtitle="Brands see how far you are from their shoot, and instant bookings reach you by this spot."
+                onSave={setExactLocation}
+                onClose={() => setExactOpen(false)}
+              />
+            )}
             <button
               type="button"
               className="creator-location-chip"
-              onClick={() => void refreshLocation(true)}
-              aria-label="Refresh location"
+              onClick={() => setExactOpen(true)}
+              aria-label="Set exact location"
             >
               <small>
                 <Icon name="pin" size={12} /> CREATOR WORKSPACE

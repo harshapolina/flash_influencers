@@ -1,13 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
+import { toIstIsoDate } from "../../lib/istDate";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
+import { ShootPanel, ShootSpot } from "../bookings/ShootPanel";
+import "../bookings/bookings.css";
 import type { Booking } from "../../types";
 
-/** Full-screen popup when a brand sends an instant booking request. */
+const isInstant = (b: Booking) => b.bookingType === "instant" || b.mode === "instant";
+
+/** A booking that should bring the popup up: a new request, or a shoot that is live today. */
+function pickBooking(list: Booking[], dismissed: string[], today: string) {
+  const open = list.filter((b) => !dismissed.includes(b.id));
+  const pending = open.filter((b) => b.status === "pending");
+  const request = pending.find(isInstant) || pending[0];
+  if (request) return request;
+  return open.find(
+    (b) => (b.status === "in_progress" || b.status === "accepted") && (isInstant(b) || b.date === today),
+  );
+}
+
+/**
+ * Creator-side booking popup.
+ *  1. A brand books you → request with the payout, date and area (the exact spot stays hidden).
+ *  2. You accept → the same popup shows the brand's location, the shoot codes and chat.
+ *  3. Start codes swapped → shoot runs; end codes swapped → you're paid.
+ */
 export function InstantBookingPopup({
   onOpenWork,
   onOpenChat,
@@ -16,107 +37,74 @@ export function InstantBookingPopup({
   onOpenChat?: (threadId: string) => void;
 }) {
   const { updateBookingStatus, refreshBookings } = useAppStore();
-  const [request, setRequest] = useState<Booking | null>(null);
-  useOrbitOverlay(Boolean(request));
-  const [phase, setPhase] = useState<"request" | "accepted">("request");
-  const [busy, setBusy] = useState(false);
+  const [booking, setBooking] = useState<Booking | null>(null);
+  useOrbitOverlay(Boolean(booking));
+  const [busy, setBusy] = useState<"" | "accept" | "decline" | "chat">("");
   const [error, setError] = useState("");
-  const [startOtp, setStartOtp] = useState("");
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [otpError, setOtpError] = useState("");
-  const [chatBusy, setChatBusy] = useState(false);
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const current = useRef<Booking | null>(null);
+  current.current = booking;
 
   const load = useCallback(async () => {
     try {
-      const data = await api.listBookings();
-      const pendingInstant = (data.bookings || []).find(
-        (b) =>
-          b.status === "pending" &&
-          (b.bookingType === "instant" || b.mode === "instant") &&
-          !dismissedIds.includes(b.id),
-      );
-      if (pendingInstant) {
-        setRequest(pendingInstant);
-        setPhase("request");
+      const { bookings } = await api.listBookings();
+      const list = bookings || [];
+      const open = current.current;
+      // Stay on the booking we're showing until it closes or is dismissed.
+      const same = open && list.find((b) => b.id === open.id);
+      if (same && !["rejected", "declined", "expired", "cancelled", "refunded"].includes(same.status)) {
+        setBooking(same);
         return;
       }
-      // Keep accepted sheet open if we're mid-flow.
-      if (phase === "accepted" && request) return;
-      setRequest(null);
-      setPhase("request");
+      setBooking(pickBooking(list, dismissed, toIstIsoDate()) || null);
     } catch {
-      /* keep quiet if offline */
+      /* stay quiet when offline */
     }
-  }, [dismissedIds, phase, request]);
+  }, [dismissed]);
 
+  const live = booking && booking.status !== "pending";
   useEffect(() => {
     void load();
-    const id = window.setInterval(() => void load(), 8000);
+    const id = window.setInterval(() => void load(), live ? 5000 : 8000);
     return () => window.clearInterval(id);
-  }, [load]);
+  }, [load, live]);
 
-  if (!request) return null;
+  if (!booking) return null;
 
   const close = () => {
-    setDismissedIds((ids) => [...ids, request.id]);
-    setRequest(null);
-    setPhase("request");
-    setStartOtp("");
+    setDismissed((ids) => [...ids, booking.id]);
+    setBooking(null);
     setError("");
-    setOtpError("");
   };
 
   const respond = async (status: "accepted" | "rejected") => {
-    setBusy(true);
+    setBusy(status === "accepted" ? "accept" : "decline");
     setError("");
     try {
-      let booking = await updateBookingStatus(request.id, status);
+      const open = booking.offers?.find((o) => o.status === "open" && o.by === "brand");
+      const next =
+        status === "accepted" && open
+          ? (await api.bookingAction(booking.id, "offer/accept")).booking
+          : await updateBookingStatus(booking.id, status);
       await refreshBookings();
-      if (status === "accepted") {
-        if (!booking.threadId) {
-          try {
-            const data = await api.listBookings();
-            const fresh = (data.bookings || []).find((b) => b.id === booking.id);
-            if (fresh?.threadId) booking = fresh;
-          } catch {
-            /* keep status booking */
-          }
-        }
-        setRequest(booking);
-        setPhase("accepted");
+      if (status === "rejected") {
+        close();
         return;
       }
-      close();
+      setBooking(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update booking");
     } finally {
-      setBusy(false);
-    }
-  };
-
-  const verifyOtp = async () => {
-    if (startOtp.length < 4) return;
-    setOtpBusy(true);
-    setOtpError("");
-    try {
-      await api.verifyBookingStart(request.id, startOtp);
-      close();
-      onOpenWork?.();
-    } catch (err) {
-      setOtpError(err instanceof Error ? err.message : "Invalid OTP");
-    } finally {
-      setOtpBusy(false);
+      setBusy("");
     }
   };
 
   const openChat = async () => {
     if (!onOpenChat) return;
-    setChatBusy(true);
+    setBusy("chat");
     setError("");
     try {
-      const data = await api.openBookingChat(request.id);
-      if (data.booking) setRequest(data.booking);
+      const data = await api.openBookingChat(booking.id);
       if (!data.threadId) {
         setError("Could not open chat");
         return;
@@ -126,37 +114,60 @@ export function InstantBookingPopup({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not open chat");
     } finally {
-      setChatBusy(false);
+      setBusy("");
     }
   };
 
-  const whenValue = [request.date, request.time].filter(Boolean).join(" · ");
-  const accepted = phase === "accepted";
+  const brand = booking.brandName || "A brand";
+  const payout = booking.money?.payout ?? booking.creatorFee ?? booking.price;
+  const whenValue = [booking.date, booking.time].filter(Boolean).join(" · ");
+  const pending = booking.status === "pending";
+  const done = booking.status === "completed";
+  const started = booking.status === "in_progress";
+  const offer = booking.offers?.find((o) => o.status === "open" && o.by === "brand");
+
+  const progress = (
+    <div className="request-progress">
+      {[
+        { label: "Accepted", on: true },
+        { label: "Started", on: started || done },
+        { label: "Paid", on: done },
+      ].map((step, i) => (
+        <Fragment key={step.label}>
+          {i > 0 && <i className={step.on ? "done" : ""} />}
+          <div className={step.on ? "done" : "waiting"}>
+            <span>
+              <Icon name={step.on ? "check" : i === 1 ? "camera" : "wallet"} size={10} />
+            </span>
+            <small>{step.label}</small>
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  );
 
   return createPortal(
-    <div className="request-status-layer" role="dialog" aria-label="Instant booking request">
-      <section
-        className={`request-status-popup instant-booking-popup${accepted ? " accepted" : ""}`}
-      >
+    <div className="request-status-layer" role="dialog" aria-label={pending ? "Booking request" : "Shoot day"}>
+      <section className={`request-status-popup instant-booking-popup${pending ? "" : " accepted"}`}>
         <button className="request-popup-close" type="button" aria-label="Dismiss" onClick={close}>
           <Icon name="close" size={16} />
         </button>
 
-        {!accepted ? (
+        {pending ? (
           <>
             <div className="ibp-icon" aria-hidden>
               <Icon name="briefcase" size={22} />
             </div>
-            <small className="ibp-eyebrow">Instant booking request</small>
+            <small className="ibp-eyebrow">{isInstant(booking) ? "Instant booking request" : "New booking request"}</small>
             <h2 className="ibp-title">
-              {request.brandName || "A brand"} wants to book you now
+              {brand} wants to book you{isInstant(booking) ? " now" : ""}
             </h2>
-            <p className="ibp-amount">{formatInr(request.price)}</p>
-            <span className="ibp-amount-label">Payout</span>
+            <p className="ibp-amount">{formatInr(payout)}</p>
+            <span className="ibp-amount-label">{offer ? "Their offer · your payout" : "Your payout"}</span>
             <dl className="ibp-facts">
               <div className="ibp-fact">
                 <dt>Deliverable</dt>
-                <dd>{request.deliverable || "—"}</dd>
+                <dd>{booking.deliverable || "—"}</dd>
               </div>
               {whenValue ? (
                 <div className="ibp-fact">
@@ -164,126 +175,91 @@ export function InstantBookingPopup({
                   <dd>{whenValue}</dd>
                 </div>
               ) : null}
-              {request.location ? (
-                <div className="ibp-fact">
-                  <dt>Where</dt>
-                  <dd>{request.location}</dd>
-                </div>
-              ) : null}
-              {request.brief ? (
+              {booking.brief ? (
                 <div className="ibp-fact ibp-fact-brief">
                   <dt>Brief</dt>
-                  <dd>{request.brief}</dd>
+                  <dd>{booking.brief}</dd>
                 </div>
               ) : null}
             </dl>
+            <ShootSpot booking={booking} role="creator" />
             {error ? <p className="booking-error ibp-error">{error}</p> : null}
             <div className="ibp-actions">
               <button
                 type="button"
                 className="incoming-decline"
-                disabled={busy}
+                disabled={!!busy}
                 onClick={() => void respond("rejected")}
               >
-                Decline
+                {busy === "decline" ? "Declining…" : "Decline"}
               </button>
               <button
                 type="button"
                 className="incoming-accept"
-                disabled={busy}
+                disabled={!!busy}
                 onClick={() => void respond("accepted")}
               >
-                {busy ? "Updating…" : "Accept request"}
+                {busy === "accept" ? "Accepting…" : "Accept request"}
               </button>
             </div>
+            <p className="ob-small center">
+              <Icon name="shield" size={11} /> The brand's token is already secured in escrow.
+            </p>
           </>
         ) : (
           <>
             <div className="ibp-icon ibp-icon-success" aria-hidden>
-              <Icon name="check" size={22} />
+              <Icon name={done ? "wallet" : "check"} size={22} />
             </div>
-            <small className="ibp-eyebrow">Request accepted</small>
-            <h2 className="ibp-title">You’re booked. Finish setup to start.</h2>
+            <small className="ibp-eyebrow">
+              {done ? "Shoot complete" : started ? "Shoot in progress" : "Request accepted"}
+            </small>
+            <h2 className="ibp-title">
+              {done
+                ? `You've been paid for ${brand}.`
+                : started
+                  ? `Shooting with ${brand}.`
+                  : `You're booked with ${brand}.`}
+            </h2>
             <p className="ibp-accepted-copy">
-              Ask the brand for the start OTP, then chat to align on the brief.
+              {done
+                ? "Both end codes matched and the brand's payment went through."
+                : started
+                  ? "When you're done, swap end codes with the brand to finish and get paid."
+                  : "Head to the brand's location. Negotiating anything? Use chat first."}
             </p>
+            {progress}
 
-            <div className="request-progress">
-              <div className="done">
-                <span>
-                  <Icon name="check" size={10} />
-                </span>
-                <small>Sent</small>
-              </div>
-              <i className="done" />
-              <div className="done">
-                <span>
-                  <Icon name="check" size={10} />
-                </span>
-                <small>Accepted</small>
-              </div>
-              <i />
-              <div className="waiting">
-                <span>
-                  <Icon name="message" size={10} />
-                </span>
-                <small>Chat</small>
-              </div>
-            </div>
+            {!done && <ShootSpot booking={booking} role="creator" />}
+            <ShootPanel bookingId={booking.id} booking={booking} role="creator" onBooking={setBooking} />
 
-            <div className="ibp-otp-card">
-              <label htmlFor="ibp-start-otp">Start OTP from brand</label>
-              <div className="ibp-otp-row">
-                <input
-                  id="ibp-start-otp"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="••••••"
-                  value={startOtp}
-                  onChange={(event) => {
-                    setStartOtp(event.target.value.replace(/\D/g, "").slice(0, 6));
-                    setOtpError("");
-                  }}
-                />
+            <div className="ibp-shoot-actions">
+              {!done && (
                 <button
                   type="button"
-                  className="incoming-accept"
-                  disabled={otpBusy || startOtp.length < 4}
-                  onClick={() => void verifyOtp()}
+                  className="request-chat-button"
+                  disabled={!onOpenChat || !!busy}
+                  onClick={() => void openChat()}
                 >
-                  {otpBusy ? "Verifying…" : "Start shoot"}
+                  <Icon name="message" size={15} />
+                  {busy === "chat" ? "Opening chat…" : `Chat with ${brand}`}
                 </button>
-              </div>
-              {otpError ? <p className="booking-error ibp-error">{otpError}</p> : null}
+              )}
+              {error ? <p className="booking-error ibp-error">{error}</p> : null}
             </div>
-
-            <button
-              type="button"
-              className="request-chat-button"
-              disabled={!onOpenChat || chatBusy}
-              onClick={() => void openChat()}
-            >
-              <Icon name="message" size={15} />
-              {chatBusy ? "Opening chat…" : "Start chatting"}
-            </button>
-            {error ? <p className="booking-error ibp-error">{error}</p> : null}
           </>
         )}
 
-        {!accepted ? (
-          <button
-            type="button"
-            className="request-keep-swiping ibp-secondary"
-            onClick={close}
-          >
-            Dismiss
-          </button>
-        ) : (
-          <button type="button" className="request-keep-swiping ibp-secondary" onClick={close}>
-            Close
-          </button>
-        )}
+        <button
+          type="button"
+          className="request-keep-swiping ibp-secondary"
+          onClick={() => {
+            close();
+            if (done) onOpenWork?.();
+          }}
+        >
+          {pending ? "Dismiss" : done ? "Done" : "Close"}
+        </button>
       </section>
     </div>,
     document.body,

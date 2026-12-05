@@ -3,6 +3,10 @@ import { createPortal } from "react-dom";
 import { Icon } from "../../../lib/icons";
 import { useAppStore } from "../../../store/AppStore";
 import type { IconName } from "../../../types";
+import { PreciseLocationSheet } from "../../bookings/PreciseLocationSheet";
+import "../../bookings/bookings.css";
+
+const RADIUS_PRESETS = [1, 2, 3, 5, 10, 25];
 
 function sheetHeight() {
   return Math.min(window.innerHeight - 10, Math.round(window.innerHeight * 0.92));
@@ -38,8 +42,10 @@ export function CreatorSearchPreferences({
   const [count, setCount] = useState(5);
   const [collaboration, setCollaboration] = useState("Paid");
   const [dragging, setDragging] = useState(false);
-  const { state } = useAppStore();
+  const { state, setExactLocation } = useAppStore();
+  const [locationOpen, setLocationOpen] = useState(false);
   const locationLabel =
+    state.location?.street ||
     state.location?.city ||
     state.location?.label ||
     (state.locationStatus === "loading" ? "Detecting…" : "Near you");
@@ -212,7 +218,18 @@ export function CreatorSearchPreferences({
               <div className="preference-location-row">
                 <label>
                   <span>LOCATION</span>
-                  <div>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Set exact search location"
+                    onClick={() => setLocationOpen(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setLocationOpen(true);
+                      }
+                    }}
+                  >
                     <Icon name="pin" size={15} />
                     <strong>{locationLabel}</strong>
                     <Icon name="chevron" size={12} />
@@ -229,16 +246,29 @@ export function CreatorSearchPreferences({
               <div className="preference-slider radius-slider">
                 <input
                   type="range"
-                  min="5"
+                  min="1"
                   max="100"
-                  step="5"
+                  step="1"
                   value={radius}
                   onChange={(event) => setRadius(Number(event.target.value))}
                   aria-label="Search radius"
                 />
                 <div>
-                  <span>5 km</span>
+                  <span>1 km</span>
                   <span>100 km</span>
+                </div>
+                <div className="ob-radius-chips" role="group" aria-label="Quick radius">
+                  {RADIUS_PRESETS.map((km) => (
+                    <button
+                      type="button"
+                      key={km}
+                      className={radius === km ? "active" : ""}
+                      aria-pressed={radius === km}
+                      onClick={() => setRadius(km)}
+                    >
+                      {km} km
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -403,5 +433,19 @@ export function CreatorSearchPreferences({
     </div>
   );
 
-  return createPortal(sheet, document.body);
+  return createPortal(
+    <>
+      {sheet}
+      {locationOpen && (
+        <PreciseLocationSheet
+          current={state.location}
+          title="Search from here"
+          subtitle="Creators are matched by distance from this exact spot, so a 1–5 km radius stays accurate."
+          onSave={(loc) => void setExactLocation(loc)}
+          onClose={() => setLocationOpen(false)}
+        />
+      )}
+    </>,
+    document.body,
+  );
 }

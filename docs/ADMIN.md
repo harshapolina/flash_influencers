@@ -80,6 +80,8 @@ to reopen access quickly, an admin can approve users from **Applications**. Unse
   the same transaction.
 - Rate limits are per process (in memory). Run behind a shared limiter if you scale out.
 - Privacy (DPDP) workflows need legal review before launch.
+- Booking disputes: the old self-service "resolve" endpoint is switched off in production (either side could
+  settle its own dispute). The admin console has no dispute screen yet, so disputes stay frozen until one is added.
 
 ## 6. Tests
 

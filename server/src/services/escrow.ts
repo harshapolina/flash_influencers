@@ -1,0 +1,428 @@
+// Orbitly payment protection — pure rules shared by the booking routes (no I/O here, fully unit-tested).
+//
+// Money model (demo payments until Razorpay is wired):
+//   Brand pays a 20% token when booking → held in escrow, never sent to the creator up front.
+//   The balance is paid when the brand approves the delivered content (or auto-approved after 72h).
+//   The platform keeps the brand fee + the creator commission, both taken from what it already holds,
+//   so paying the creator outside the app saves nobody money.
+import { randomInt } from "node:crypto";
+import { nanoid } from "nanoid";
+import type { Booking, BookingOffer, BookingPayment, Handshake, Role } from "../db/types.js";
+
+export const TOKEN_RATE = 0.2;
+export const REVISIONS_INCLUDED = 1;
+export const CHECKIN_RADIUS_M = 150;
+export const HOUR = 60 * 60 * 1000;
+export const AUTO_APPROVE_MS = 72 * HOUR;
+export const RESPONSE_WINDOW_MS = { instant: 15 * 60 * 1000, scheduled: 24 * HOUR } as const;
+export const MIN_OFFER_RATE = 0.5;
+export const HANDSHAKE_MAX_ATTEMPTS = 5;
+
+export class EscrowError extends Error {
+  status = 400;
+  /** Set when a check-in is rejected for being too far from the shoot spot. */
+  distanceM?: number;
+}
+const deny = (message: string): never => {
+  throw new EscrowError(message);
+};
+
+/** Fees drop the more a brand and creator work together in the app (rewarding repeat bookings). */
+export function feeTier(completedTogether: number) {
+  if (completedTogether >= 2) return { brandFeeRate: 0.03, commissionRate: 0.05, tier: "Partner" as const };
+  if (completedTogether === 1) return { brandFeeRate: 0.05, commissionRate: 0.1, tier: "Repeat" as const };
+  return { brandFeeRate: 0.08, commissionRate: 0.15, tier: "First booking" as const };
+}
+
+export function quote(creatorFee: number, rates: { brandFeeRate: number; commissionRate: number }) {
+  const fee = Math.round(creatorFee);
+  const brandFee = Math.round(fee * rates.brandFeeRate);
+  const total = fee + brandFee;
+  const token = Math.round(total * TOKEN_RATE);
+  const commission = Math.round(fee * rates.commissionRate);
+  return { creatorFee: fee, brandFee, total, token, balance: total - token, commission, payout: fee - commission };
+}
+
+export const formatInr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
+const pay = (kind: BookingPayment["kind"], amount: number, label: string, now: number): BookingPayment => ({
+  id: nanoid(10),
+  kind,
+  amount: Math.round(amount),
+  label,
+  at: new Date(now).toISOString(),
+  method: "demo",
+});
+
+const sumOf = (b: Booking, ...kinds: BookingPayment["kind"][]) =>
+  (b.payments || []).filter((p) => kinds.includes(p.kind)).reduce((t, p) => t + p.amount, 0);
+
+/** Money the platform currently holds for this booking. */
+export function heldInEscrow(b: Booking) {
+  return sumOf(b, "token", "topup", "balance") - sumOf(b, "refund", "payout", "cancellation_fee");
+}
+
+export function moneyOf(b: Booking) {
+  const q = quote(b.creatorFee ?? b.price, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
+  const paid = sumOf(b, "token", "topup", "balance");
+  return {
+    ...q,
+    paid,
+    held: heldInEscrow(b),
+    balanceDue: Math.max(0, q.total - paid),
+    refunded: sumOf(b, "refund"),
+    paidOut: sumOf(b, "payout", "cancellation_fee"),
+  };
+}
+
+// ── creation ─────────────────────────────────────────
+
+export function newBookingMoney(input: {
+  listPrice: number;
+  offerAmount?: number | null;
+  completedTogether: number;
+  now: number;
+  bookingType: "instant" | "scheduled";
+  role?: Role;
+}) {
+  const { listPrice, offerAmount, completedTogether, now } = input;
+  if (offerAmount != null && offerAmount < listPrice * MIN_OFFER_RATE)
+    deny(`Minimum offer is ${formatInr(listPrice * MIN_OFFER_RATE)} (50% of the listed price)`);
+  const rates = feeTier(completedTogether);
+  const creatorFee = offerAmount ?? listPrice;
+  const q = quote(creatorFee, rates);
+  const offers: BookingOffer[] =
+    offerAmount != null
+      ? [{ id: nanoid(8), by: "brand", amount: offerAmount, note: "Opening offer", at: new Date(now).toISOString(), status: "open" }]
+      : [];
+  return {
+    listPrice,
+    creatorFee,
+    brandFeeRate: rates.brandFeeRate,
+    commissionRate: rates.commissionRate,
+    price: q.total,
+    offers,
+    payments: [pay("token", q.token, `Booking token (${TOKEN_RATE * 100}%) · held in escrow`, now)],
+    revisionsUsed: 0,
+    revisionsIncluded: REVISIONS_INCLUDED,
+    expiresAt: new Date(now + RESPONSE_WINDOW_MS[input.bookingType]).toISOString(),
+  } satisfies Partial<Booking>;
+}
+
+// ── negotiation ──────────────────────────────────────
+
+const openOffer = (b: Booking) => (b.offers || []).find((o) => o.status === "open");
+
+export function makeOffer(b: Booking, by: Role, amount: number, note: string, now: number): Booking {
+  if (b.status !== "pending") deny("Offers can only be made before the booking is accepted");
+  const list = b.listPrice ?? b.creatorFee ?? b.price;
+  if (amount < list * MIN_OFFER_RATE) deny(`Minimum offer is ${formatInr(list * MIN_OFFER_RATE)}`);
+  if (amount > list * 3) deny("That offer is unusually high — check the amount");
+  const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "countered" as const } : o));
+  offers.push({ id: nanoid(8), by, amount: Math.round(amount), note: note.trim(), at: new Date(now).toISOString(), status: "open" });
+  return { ...b, offers, expiresAt: new Date(now + RESPONSE_WINDOW_MS.scheduled).toISOString() };
+}
+
+/**
+ * The other side accepts the open offer. The creator fee becomes the offer and the token is trued up
+ * (demo top-up or refund) so escrow always holds exactly 20% of the new total.
+ */
+export function acceptOffer(b: Booking, by: Role, now: number): Booking {
+  const offer = openOffer(b);
+  if (!offer) deny("There's no open offer to accept");
+  if (offer!.by === by) deny("Wait for the other side to respond to your offer");
+  if (b.status !== "pending") deny("This booking is no longer open for offers");
+  const q = quote(offer!.amount, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
+  const held = heldInEscrow(b);
+  const payments = [...(b.payments || [])];
+  if (q.token > held) payments.push(pay("topup", q.token - held, "Token top-up for agreed price", now));
+  if (q.token < held) payments.push(pay("refund", held - q.token, "Token difference refunded", now));
+  return {
+    ...b,
+    creatorFee: q.creatorFee,
+    price: q.total,
+    payments,
+    offers: (b.offers || []).map((o) => (o.id === offer!.id ? { ...o, status: "accepted" as const } : o)),
+    status: "accepted",
+    acceptedAt: new Date(now).toISOString(),
+    handshake: newHandshake("start", now),
+  };
+}
+
+// ── acceptance / expiry ──────────────────────────────
+
+export function accept(b: Booking, now: number): Booking {
+  if (b.status !== "pending") deny("Booking already reviewed");
+  if (openOffer(b)?.by === "creator") deny("You have a counter-offer out — wait for the brand to respond");
+  const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "accepted" as const } : o));
+  return { ...b, offers, status: "accepted", acceptedAt: new Date(now).toISOString(), handshake: newHandshake("start", now) };
+}
+
+const refundAll = (b: Booking, label: string, now: number): BookingPayment[] => {
+  const held = heldInEscrow(b);
+  return held > 0 ? [...(b.payments || []), pay("refund", held, label, now)] : b.payments || [];
+};
+
+export function decline(b: Booking, now: number, reason = "Creator declined"): Booking {
+  if (b.status !== "pending") deny("Booking already reviewed");
+  return { ...b, status: "rejected", payments: refundAll(b, "Full token refund — creator declined", now), closedReason: reason };
+}
+
+export function expireIfDue(b: Booking, now: number): Booking {
+  if (b.status !== "pending" || !b.expiresAt || new Date(b.expiresAt).getTime() > now) return b;
+  return {
+    ...b,
+    status: "expired",
+    payments: refundAll(b, "Full token refund — no response in time", now),
+    closedReason: "Creator didn't respond in time",
+  };
+}
+
+// ── shoot day ────────────────────────────────────────
+
+const R = 6371008.8;
+const rad = (d: number) => (d * Math.PI) / 180;
+export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Creator proves they're at the shoot spot. GPS error (capped at 500 m) widens the window. */
+export function checkIn(b: Booking, fix: { lat: number; lon: number; accuracy: number }, now: number): Booking {
+  if (b.status !== "accepted") deny("Check-in opens once the booking is accepted");
+  if (!b.geo) return { ...b, checkIn: { at: new Date(now).toISOString(), ...fix, distanceM: 0 } };
+  const d = Math.round(distanceM(fix, b.geo));
+  const allowed = CHECKIN_RADIUS_M + Math.min(Math.max(0, fix.accuracy), 500);
+  if (d > allowed) {
+    const err = new EscrowError(
+      `You're ${d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${d} m`} from the shoot spot. Check-in opens within ${CHECKIN_RADIUS_M} m.`,
+    );
+    err.distanceM = d;
+    throw err;
+  }
+  return { ...b, checkIn: { at: new Date(now).toISOString(), ...fix, distanceM: d } };
+}
+
+// ── two-way shoot codes ──────────────────────────────
+//
+// Start: the creator reads their code to the brand, the brand types it in; the brand reads theirs to the
+// creator, the creator types it in. When both match the shoot starts and fresh end codes are issued.
+// End: the same swap closes the shoot, charges the brand's balance and pays the creator.
+
+const otherSide = (r: Role): Role => (r === "brand" ? "creator" : "brand");
+const shootCode = () => String(randomInt(100000, 1000000));
+
+export function newHandshake(phase: Handshake["phase"], now: number): Handshake {
+  const brand = shootCode();
+  let creator = shootCode();
+  while (creator === brand) creator = shootCode();
+  return { phase, codes: { brand, creator }, enteredBy: {}, attempts: { brand: 0, creator: 0 }, issuedAt: new Date(now).toISOString() };
+}
+
+/** Makes sure an accepted booking has start codes and a started one has end codes. */
+export function ensureHandshake(b: Booking, now: number): Booking {
+  if (b.status === "accepted" && b.handshake?.phase !== "start") return { ...b, handshake: newHandshake("start", now) };
+  if (b.status === "in_progress" && b.handshake?.phase !== "end") return { ...b, handshake: newHandshake("end", now) };
+  return b;
+}
+
+/** What one side may see: its own code and who has entered what — never the other side's code. */
+export function viewHandshake(h: Handshake, role: Role) {
+  return {
+    phase: h.phase,
+    myCode: h.codes[role],
+    iEntered: Boolean(h.enteredBy[role]),
+    theyEntered: Boolean(h.enteredBy[otherSide(role)]),
+    attemptsLeft: Math.max(0, HANDSHAKE_MAX_ATTEMPTS - h.attempts[role]),
+  };
+}
+
+/**
+ * `role` types the code the other side read out. Wrong codes count against a 5-try limit and come back
+ * with `matched: false` so the caller can persist the attempt.
+ */
+export function verifyHandshake(b: Booking, role: Role, code: string, now: number) {
+  const ready = ensureHandshake(b, now);
+  const h = ready.handshake;
+  const live = h && ((h.phase === "start" && ready.status === "accepted") || (h.phase === "end" && ready.status === "in_progress"));
+  if (!h || !live) deny("There's no shoot code to enter right now");
+  const other = otherSide(role);
+  const who = other === "brand" ? "the brand" : "the creator";
+  if (h!.enteredBy[role]) return { booking: ready, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
+  if (h!.attempts[role] >= HANDSHAKE_MAX_ATTEMPTS) deny(`Too many wrong codes. Ask ${who} to refresh their code.`);
+  if (code.replace(/\D/g, "") !== h!.codes[other]) {
+    const attempts = { ...h!.attempts, [role]: h!.attempts[role] + 1 };
+    return {
+      booking: { ...ready, handshake: { ...h!, attempts } },
+      matched: false,
+      attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - attempts[role],
+    };
+  }
+  const at = new Date(now).toISOString();
+  const enteredBy = { ...h!.enteredBy, [role]: at };
+  let next: Booking = { ...ready, handshake: { ...h!, enteredBy } };
+  if (enteredBy.brand && enteredBy.creator) {
+    next =
+      h!.phase === "start"
+        ? { ...next, status: "in_progress", startedAt: at, handshake: newHandshake("end", now) }
+        : approve(next, now, false, "Balance charged when the shoot ended");
+  }
+  return { booking: next, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
+}
+
+/** Issues a new code for `role` (e.g. after the other side used up their tries). */
+export function refreshHandshakeCode(b: Booking, role: Role, now: number): Booking {
+  const ready = ensureHandshake(b, now);
+  const h = ready.handshake;
+  if (!h || !["accepted", "in_progress"].includes(ready.status)) deny("There's no shoot code to refresh");
+  const other = otherSide(role);
+  if (h!.enteredBy[other]) deny("Your code was already confirmed");
+  let code = shootCode();
+  while (code === h!.codes[other]) code = shootCode();
+  return {
+    ...ready,
+    handshake: { ...h!, codes: { ...h!.codes, [role]: code }, attempts: { ...h!.attempts, [other]: 0 } },
+  };
+}
+
+/** "Bandra West, Mumbai" → "Mumbai": what the creator sees before accepting. */
+export function areaOf(location: string) {
+  const parts = location.split(",").map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : location.trim();
+}
+
+// ── delivery & approval ──────────────────────────────
+
+export function deliver(b: Booking, d: { link?: string; note?: string }, now: number): Booking {
+  if (b.status !== "in_progress") deny("Start the shoot before submitting content");
+  if (!d.link?.trim() && !d.note?.trim()) deny("Add a link to the content or a short note");
+  return {
+    ...b,
+    status: "delivered",
+    delivery: { at: new Date(now).toISOString(), link: d.link?.trim() || undefined, note: d.note?.trim() || undefined },
+    deliveredAt: new Date(now).toISOString(),
+    autoApproveAt: new Date(now + AUTO_APPROVE_MS).toISOString(),
+  };
+}
+
+export function requestRevision(b: Booking, note: string, now: number): Booking {
+  if (b.status !== "delivered") deny("You can request changes once content is delivered");
+  if ((b.revisionsUsed ?? 0) >= (b.revisionsIncluded ?? REVISIONS_INCLUDED))
+    deny("All included revisions are used — approve, or raise an issue if the brief wasn't met");
+  if (!note.trim()) deny("Tell the creator what to change");
+  return {
+    ...b,
+    status: "in_progress",
+    revisionsUsed: (b.revisionsUsed ?? 0) + 1,
+    revisionNote: note.trim(),
+    autoApproveAt: undefined,
+    lastRevisionAt: new Date(now).toISOString(),
+  };
+}
+
+/** Brand approves → balance charged (demo), creator paid the fee minus commission. */
+export function approve(b: Booking, now: number, auto = false, balanceLabel?: string): Booking {
+  if (b.status !== "delivered" && !(b.status === "in_progress" && !auto)) deny("Nothing to approve yet");
+  const m = moneyOf(b);
+  const payments = [...(b.payments || [])];
+  if (m.balanceDue > 0)
+    payments.push(
+      pay("balance", m.balanceDue, balanceLabel || (auto ? "Balance auto-charged after 72h" : "Balance paid on approval"), now),
+    );
+  payments.push(pay("payout", m.payout, `Creator payout (fee minus ${Math.round((b.commissionRate ?? 0) * 100)}% commission)`, now));
+  return { ...b, status: "completed", payments, completedAt: new Date(now).toISOString(), autoApproved: auto || undefined };
+}
+
+export function autoApproveIfDue(b: Booking, now: number): Booking {
+  if (b.status !== "delivered" || !b.autoApproveAt || new Date(b.autoApproveAt).getTime() > now) return b;
+  return approve(b, now, true);
+}
+
+// ── cancellations ────────────────────────────────────
+
+export function shootTime(b: Booking) {
+  const t = new Date(`${b.date}T${/^\d{2}:\d{2}/.test(b.time || "") ? b.time!.slice(0, 5) : "10:00"}:00+05:30`).getTime();
+  return Number.isFinite(t) ? t : Date.now();
+}
+
+/**
+ * Who gets the held token when someone cancels:
+ *  - before acceptance, or a brand cancelling 24h+ ahead → full refund
+ *  - a brand cancelling inside 24h → 50% of the token compensates the creator, rest refunded
+ *  - the creator cancelling → full refund to the brand
+ */
+export function cancellationOutcome(b: Booking, by: Role, now: number) {
+  const held = heldInEscrow(b);
+  if (b.status === "pending" || by === "creator" || shootTime(b) - now >= 24 * HOUR)
+    return { refund: held, toCreator: 0, rule: by === "creator" ? "Creator cancelled — full refund" : "Full refund" };
+  const toCreator = Math.round(held * 0.5);
+  return { refund: held - toCreator, toCreator, rule: "Cancelled within 24h of the shoot — 50% of the token goes to the creator" };
+}
+
+export function cancel(b: Booking, by: Role, reason: string, now: number): Booking {
+  if (!["pending", "accepted"].includes(b.status))
+    deny(b.status === "in_progress" || b.status === "delivered" ? "The shoot has started — raise an issue instead" : "This booking is already closed");
+  const o = cancellationOutcome(b, by, now);
+  const payments = [...(b.payments || [])];
+  if (o.toCreator > 0) payments.push(pay("cancellation_fee", o.toCreator, "Late-cancellation compensation to creator", now));
+  if (o.refund > 0) payments.push(pay("refund", o.refund, o.rule, now));
+  return {
+    ...b,
+    status: "cancelled",
+    payments,
+    cancel: { by, reason: reason.trim() || "No reason given", at: new Date(now).toISOString() },
+    closedReason: `${by === "brand" ? "Brand" : "Creator"} cancelled`,
+  };
+}
+
+// ── disputes ─────────────────────────────────────────
+
+export function openDispute(b: Booking, by: Role, reason: string, now: number): Booking {
+  if (!["accepted", "in_progress", "delivered"].includes(b.status)) deny("Issues can be raised on active bookings only");
+  if (!reason.trim()) deny("Describe the issue");
+  return {
+    ...b,
+    statusBeforeDispute: b.status,
+    status: "disputed",
+    autoApproveAt: undefined,
+    dispute: { by, reason: reason.trim(), at: new Date(now).toISOString() },
+  };
+}
+
+/** Orbitly support decision (demo button for now): refund the brand or release payment to the creator. */
+export function resolveDispute(b: Booking, outcome: "refund" | "release", now: number): Booking {
+  if (b.status !== "disputed" || !b.dispute) deny("No open issue on this booking");
+  if (outcome === "release") {
+    const done = approve({ ...b, status: "delivered" }, now);
+    return { ...done, dispute: { ...b.dispute!, resolution: "Released to creator", resolvedAt: new Date(now).toISOString() } };
+  }
+  return {
+    ...b,
+    status: "refunded",
+    payments: refundAll(b, "Refunded after support review", now),
+    dispute: { ...b.dispute!, resolution: "Refunded to brand", resolvedAt: new Date(now).toISOString() },
+    closedReason: "Refunded after review",
+  };
+}
+
+/** Time-based rules; call whenever bookings are read. */
+export function applyTimeRules(b: Booking, now: number): Booking {
+  return ensureHandshake(autoApproveIfDue(expireIfDue(b, now), now), now);
+}
+
+// ── chat safety ──────────────────────────────────────
+
+const PATTERNS: [RegExp, string][] = [
+  [/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email hidden]"],
+  [/\b[\w.-]{2,}@(?:ok\w+|ybl|ibl|axl|paytm|upi|apl|icici|sbi|hdfcbank|kotak|axisbank)\b/gi, "[UPI hidden]"],
+  [/(\+?91[\s-]?)?\b[6-9](?:[\s-]?\d){9}\b/g, "[number hidden]"],
+  [/\b(whats\s?app|wa\.me|telegram|t\.me|gpay|phonepe|paytm)\b/gi, "[off-app contact hidden]"],
+];
+
+/** Hides phone numbers, emails, UPI IDs and off-app contact hints in chat before a booking completes. */
+export function maskContactInfo(text: string) {
+  let masked = text;
+  for (const [re, label] of PATTERNS) masked = masked.replace(re, label);
+  return { text: masked, masked: masked !== text };
+}
