@@ -7,17 +7,6 @@ import { AccuracyChip } from "../../bookings/PreciseLocationSheet";
 import "./searchArea.css";
 
 const RADIUS_PRESETS = [1, 2, 3, 5, 10, 25];
-/** A saved point is trusted as "exact" when it is a fresh GPS fix this good, or a spot the user pinned. */
-const EXACT_ACCURACY_M = 60;
-const FRESH_MS = 10 * 60 * 1000;
-
-export const isExact = (loc: AppLocation | null) =>
-  Boolean(
-    loc &&
-      (loc.source === "manual" ||
-        (loc.source === "gps" && (loc.accuracy ?? Infinity) <= EXACT_ACCURACY_M && Date.now() - loc.updatedAt < FRESH_MS)),
-  );
-
 /** The square around the search circle, computed without needing the map to be laid out yet. */
 const areaBounds = (lat: number, lon: number, km: number) => L.latLng(lat, lon).toBounds(km * 2000);
 
@@ -66,9 +55,10 @@ export function SearchArea({
       .finally(() => setLocating(null));
   };
 
-  // Approximate point on open → go get the exact one.
+  // Always re-check GPS on open: the person may have moved since the last fix, and an old point (or an
+  // IP-based guess) can be kilometres off. Only a spot the user pinned by hand is kept as is.
   useEffect(() => {
-    if (!isExact(location)) locate();
+    if (location?.source !== "manual") locate();
     return () => cancelRef.current();
     // Only on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
