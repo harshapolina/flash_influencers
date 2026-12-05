@@ -175,6 +175,8 @@ export type ChatLine = {
   text: string;
   createdAt: string;
   mine: boolean;
+  kind?: "text" | "offer" | "deal";
+  meta?: { bookingId: string; offerId?: string; amount?: number; by?: "brand" | "creator" };
 };
 
 export type Booking = {
@@ -214,6 +216,15 @@ export type Booking = {
   handshake?: BookingHandshake;
   /** True while the creator hasn't accepted: `location` is only the area and `geo` is withheld. */
   locationHidden?: boolean;
+  /** Several creators asked at once: the first to accept gets it, the rest are closed as "filled". */
+  groupId?: string;
+  groupSize?: number;
+  /** Set on a group member closed because another creator accepted: that booking's id. */
+  filledBy?: string;
+  /** Creator's trip to the shoot spot, shared live with the brand. */
+  journey?: BookingJourney;
+  /** How the brand settles the balance at the end: through Orbitly (default) or paid to the creator directly. */
+  balanceMode?: "app" | "direct";
   delivery?: { at: string; link?: string; note?: string };
   deliveredAt?: string;
   autoApproveAt?: string;
@@ -238,7 +249,16 @@ export type BookingStatus =
   | "expired"
   | "cancelled"
   | "disputed"
-  | "refunded";
+  | "refunded"
+  | "filled";
+
+export type BookingJourney = {
+  startedAt: string;
+  last?: { lat: number; lon: number; accuracy: number; at: string };
+  distanceM?: number;
+  etaMin?: number;
+  arrivedAt?: string;
+};
 
 export type BookingHandshake = {
   phase: "start" | "end";
@@ -259,7 +279,7 @@ export type BookingOffer = {
 
 export type BookingPayment = {
   id: string;
-  kind: "token" | "topup" | "balance" | "refund" | "payout" | "cancellation_fee";
+  kind: "token" | "topup" | "balance" | "refund" | "payout" | "cancellation_fee" | "direct" | "commission_due";
   amount: number;
   label: string;
   at: string;
@@ -279,6 +299,10 @@ export type BookingMoney = {
   balanceDue: number;
   refunded: number;
   paidOut: number;
+  /** Balance the brand paid the creator outside Orbitly. */
+  direct: number;
+  /** Commission the creator owes Orbitly after a direct payment. */
+  commissionDue: number;
 };
 
 export type BookingQuote = {

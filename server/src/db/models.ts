@@ -137,6 +137,7 @@ const BookingSchema = new Schema(
         "cancelled",
         "disputed",
         "refunded",
+        "filled",
       ],
       default: "pending",
     },
@@ -176,6 +177,11 @@ const BookingSchema = new Schema(
     rating: Number,
     handshake: { type: Schema.Types.Mixed, default: undefined },
     locationArea: String,
+    groupId: { type: String, index: true },
+    groupSize: Number,
+    filledBy: String,
+    journey: { type: Schema.Types.Mixed, default: undefined },
+    balanceMode: String,
   },
   { versionKey: false },
 );
@@ -206,6 +212,8 @@ const ChatMessageSchema = new Schema(
     senderUserId: { type: String, required: true, index: true },
     text: { type: String, required: true },
     createdAt: { type: String, required: true },
+    kind: String,
+    meta: { type: Schema.Types.Mixed, default: undefined },
   },
   { versionKey: false },
 );

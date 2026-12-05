@@ -9,6 +9,7 @@ import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import type { Booking, BookingStatus } from "../../types";
 import { DemoCheckout } from "./DemoCheckout";
 import { isRemoteBooking, ShootPanel, ShootSpot } from "./ShootPanel";
+import { TripPanel } from "./TripPanel";
 import "./bookings.css";
 
 type Role = "brand" | "creator";
@@ -25,6 +26,7 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   cancelled: "Cancelled",
   disputed: "Under review",
   refunded: "Refunded",
+  filled: "Filled by another creator",
 };
 
 type Step = { key: string; label: string; done: (b: Booking) => boolean };
@@ -171,6 +173,7 @@ export function BookingDetailSheet({
       ) : (
         <NextCard tone="act" title={`Go to ${peer}'s location`} body="When you meet, swap start codes — the shoot starts once both match.">
           <ShootSpot booking={b} role="creator" />
+          <TripPanel booking={b} role="creator" onBooking={(nb) => { setB(nb); onChanged?.(nb); }} />
           {shoot}
         </NextCard>
       );
@@ -190,7 +193,15 @@ export function BookingDetailSheet({
     else if (b.status === "delivered")
       next = <NextCard tone="wait" title="Waiting for approval" body={`Auto-approves in ${hoursLeft(b.autoApproveAt)} if ${peer} doesn't respond — you'll be paid ${inr(m?.payout)}.`} />;
     else if (b.status === "completed")
-      next = <NextCard tone="done" title={`${inr(m?.payout)} paid to you`} body={`Fee ${inr(b.creatorFee)} minus ${Math.round((b.commissionRate ?? 0) * 100)}% Orbitly commission.`} />;
+      next =
+        b.balanceMode === "direct" ? (
+          <NextCard tone="done" title={`${inr(m?.direct)} received from ${peer} directly`}
+            body={(m?.commissionDue ?? 0) > 0
+              ? `Orbitly's commission wasn't covered by the token — ${inr(m?.commissionDue)} is due. Clear it in Earnings to keep accepting bookings.`
+              : `The rest of your ${inr(m?.payout)} payout was released from escrow.`} />
+        ) : (
+          <NextCard tone="done" title={`${inr(m?.payout)} paid to you`} body={`Fee ${inr(b.creatorFee)} minus ${Math.round((b.commissionRate ?? 0) * 100)}% Orbitly commission.`} />
+        );
   } else {
     if (b.status === "pending")
       next = theirOffer ? (
@@ -209,6 +220,7 @@ export function BookingDetailSheet({
     else if (b.status === "accepted")
       next = (
         <NextCard tone="act" title={`${peer} is booked`} body={remote ? "Swap start codes to begin." : `${peer} can see your location now. Swap start codes when you meet.`}>
+          <TripPanel booking={b} role="brand" onBooking={setB} />
           {shoot}
         </NextCard>
       );
@@ -239,7 +251,7 @@ export function BookingDetailSheet({
       );
     else if (b.status === "completed")
       next = (
-        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : `You paid ${inr(m?.paid)} in total${b.handshake?.phase === "end" ? " — balance charged when the shoot ended" : ""}.`}>
+        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : b.balanceMode === "direct" ? `${inr(m?.token)} token through Orbitly and ${inr(m?.direct)} paid to ${peer} directly.` : `You paid ${inr(m?.paid)} in total${b.handshake?.phase === "end" ? " — balance charged when the shoot ended" : ""}.`}>
           <div className="ob-stars" role="radiogroup" aria-label="Rate the creator">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" aria-label={`${n} stars`} className={(b.rating ?? 0) >= n ? "on" : ""}

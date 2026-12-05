@@ -12,6 +12,8 @@ import {
 import * as escrow from "../services/escrow.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { ensurePairThread } from "../services/threads.js";
+import { duesFor } from "../services/wallet.js";
+import { broadcastThreadMessage } from "../ws/chatHub.js";
 import { fail, ok } from "../utils/http.js";
 
 export const bookingsRouter = Router();
@@ -63,8 +65,13 @@ async function save(prev: Booking, next: Booking) {
 
 /** Runs 24h expiry / 72h auto-approve, persisting and notifying when something changed. */
 async function withTimeRules(b: Booking) {
-  const next = escrow.applyTimeRules(b, Date.now());
+  let next = escrow.applyTimeRules(b, Date.now());
   if (next === b) return b;
+  if (next.status === "expired" && b.groupId) {
+    // A group request: hand the token to a member that is still open instead of refunding it.
+    const handed = await handOffToken(b);
+    if (handed !== b) next = escrow.applyTimeRules(handed, Date.now());
+  }
   const saved = await save(b, next);
   if (saved.status === "expired") {
     await announce(saved, {
@@ -142,28 +149,185 @@ async function onCompleted(b: Booking, how: "approved" | "auto" | "shoot" = "app
   const m = escrow.moneyOf(b);
   const creator = await store.findCreator(b.creatorId);
   const creatorUserId = b.creatorUserId || creator?.userId;
+  const at = new Date().toISOString();
+  const pct = Math.round((b.commissionRate ?? 0) * 100);
   if (creatorUserId) {
-    await store.createTransaction({
-      id: nanoid(),
-      creatorUserId,
-      name: b.brandName || "Brand",
-      desc: `${b.deliverable} payout · ${Math.round((b.commissionRate ?? 0) * 100)}% commission`,
-      amount: `+₹${m.payout.toLocaleString("en-IN")}`,
-      status: "Paid",
-      createdAt: new Date().toISOString(),
-      campaignId: b.id,
-    });
+    const tx = (amount: string, desc: string, status: string) =>
+      store.createTransaction({ id: nanoid(), creatorUserId, name: b.brandName || "Brand", desc, amount, status, createdAt: at, campaignId: b.id });
+    if (m.direct > 0) {
+      await tx(`+₹${m.direct.toLocaleString("en-IN")}`, `${b.deliverable} · paid to you directly by the brand`, "Received directly");
+      const rest = m.paidOut;
+      if (rest > 0) await tx(`+₹${rest.toLocaleString("en-IN")}`, `${b.deliverable} · rest of payout from escrow`, "Paid");
+      if (m.commissionDue > 0)
+        await tx(`−₹${m.commissionDue.toLocaleString("en-IN")}`, `${b.deliverable} · ${pct}% commission due (paid directly)`, "Due");
+    } else {
+      await tx(`+₹${m.payout.toLocaleString("en-IN")}`, `${b.deliverable} payout · ${pct}% commission`, "Paid");
+    }
   }
+  const direct = m.direct > 0;
   await announce(b, {
     brand:
       how === "auto"
         ? `72 hours passed — content auto-approved and balance ${escrow.formatInr(m.balance)} charged.`
-        : how === "shoot"
-          ? `Shoot complete. ${escrow.formatInr(m.balance)} balance charged — booking closed.`
-          : `You approved ${b.deliverable}. Balance paid, booking complete.`,
-    creator: `${escrow.formatInr(m.payout)} released to you for ${b.deliverable}.`,
+        : direct
+          ? `Shoot complete. You paid ${escrow.formatInr(m.direct)} directly — booking closed.`
+          : how === "shoot"
+            ? `Shoot complete. ${escrow.formatInr(m.balance)} balance charged — booking closed.`
+            : `You approved ${b.deliverable}. Balance paid, booking complete.`,
+    creator: direct
+      ? m.commissionDue > 0
+        ? `Shoot complete. You received ${escrow.formatInr(m.direct)} directly — ${escrow.formatInr(m.commissionDue)} commission is due in Earnings.`
+        : `Shoot complete. You received ${escrow.formatInr(m.direct)} directly + ${escrow.formatInr(m.paidOut)} from escrow.`
+      : `${escrow.formatInr(m.payout)} released to you for ${b.deliverable}.`,
     work: { status: "Paid", progress: 100, bucket: "completed", needsAccept: false },
   });
+  await postToChat(b, b.creatorUserId || b.brandUserId, "deal", direct ? "Shoot complete · paid directly" : `Shoot complete · ${escrow.formatInr(m.payout)} paid to the creator`);
+}
+
+/** Puts a price card or a deal note into the booking's chat so both sides see it in the conversation. */
+async function postToChat(
+  b: Booking,
+  senderUserId: string,
+  kind: "offer" | "deal",
+  text: string,
+  meta: { offerId?: string; amount?: number; by?: Role } = {},
+) {
+  if (!b.threadId) return;
+  const message = await store.createChatMessage({
+    id: nanoid(),
+    threadId: b.threadId,
+    senderUserId,
+    text,
+    createdAt: new Date().toISOString(),
+    kind,
+    meta: { bookingId: b.id, ...meta },
+  });
+  broadcastThreadMessage(
+    b.threadId,
+    { id: message.id, senderUserId, text, createdAt: message.createdAt, kind, meta: message.meta },
+    { peerUserIds: [b.brandUserId, ...(b.creatorUserId ? [b.creatorUserId] : [])] },
+  );
+}
+
+async function groupSiblings(b: Booking) {
+  if (!b.groupId) return [] as Booking[];
+  const all = await store.listBookings({ brandUserId: b.brandUserId });
+  return all.filter((x) => x.groupId === b.groupId && x.id !== b.id);
+}
+
+/** If `b` holds a group request's token, moves it to the next open member. Returns `b` without it. */
+async function handOffToken(b: Booking) {
+  if (!b.groupId || escrow.heldInEscrow(b) <= 0) return b;
+  const next = (await groupSiblings(b)).find((x) => x.status === "pending");
+  if (!next) return b;
+  const [from, to] = escrow.moveToken(b, next, Date.now());
+  await save(next, to);
+  return from;
+}
+
+/** In a group request, pulls the shared token onto `b` before its deal is agreed. */
+async function claimGroupToken(b: Booking) {
+  if (!b.groupId || escrow.heldInEscrow(b) > 0) return b;
+  const holder = (await groupSiblings(b)).find((x) => escrow.heldInEscrow(x) > 0);
+  if (!holder) return b;
+  const [from, to] = escrow.moveToken(holder, b, Date.now());
+  await save(holder, from);
+  return save(b, to);
+}
+
+/**
+ * After a deal is agreed: in a group request the token moves to this booking and every other
+ * open member closes as "filled".
+ */
+async function afterDeal(saved: Booking) {
+  if (!saved.groupId) return saved;
+  const now = Date.now();
+  let winner = saved;
+  for (const other of await groupSiblings(saved)) {
+    let current = other;
+    if (escrow.heldInEscrow(current) > 0 && escrow.heldInEscrow(winner) <= 0) {
+      const [from, to] = escrow.moveToken(current, winner, now);
+      winner = await save(winner, to);
+      current = from;
+    }
+    const filled = escrow.fill(current, winner.id);
+    if (filled !== other || current !== other) {
+      const stored = await save(other, filled);
+      if (stored.status === "filled") {
+        await announce(stored, {
+          brand: `${winner.creatorName || "Another creator"} accepted first — this request is closed.`,
+          creator: `${stored.brandName || "The brand"} booked another creator for this request.`,
+          work: { status: "Filled by another creator", progress: 100, bucket: "completed", needsAccept: false },
+        });
+      }
+    }
+  }
+  if (escrow.heldInEscrow(winner) <= 0 && winner.status === "accepted") winner = await save(winner, escrow.trueUpToken(winner, now));
+  return winner;
+}
+
+/** Creator accepts a booking — the one path every accept button goes through. */
+export async function creatorAccept(booking: Booking, creatorUserId: string) {
+  const dues = await duesFor(creatorUserId);
+  if (dues > 0) throw new escrow.EscrowError(`Clear your ${escrow.formatInr(dues)} commission due in Earnings before accepting new bookings.`);
+  const now = Date.now();
+  if (booking.status !== "pending") throw new escrow.EscrowError("Booking already reviewed");
+  booking = await claimGroupToken(booking);
+  const next = escrow.accept(booking, now);
+  const { threadId } = await ensurePairThread({
+    brandUserId: booking.brandUserId,
+    brandName: booking.brandName || "Brand",
+    creatorId: booking.creatorId,
+    creatorUserId,
+    campaign: booking.deliverable,
+    bookingId: booking.id,
+  });
+  let saved = await save(booking, { ...next, threadId, creatorUserId });
+  saved = await afterDeal(saved);
+  const workId = `book-${booking.id}`;
+  const existing = (await store.listWorkItems(creatorUserId)).find((item) => item.campaignId === booking.id || item.id === workId);
+  if (!existing) {
+    await store.createWorkItem({
+      id: workId,
+      creatorUserId,
+      brand: booking.brandName || "Brand",
+      title: `${booking.deliverable} · ${booking.bookingType === "instant" ? "Instant" : "Scheduled"}`,
+      status: "Confirmed",
+      progress: 35,
+      color: "#d7f28f",
+      due: booking.date,
+      bucket: "active",
+      campaignId: booking.id,
+      bookingId: booking.id,
+      brandUserId: booking.brandUserId,
+      threadId,
+    });
+  }
+  const typeLabel = booking.bookingType === "instant" ? "instant" : "scheduled";
+  const price = escrow.formatInr(saved.creatorFee ?? saved.price);
+  await announce(saved, {
+    brand: `${booking.creatorName || "Creator"} accepted your ${typeLabel} booking at ${price}.`,
+    creator: `You accepted ${booking.brandName || "Brand"}'s ${typeLabel} booking. Shoot spot: ${saved.location}.`,
+    work: { status: "Confirmed", progress: 35, bucket: "active", threadId, needsAccept: false, location: saved.location, pay: escrow.formatInr(escrow.moneyOf(saved).payout) },
+  });
+  await postToChat(saved, creatorUserId, "deal", `Deal confirmed at ${price}`, { amount: saved.creatorFee });
+  return saved;
+}
+
+async function creatorDecline(booking: Booking, creatorUserId: string) {
+  const handed = await handOffToken(booking);
+  const saved = await save(booking, { ...escrow.decline(handed, Date.now()), creatorUserId });
+  const m = escrow.moneyOf(saved);
+  const others = (await groupSiblings(saved)).filter((x) => x.status === "pending").length;
+  await announce(saved, {
+    brand:
+      others > 0
+        ? `${booking.creatorName || "Creator"} declined. ${others} other creator${others === 1 ? " is" : "s are"} still considering your request.`
+        : `${booking.creatorName || "Creator"} declined. Your ${escrow.formatInr(m.refunded)} token is refunded.`,
+    creator: `You declined ${booking.brandName || "Brand"}'s booking.`,
+    work: { status: "Declined", progress: 100, bucket: "completed", needsAccept: false },
+  });
+  return saved;
 }
 
 bookingsRouter.get("/", async (req: AuthedRequest, res) => {
@@ -210,13 +374,15 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
     const body = z
       .object({
         creatorId: z.number().int().positive(),
+        /** Extra creators to send the same request to — the first to accept gets it. */
+        creatorIds: z.array(z.number().int().positive()).max(5).optional().default([]),
         deliverable: z.string().min(2),
         price: z.number().positive().optional(),
         date: z.string().min(2),
-        time: z.string().min(1).optional(),
+        time: z.string().regex(/^\d{2}:\d{2}$/, "Pick a time like 14:30").optional(),
         location: z.string().min(2),
         bookingType: z.enum(["instant", "scheduled"]).default("scheduled"),
-        brief: z.string().max(500).optional(),
+        brief: z.string().max(1000).optional(),
         multiplier: z.number().positive().optional().default(1),
         offerAmount: z.number().positive().optional(),
         geo: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).optional(),
@@ -224,112 +390,138 @@ bookingsRouter.post("/", async (req: AuthedRequest, res) => {
       })
       .parse(req.body);
 
-    const creator = await store.findCreator(body.creatorId);
-    if (!creator) return fail(res, new Error("Creator not found"), 404);
-    const existingBookings = await store.listBookings({ creatorId: creator.id });
-
+    const targets = [...new Set([body.creatorId, ...body.creatorIds])];
     const bookingDate = parseBookingDate(body.date, body.bookingType);
     const dateIso = toIsoDate(bookingDate);
     const dateLabel = formatBookingLabel(bookingDate);
-
-    try {
-      validateAgainstAvailability(body.bookingType, dateIso, creator, existingBookings);
-    } catch (error) {
-      return fail(res, error, 400);
-    }
-
     const now = Date.now();
-    const listPrice = Math.round(creator.priceValue * (body.multiplier || 1));
-    const money = escrow.newBookingMoney({
-      listPrice,
-      offerAmount: body.offerAmount ?? null,
-      completedTogether: await completedTogether(req.user!.id, creator.id),
-      now,
-      bookingType: body.bookingType,
-    });
     const typeLabel = body.bookingType === "instant" ? "Instant" : "Scheduled";
     const offerText = body.offerAmount ? ` · offer ${escrow.formatInr(body.offerAmount)}` : "";
-    const { threadId } = await ensurePairThread({
-      brandUserId: req.user!.id,
-      brandName: req.user!.name,
-      brandImage: req.user!.avatarUrl || "",
-      creatorId: body.creatorId,
-      campaign: body.deliverable,
-      seedPreview: `${typeLabel} booking request for ${body.deliverable}.`,
-    });
+    const groupId = targets.length > 1 ? `GRP-${nanoid(6).toUpperCase()}` : undefined;
+    const created: Booking[] = [];
+    const skipped: string[] = [];
 
-    const booking: Booking = {
-      id: `ORB-${nanoid(5).toUpperCase()}`,
-      brandUserId: req.user!.id,
-      creatorId: body.creatorId,
-      creatorUserId: creator.userId,
-      deliverable: body.deliverable,
-      date: dateIso,
-      time: body.time,
-      location: body.location,
-      locationArea: escrow.areaOf(body.location),
-      geo: body.geo,
-      bookingType: body.bookingType,
-      brief: body.brief?.trim() || undefined,
-      status: "pending",
-      brandName: req.user!.name,
-      creatorName: creator.name,
-      threadId,
-      createdAt: new Date(now).toISOString(),
-      ...money,
-    };
-
-    await store.createBooking(booking);
-    const m = escrow.moneyOf(booking);
-
-    const brandInbox = await store.findMessageByThread(req.user!.id, threadId);
-    if (brandInbox) {
-      await store.updateMessage(brandInbox.id, {
-        preview: `${typeLabel} request sent${offerText}. ${escrow.formatInr(m.token)} token held safely until the work is done.`,
+    for (const creatorId of targets) {
+      const isLead = created.length === 0;
+      const creator = await store.findCreator(creatorId);
+      if (!creator) {
+        if (creatorId === body.creatorId) return fail(res, new Error("Creator not found"), 404);
+        continue;
+      }
+      let money;
+      try {
+        validateAgainstAvailability(body.bookingType, dateIso, creator, await store.listBookings({ creatorId: creator.id }));
+        money = escrow.newBookingMoney({
+          listPrice: Math.round(creator.priceValue * (body.multiplier || 1)),
+          offerAmount: body.offerAmount ?? null,
+          completedTogether: await completedTogether(req.user!.id, creator.id),
+          now,
+          bookingType: body.bookingType,
+        });
+      } catch (error) {
+        // The main creator must be bookable; extra creators who aren't are skipped.
+        if (creatorId === body.creatorId) return sendError(res, error);
+        skipped.push(creator.name);
+        continue;
+      }
+      const { threadId } = await ensurePairThread({
+        brandUserId: req.user!.id,
+        brandName: req.user!.name,
+        brandImage: req.user!.avatarUrl || "",
+        creatorId: creator.id,
         campaign: body.deliverable,
-        time: "now",
-        unread: 0,
-        bookingId: booking.id,
-        category: "campaigns",
+        seedPreview: `${typeLabel} booking request for ${body.deliverable}.`,
       });
-    }
+      const booking: Booking = {
+        id: `ORB-${nanoid(5).toUpperCase()}`,
+        brandUserId: req.user!.id,
+        creatorId: creator.id,
+        creatorUserId: creator.userId,
+        deliverable: body.deliverable,
+        date: dateIso,
+        time: body.time,
+        location: body.location,
+        locationArea: escrow.areaOf(body.location),
+        geo: body.geo,
+        bookingType: body.bookingType,
+        brief: body.brief?.trim() || undefined,
+        status: "pending",
+        brandName: req.user!.name,
+        creatorName: creator.name,
+        threadId,
+        createdAt: new Date(now).toISOString(),
+        ...money,
+        // One token per request: the first booking holds it, the others carry none until they win.
+        payments: isLead ? money.payments : [],
+        ...(groupId ? { groupId, groupSize: targets.length } : {}),
+      };
+      await store.createBooking(booking);
+      created.push(booking);
+      const m = escrow.moneyOf(booking);
+      const when = `${dateLabel}${body.time ? ` · ${body.time}` : ""}`;
 
-    if (creator.userId) {
-      const creatorInbox = await store.findMessageByThread(creator.userId, threadId);
-      if (creatorInbox) {
-        await store.updateMessage(creatorInbox.id, {
-          preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${dateLabel}${body.time ? ` · ${body.time}` : ""}${offerText}. Token secured.`,
-          campaign: `${req.user!.name} · ${body.deliverable}`,
+      const brandInbox = await store.findMessageByThread(req.user!.id, threadId);
+      if (brandInbox) {
+        await store.updateMessage(brandInbox.id, {
+          preview: `${typeLabel} request sent for ${when}${offerText}. Token held safely until the work is done.`,
+          campaign: body.deliverable,
           time: "now",
-          unread: 1,
+          unread: 0,
           bookingId: booking.id,
           category: "campaigns",
         });
       }
-
-      await store.createWorkItem({
-        id: `book-${booking.id}`,
-        creatorUserId: creator.userId,
-        brand: req.user!.name,
-        title: `${body.deliverable} · ${typeLabel}`,
-        status: body.offerAmount ? "Offer received" : "Booking request",
-        progress: 10,
-        color: body.bookingType === "instant" ? "#ffe08a" : "#d7f28f",
-        due: dateIso,
-        bucket: "applications",
-        campaignId: booking.id,
-        bookingId: booking.id,
-        brandUserId: req.user!.id,
-        threadId,
-        mode: body.bookingType === "instant" ? "instant" : "schedule",
-        needsAccept: true,
-        pay: escrow.formatInr(m.payout),
-        location: escrow.areaOf(body.location),
-        brief: body.brief,
-      });
+      if (creator.userId) {
+        const creatorInbox = await store.findMessageByThread(creator.userId, threadId);
+        if (creatorInbox) {
+          await store.updateMessage(creatorInbox.id, {
+            preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${when}${offerText}. Token secured.`,
+            campaign: `${req.user!.name} · ${body.deliverable}`,
+            time: "now",
+            unread: 1,
+            bookingId: booking.id,
+            category: "campaigns",
+          });
+        }
+        await store.createWorkItem({
+          id: `book-${booking.id}`,
+          creatorUserId: creator.userId,
+          brand: req.user!.name,
+          title: `${body.deliverable} · ${typeLabel}`,
+          status: body.offerAmount ? "Offer received" : "Booking request",
+          progress: 10,
+          color: body.bookingType === "instant" ? "#ffe08a" : "#d7f28f",
+          due: dateIso,
+          bucket: "applications",
+          campaignId: booking.id,
+          bookingId: booking.id,
+          brandUserId: req.user!.id,
+          threadId,
+          mode: body.bookingType === "instant" ? "instant" : "schedule",
+          needsAccept: true,
+          pay: escrow.formatInr(m.payout),
+          location: escrow.areaOf(body.location),
+          brief: body.brief,
+        });
+      }
+      await postToChat(
+        booking,
+        req.user!.id,
+        "offer",
+        `${req.user!.name} requested ${body.deliverable} for ${when}`,
+        { amount: booking.creatorFee, by: "brand", offerId: booking.offers?.[0]?.id },
+      );
     }
 
-    return ok(res, { booking: present(booking, req.user!.role) }, 201);
+    return ok(
+      res,
+      {
+        booking: present(created[0], req.user!.role),
+        bookings: created.map((b) => present(b, req.user!.role)),
+        skipped,
+      },
+      201,
+    );
   } catch (error) {
     return sendError(res, error);
   }
@@ -375,17 +567,42 @@ bookingsRouter.post("/:id/offer", async (req: AuthedRequest, res) => {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     const saved = await save(a.booking, escrow.makeOffer(a.booking, a.role, body.amount, body.note, Date.now()));
+    const offer = saved.offers?.find((o) => o.status === "open");
     const who = a.role === "brand" ? saved.brandName || "Brand" : saved.creatorName || "Creator";
     const amount = escrow.formatInr(body.amount);
+    const changing = saved.status === "accepted";
+    await postToChat(
+      saved,
+      req.user!.id,
+      "offer",
+      `${who} ${changing ? "proposed a new price" : a.role === "brand" ? "offered" : "countered with"} ${amount}${body.note ? ` — ${body.note.trim()}` : ""}`,
+      { offerId: offer?.id, amount: Math.round(body.amount), by: a.role },
+    );
     await announce(
       saved,
       {
-        brand: a.role === "brand" ? `You offered ${amount}.` : `${who} countered with ${amount}.`,
-        creator: a.role === "creator" ? `You countered with ${amount}.` : `${who} offered ${amount}.`,
-        work: { status: a.role === "creator" ? "Counter sent" : "Offer received" },
+        brand: a.role === "brand" ? `You offered ${amount}.` : `${who} ${changing ? "proposed" : "countered with"} ${amount}.`,
+        creator: a.role === "creator" ? `You proposed ${amount}.` : `${who} offered ${amount}.`,
+        work: changing ? {} : { status: a.role === "creator" ? "Counter sent" : "Offer received" },
       },
       a.role === "brand" ? "creator" : "brand",
     );
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+bookingsRouter.post("/:id/offer/withdraw", async (req: AuthedRequest, res) => {
+  try {
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const offer = a.booking.offers?.find((o) => o.status === "open");
+    const saved = await save(a.booking, escrow.withdrawOffer(a.booking, a.role));
+    await postToChat(saved, req.user!.id, "deal", `Offer of ${escrow.formatInr(offer?.amount ?? 0)} withdrawn`, {
+      offerId: offer?.id,
+      by: a.role,
+    });
     return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
@@ -396,21 +613,114 @@ bookingsRouter.post("/:id/offer/accept", async (req: AuthedRequest, res) => {
   try {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
-    const next = escrow.acceptOffer(a.booking, a.role, Date.now());
-    const saved = await save(a.booking, a.role === "creator" ? { ...next, creatorUserId: req.user!.id } : next);
+    const before = a.booking;
+    const wasPending = before.status === "pending";
+    if (wasPending && a.role === "creator") {
+      // The creator taking the brand's offer is the same as accepting the booking.
+      const saved = await creatorAccept(before, req.user!.id);
+      return ok(res, { booking: present(saved, req.user!.role) });
+    }
+    if (wasPending && before.creatorUserId) {
+      const dues = await duesFor(before.creatorUserId);
+      if (dues > 0) return fail(res, new Error("This creator can't take new bookings right now. Try another creator."), 409);
+    }
+    const claimed = wasPending ? await claimGroupToken(before) : before;
+    const next = escrow.acceptOffer(claimed, a.role, Date.now());
+    let saved = await save(claimed, a.role === "creator" ? { ...next, creatorUserId: req.user!.id } : next);
+    if (wasPending) saved = await afterDeal(saved);
     const price = escrow.formatInr(saved.creatorFee ?? saved.price);
+    const payout = escrow.formatInr(escrow.moneyOf(saved).payout);
     await announce(saved, {
-      brand: `Deal agreed at ${price}. Booking confirmed.`,
-      creator: `Deal agreed at ${price}. You're booked.`,
-      work: {
-        status: "Confirmed",
-        progress: 35,
-        bucket: "active",
-        needsAccept: false,
-        pay: escrow.formatInr(escrow.moneyOf(saved).payout),
-        location: saved.location,
-      },
+      brand: wasPending ? `Deal agreed at ${price}. Booking confirmed.` : `Price updated to ${price}.`,
+      creator: wasPending ? `Deal agreed at ${price}. You're booked.` : `Price updated to ${price} — your payout is now ${payout}.`,
+      work: wasPending
+        ? { status: "Confirmed", progress: 35, bucket: "active", needsAccept: false, pay: payout, location: saved.location }
+        : { pay: payout },
     });
+    await postToChat(saved, req.user!.id, "deal", wasPending ? `Deal confirmed at ${price}` : `Price updated to ${price}`, {
+      amount: saved.creatorFee,
+      by: a.role,
+    });
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+// ── trip to the shoot spot ───────────────────────────
+
+bookingsRouter.post("/:id/journey/start", async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const first = !a.booking.journey?.startedAt;
+    const saved = await save(a.booking, escrow.startJourney(a.booking, Date.now()));
+    if (first) {
+      await announce(
+        saved,
+        {
+          brand: `${saved.creatorName || "The creator"} is on the way. Track them live in the booking.`,
+          creator: "Trip started — the brand can see you on the map.",
+          work: { status: "On the way", progress: 45 },
+        },
+        "brand",
+      );
+    }
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+bookingsRouter.post("/:id/journey/ping", async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z
+      .object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100000) })
+      .parse(req.body);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const arrivedBefore = Boolean(a.booking.journey?.arrivedAt);
+    const saved = await save(a.booking, escrow.pingJourney(a.booking, body, Date.now()));
+    if (!arrivedBefore && saved.journey?.arrivedAt) {
+      await announce(
+        saved,
+        {
+          brand: `${saved.creatorName || "The creator"} has arrived. Swap start codes to begin.`,
+          creator: "You've arrived. Swap start codes with the brand.",
+          work: { status: "Arrived", progress: 50 },
+        },
+        "brand",
+      );
+    }
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+// ── how the balance is paid ──────────────────────────
+
+bookingsRouter.post("/:id/balance-mode", async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
+    const body = z.object({ mode: z.enum(["app", "direct"]) }).parse(req.body);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const saved = await save(a.booking, escrow.setBalanceMode(a.booking, body.mode));
+    if (a.booking.balanceMode !== body.mode) {
+      const balance = escrow.formatInr(escrow.moneyOf(saved).balance);
+      await postToChat(
+        saved,
+        req.user!.id,
+        "deal",
+        body.mode === "direct"
+          ? `${saved.brandName || "The brand"} will pay the ${balance} balance to ${(saved.creatorName || "the creator").split(" ")[0]} directly`
+          : `The ${balance} balance will be charged through the app`,
+        { by: "brand" },
+      );
+    }
     return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);
@@ -672,58 +982,8 @@ bookingsRouter.patch("/:id", async (req: AuthedRequest, res) => {
       return ok(res, { booking: present(saved, req.user!.role) });
     }
 
-    const next = body.status === "accepted" ? escrow.accept(booking, now) : escrow.decline(booking, now);
-    const typeLabel = booking.bookingType === "instant" ? "instant" : "scheduled";
-    const { threadId } = await ensurePairThread({
-      brandUserId: booking.brandUserId,
-      brandName: booking.brandName || "Brand",
-      creatorId: booking.creatorId,
-      creatorUserId: req.user!.id,
-      campaign: booking.deliverable,
-      bookingId: booking.id,
-    });
-    const saved = await save(booking, { ...next, threadId, creatorUserId: req.user!.id });
-
-    if (body.status === "accepted") {
-      const workId = `book-${booking.id}`;
-      const existing = (await store.listWorkItems(req.user!.id)).find(
-        (item) => item.campaignId === booking.id || item.id === workId,
-      );
-      if (!existing) {
-        await store.createWorkItem({
-          id: workId,
-          creatorUserId: req.user!.id,
-          brand: booking.brandName || "Brand",
-          title: `${booking.deliverable} · ${booking.bookingType === "instant" ? "Instant" : "Scheduled"}`,
-          status: "Confirmed",
-          progress: 35,
-          color: "#d7f28f",
-          due: booking.date,
-          bucket: "active",
-          campaignId: booking.id,
-          bookingId: booking.id,
-          brandUserId: booking.brandUserId,
-          threadId,
-        });
-      }
-    }
-
-    const m = escrow.moneyOf(saved);
-    await announce(saved, {
-      brand:
-        body.status === "accepted"
-          ? `${booking.creatorName || "Creator"} accepted your ${typeLabel} booking for ${booking.deliverable}.`
-          : `${booking.creatorName || "Creator"} declined. Your ${escrow.formatInr(m.refunded)} token is refunded.`,
-      creator:
-        body.status === "accepted"
-          ? `You accepted ${booking.brandName || "Brand"}'s ${typeLabel} booking. Shoot spot: ${saved.location}.`
-          : `You declined ${booking.brandName || "Brand"}'s ${typeLabel} booking.`,
-      work:
-        body.status === "accepted"
-          ? { status: "Confirmed", progress: 35, bucket: "active", threadId, needsAccept: false, location: saved.location }
-          : { status: "Declined", progress: 100, bucket: "completed", threadId, needsAccept: false },
-    });
-
+    const saved =
+      body.status === "accepted" ? await creatorAccept(booking, req.user!.id) : await creatorDecline(booking, req.user!.id);
     return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);

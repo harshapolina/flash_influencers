@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
+import { DemoCheckout } from "../bookings/DemoCheckout";
+import "../bookings/bookings.css";
 
 const CURRENT_YEAR = String(new Date().getFullYear());
 
@@ -74,7 +76,8 @@ function buildChart(txs: any[], period: string) {
 }
 
 function formatMoney(value: number) {
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+  const n = Math.round(value);
+  return `${n < 0 ? "−" : ""}₹${Math.abs(n).toLocaleString("en-IN")}`;
 }
 
 function formatTxDate(value?: string) {
@@ -224,6 +227,8 @@ export function CreatorEarningsScreen({
 
   const available = data?.available ?? 0;
   const withdrawn = Boolean(data?.withdrawn);
+  const dues = Number(data?.dues ?? 0);
+  const [settling, setSettling] = useState(false);
   const allTxs: any[] = data?.transactions ?? [];
 
   const periods = useMemo(() => {
@@ -314,6 +319,18 @@ export function CreatorEarningsScreen({
     }
   };
 
+  const settle = async (method: "upi" | "card" | "netbanking") => {
+    try {
+      const { cleared } = await api.settleDues(method);
+      setNotice(`${formatMoney(cleared)} cleared. You can accept new bookings again.`);
+      load({ keepNotice: true });
+    } catch {
+      setNotice("Couldn’t clear your dues. Try again.");
+    } finally {
+      setSettling(false);
+    }
+  };
+
   const txs = allTxs.filter((tx: { createdAt?: string }) => {
     if (period === "All time") return true;
     if (!tx.createdAt) return false;
@@ -342,19 +359,41 @@ export function CreatorEarningsScreen({
           <h1>Earnings</h1>
         </div>
       </header>
-      <section className="earnings-balance">
-        <span>AVAILABLE TO WITHDRAW</span>
+      <section className={`earnings-balance ${dues > 0 ? "in-minus" : ""}`}>
+        <span>{dues > 0 ? "MINUS BALANCE · COMMISSION DUE" : "AVAILABLE TO WITHDRAW"}</span>
         <strong>{formatMoney(Number(available))}</strong>
         <p>
           <b>{formatMoney(data?.earnedThisMonth ?? 0)}</b> earned this month · {period}
         </p>
-        <button type="button" onClick={() => void withdraw()} disabled={busy || withdrawn || available <= 0}>
-          {withdrawn ? "Withdrawal requested" : busy ? "Processing…" : "Withdraw now"}
-          <Icon name="arrow" size={15} />
-        </button>
+        {dues > 0 ? (
+          <button type="button" onClick={() => setSettling(true)}>
+            Clear {formatMoney(dues)} dues
+            <Icon name="arrow" size={15} />
+          </button>
+        ) : (
+          <button type="button" onClick={() => void withdraw()} disabled={busy || withdrawn || available <= 0}>
+            {withdrawn ? "Withdrawal requested" : busy ? "Processing…" : "Withdraw now"}
+            <Icon name="arrow" size={15} />
+          </button>
+        )}
         <div className="earnings-orb eo-one" />
         <div className="earnings-orb eo-two" />
       </section>
+      {dues > 0 && (
+        <p className="ob-paymode-note earnings-dues-note">
+          <Icon name="shield" size={12} /> A brand paid you directly, so Orbitly's commission wasn't covered. Clear the {formatMoney(dues)} to
+          accept new bookings — it's taken from your next payout otherwise.
+        </p>
+      )}
+      {settling && (
+        <DemoCheckout
+          amount={dues}
+          title="Clear commission dues"
+          subtitle="Brings your wallet back to zero so you can accept bookings again."
+          onCancel={() => setSettling(false)}
+          onPaid={settle}
+        />
+      )}
       {notice && (
         <p className={`work-inline-notice ${/Couldn|fail/i.test(notice) ? "is-error" : ""}`}>
           {notice}

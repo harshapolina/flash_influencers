@@ -7,6 +7,7 @@ import { toIstIsoDate } from "../../lib/istDate";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
 import { ShootPanel, ShootSpot } from "../bookings/ShootPanel";
+import { TripPanel } from "../bookings/TripPanel";
 import "../bookings/bookings.css";
 import type { Booking } from "../../types";
 
@@ -52,7 +53,7 @@ export function InstantBookingPopup({
       const open = current.current;
       // Stay on the booking we're showing until it closes or is dismissed.
       const same = open && list.find((b) => b.id === open.id);
-      if (same && !["rejected", "declined", "expired", "cancelled", "refunded"].includes(same.status)) {
+      if (same && !["rejected", "declined", "expired", "cancelled", "refunded", "filled"].includes(same.status)) {
         setBooking(same);
         return;
       }
@@ -231,6 +232,7 @@ export function InstantBookingPopup({
             {progress}
 
             {!done && <ShootSpot booking={booking} role="creator" />}
+            <TripPanel booking={booking} role="creator" onBooking={setBooking} />
             <ShootPanel bookingId={booking.id} booking={booking} role="creator" onBooking={setBooking} />
 
             <div className="ibp-shoot-actions">

@@ -247,6 +247,7 @@ export const api = {
     }),
   createBooking: (body: {
     creatorId: number;
+    creatorIds?: number[];
     deliverable: string;
     price?: number;
     date: string;
@@ -260,7 +261,7 @@ export const api = {
     geo?: { lat: number; lon: number };
     paymentMethod?: "upi" | "card" | "netbanking";
   }) =>
-    request<{ booking: import("../types").Booking }>("/bookings", {
+    request<{ booking: import("../types").Booking; bookings?: import("../types").Booking[]; skipped?: string[] }>("/bookings", {
       method: "POST",
       body: JSON.stringify(body),
     }),
@@ -272,7 +273,14 @@ export const api = {
     ),
   bookingAction: (
     id: string,
-    action: "offer" | "offer/accept" | "check-in" | "deliver" | "revision" | "approve" | "rate" | "cancel" | "dispute" | "resolve",
+    action:
+      | "offer"
+      | "offer/accept"
+      | "offer/withdraw"
+      | "journey/start"
+      | "journey/ping"
+      | "balance-mode"
+      | "check-in" | "deliver" | "revision" | "approve" | "rate" | "cancel" | "dispute" | "resolve",
     body: Record<string, unknown> = {},
   ) =>
     request<{ booking: import("../types").Booking }>(`/bookings/${id}/${action}`, {
@@ -349,6 +357,8 @@ export const api = {
       body: JSON.stringify({ text }),
     }),
   earnings: () => request<any>("/earnings"),
+  settleDues: (paymentMethod: "upi" | "card" | "netbanking") =>
+    request<{ ok: boolean; cleared: number }>("/earnings/settle", { method: "POST", body: JSON.stringify({ paymentMethod }) }),
   withdraw: () => request<{ ok: boolean; available: number }>("/earnings/withdraw", { method: "POST" }),
   searchPlaces: (q: string) =>
     request<{ places: PlaceResult[] }>(`/places?q=${encodeURIComponent(q)}`),

@@ -17,7 +17,14 @@ import { socialRouter } from "./routes/social.js";
 import { attachChatHub } from "./ws/chatHub.js";
 
 const app = express();
-app.use(cors({ origin: true, credentials: true }));
+app.use(
+  cors({
+    // In development any origin may call the API; in production only the allowlist (and native app shells,
+    // which send no Origin header) can.
+    origin: (origin, done) => done(null, config.isDev || !origin || config.corsOrigins.includes(origin)),
+    credentials: true,
+  }),
+);
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {

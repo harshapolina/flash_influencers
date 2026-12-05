@@ -4,6 +4,7 @@ import { z } from "zod";
 import { store } from "../db/store.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok } from "../utils/http.js";
+import { creatorAccept } from "./bookings.js";
 
 export const campaignsRouter = Router();
 
@@ -192,23 +193,17 @@ campaignsRouter.post("/:id/apply", async (req: AuthedRequest, res) => {
     if (campaign.bookingId) {
       const booking = await store.findBooking(campaign.bookingId);
       if (!booking) return fail(res, new Error("Booking not found"), 404);
+      const linked = await store.findCreatorByUserId(req.user!.id);
+      if (!linked || linked.id !== booking.creatorId) return fail(res, new Error("Not your booking"), 403);
       if (booking.status === "pending") {
-        await store.updateBooking(booking.id, { status: "accepted" });
+        // Same path as every other accept: dues check, escrow rules, group requests, chat note.
+        await creatorAccept(booking, req.user!.id);
         const work = await store.findWorkByBooking(booking.id);
         if (work) {
           await store.updateWorkItem(work.id, {
             needsAccept: false,
             status: "Confirmed — ready to create",
             progress: Math.max(work.progress, 20),
-          });
-        }
-        if (booking.threadId) {
-          await store.createChatMessage({
-            id: nanoid(),
-            threadId: booking.threadId,
-            senderUserId: req.user!.id,
-            text: "I'm in — happy to work on this. Let's discuss the brief.",
-            createdAt: new Date().toISOString(),
           });
         }
       }
@@ -343,7 +338,12 @@ campaignsRouter.post("/work/:id/accept", async (req: AuthedRequest, res) => {
       return fail(res, new Error("Work item not found"), 404);
     }
     if (work.bookingId) {
-      await store.updateBooking(work.bookingId, { status: "accepted" });
+      const booking = await store.findBooking(work.bookingId);
+      if (!booking) return fail(res, new Error("Booking not found"), 404);
+      if (booking.status === "pending") await creatorAccept(booking, req.user!.id);
+      else if (booking.status !== "accepted" && booking.status !== "in_progress") {
+        return fail(res, new Error("This booking is no longer open"), 409);
+      }
     }
     const updated = await store.updateWorkItem(work.id, {
       needsAccept: false,

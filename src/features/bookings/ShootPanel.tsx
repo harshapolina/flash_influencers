@@ -135,14 +135,24 @@ export function ShootPanel({
           <div>
             <small>SHOOT COMPLETE</small>
             <strong>
-              {role === "brand"
-                ? `${formatInr(m?.balance ?? 0)} balance charged`
-                : `${formatInr(m?.payout ?? 0)} released to you`}
+              {b.balanceMode === "direct"
+                ? role === "brand"
+                  ? `${formatInr(m?.direct ?? 0)} paid directly`
+                  : `${formatInr(m?.direct ?? 0)} received directly`
+                : role === "brand"
+                  ? `${formatInr(m?.balance ?? 0)} balance charged`
+                  : `${formatInr(m?.payout ?? 0)} released to you`}
             </strong>
           </div>
         </div>
         <p className="ob-hs-sub">
-          {role === "brand"
+          {b.balanceMode === "direct"
+            ? role === "brand"
+              ? `Token ${formatInr(m?.token ?? 0)} through Orbitly, balance paid to ${peer} yourself.`
+              : (m?.commissionDue ?? 0) > 0
+                ? `${formatInr(m?.commissionDue ?? 0)} commission is due to Orbitly — clear it in Earnings.`
+                : `The rest of your payout was released from escrow.`
+            : role === "brand"
             ? `Total ${formatInr(m?.paid ?? 0)} paid to Orbitly. ${peer} receives their fee minus commission.`
             : `Fee ${formatInr(b.creatorFee ?? 0)} minus ${Math.round((b.commissionRate ?? 0) * 100)}% commission. It shows in Earnings.`}
         </p>
@@ -262,12 +272,70 @@ export function ShootPanel({
       <p className="ob-hs-sub">
         {isEnd
           ? role === "brand"
-            ? `When the shoot is done, swap codes with ${peer}. The ${formatInr(m?.balanceDue ?? 0)} balance is charged when both match.`
-            : `When the shoot is done, swap codes with ${peer}. Your ${formatInr(m?.payout ?? 0)} payout is released when both match.`
+            ? b.balanceMode === "direct"
+              ? `When the shoot is done, pay ${peer} ${formatInr(m?.balanceDue ?? 0)} directly and swap codes to close it.`
+              : `When the shoot is done, swap codes with ${peer}. The ${formatInr(m?.balanceDue ?? 0)} balance is charged when both match.`
+            : b.balanceMode === "direct"
+              ? `${b.brandName || "The brand"} will pay you ${formatInr(m?.balanceDue ?? 0)} directly. Swap codes once you've received it.`
+              : `When the shoot is done, swap codes with ${peer}. Your ${formatInr(m?.payout ?? 0)} payout is released when both match.`
           : `Meet ${peer} in person and swap codes. The shoot starts when both codes match.`}
       </p>
+      {isEnd && <BalanceMode booking={b} role={role} onBooking={update} />}
       <ol className="ob-hs-steps">{role === "creator" ? [mine, theirs] : [theirs, mine]}</ol>
       {error && h.iEntered && <p className="booking-error">{error}</p>}
     </section>
+  );
+}
+
+/**
+ * How the brand settles the balance: through Orbitly (charged when the end codes match), or paid to the
+ * creator directly. Direct payment means Orbitly keeps its fees from the token; if that doesn't cover the
+ * commission, the creator's wallet goes into minus until they clear it.
+ */
+function BalanceMode({ booking: b, role, onBooking }: { booking: Booking; role: Role; onBooking: (b: Booking) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const mode = b.balanceMode ?? "app";
+  const balance = b.money?.balanceDue ?? 0;
+  if (balance <= 0) return null;
+  const set = async (next: "app" | "direct") => {
+    if (next === mode) return;
+    setBusy(true);
+    setError("");
+    try {
+      onBooking((await api.bookingAction(b.id, "balance-mode", { mode: next })).booking);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't change how you pay");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (role === "creator")
+    return mode === "direct" ? (
+      <p className="ob-paymode-note">
+        <Icon name="wallet" size={12} /> Paid directly: Orbitly keeps its fees from the token, so your commission may show as dues in Earnings.
+      </p>
+    ) : null;
+  return (
+    <div className="ob-paymode" role="radiogroup" aria-label="How to pay the balance">
+      <small>PAY THE {formatInr(balance)} BALANCE</small>
+      <div>
+        <button type="button" role="radio" aria-checked={mode === "app"} className={mode === "app" ? "on" : ""} disabled={busy} onClick={() => void set("app")}>
+          <Icon name="shield" size={13} />
+          <span>
+            <b>Through Orbitly</b>
+            <em>Charged when codes match</em>
+          </span>
+        </button>
+        <button type="button" role="radio" aria-checked={mode === "direct"} className={mode === "direct" ? "on" : ""} disabled={busy} onClick={() => void set("direct")}>
+          <Icon name="wallet" size={13} />
+          <span>
+            <b>Pay creator directly</b>
+            <em>Cash or UPI to them</em>
+          </span>
+        </button>
+      </div>
+      {error ? <p className="booking-error">{error}</p> : null}
+    </div>
   );
 }

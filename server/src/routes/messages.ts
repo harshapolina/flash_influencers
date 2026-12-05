@@ -41,6 +41,7 @@ async function loadThreadPayload(userId: string, threadId: string) {
       text: m.text,
       createdAt: m.createdAt,
       mine: m.senderUserId === userId,
+      ...(m.kind && m.kind !== "text" ? { kind: m.kind, meta: m.meta } : {}),
     })),
   };
 }
