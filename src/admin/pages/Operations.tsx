@@ -1,50 +1,105 @@
 import { useState } from "react";
 import { adminApi, type Ticket } from "../api";
-import { Dialog, Empty, ErrorState, Loading, Pager, Pill, fmtDateTime, fmtInr, go, humanize, useAction, useAsync, useReason } from "../ui";
+import { Dialog, Empty, ErrorState, Loading, Pager, Pill, fmtDateTime, fmtInr, go, humanize, useAction, useAsync, useAuth, useReason } from "../ui";
 
 const s = (v: unknown) => (v === undefined || v === null || v === "" ? "—" : String(v));
 
-export function BookingsPage() {
-  const [f, setF] = useState({ status: "", type: "", page: 1 });
+const BOOKING_STATUSES = ["disputed", "pending", "accepted", "in_progress", "delivered", "completed", "cancelled", "refunded", "expired", "declined", "rejected"];
+
+export function BookingsPage({ query }: { query?: URLSearchParams }) {
+  const [f, setF] = useState({ status: query?.get("status") || "", type: "", page: 1 });
   const { data, error, loading, reload } = useAsync(() => adminApi.bookings({ ...f, pageSize: 25 }), [JSON.stringify(f)]);
+  const issues = f.status === "disputed";
   return (
     <>
-      <div className="adm-head"><h1>Bookings</h1><button className="btn" onClick={reload} disabled={loading}>Refresh</button></div>
+      <div className="adm-head"><h1>{issues ? "Booking issues" : "Bookings"}</h1><button className="btn" onClick={reload} disabled={loading}>Refresh</button></div>
       <div className="filters">
         <select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value, page: 1 })} aria-label="Status">
-          <option value="">All statuses</option>{["pending", "accepted", "in_progress", "completed", "declined", "rejected", "on_hold"].map((x) => <option key={x} value={x}>{humanize(x)}</option>)}
+          <option value="">All statuses</option>{BOOKING_STATUSES.map((x) => <option key={x} value={x}>{x === "disputed" ? "Issue raised · needs a decision" : humanize(x)}</option>)}
         </select>
         <select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, page: 1 })} aria-label="Type"><option value="">All types</option><option value="instant">Instant</option><option value="scheduled">Scheduled</option></select>
       </div>
+      {issues && <div className="banner info">The brand or creator raised a problem, so the payment is frozen. Read the issue, talk to both sides if needed, then refund the brand or pay the creator. Both are told straight away.</div>}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!data && loading && <Loading rows={8} />}
       {data && (
         <>
-          <div className="tbl-wrap">
-            {data.bookings.length === 0 ? <Empty title="No bookings" /> : (
-              <table className="tbl">
-                <thead><tr><th>Booking</th><th>Type</th><th>Status</th><th>Brand</th><th>Creator</th><th>Price</th><th>Created</th><th>Closed reason</th></tr></thead>
-                <tbody>
-                  {data.bookings.map((b) => (
-                    <tr key={s(b.id)}>
-                      <td className="mono">{s(b.id)}</td>
-                      <td>{humanize(s(b.bookingType))}</td>
-                      <td><Pill value={s(b.status)} /></td>
-                      <td>{b.brandUserId ? <button className="btn link" onClick={() => go(`users/${s(b.brandUserId)}`)}>{s(b.brandName || b.brandUserId)}</button> : s(b.brandName)}</td>
-                      <td>{b.creatorUserId ? <button className="btn link" onClick={() => go(`users/${s(b.creatorUserId)}`)}>{s(b.creatorName || b.creatorUserId)}</button> : s(b.creatorName || b.creatorId)}</td>
-                      <td>{fmtInr(Number(b.price) || 0)}</td>
-                      <td>{fmtDateTime(s(b.createdAt))}</td>
-                      <td className="wrap small">{s(b.closedReason)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+          {issues ? (
+            data.bookings.length === 0 ? <div className="tbl-wrap"><Empty title="No open issues">When a brand or creator reports a problem with a booking, it shows up here.</Empty></div> : (
+              <div className="stack">{data.bookings.map((b) => <DisputeCard key={s(b.id)} booking={b} onDone={reload} />)}</div>
+            )
+          ) : (
+            <div className="tbl-wrap">
+              {data.bookings.length === 0 ? <Empty title="No bookings" /> : (
+                <table className="tbl">
+                  <thead><tr><th>Booking</th><th>Type</th><th>Status</th><th>Brand</th><th>Creator</th><th>Price</th><th>Created</th><th>Closed reason</th></tr></thead>
+                  <tbody>
+                    {data.bookings.map((b) => (
+                      <tr key={s(b.id)} className={b.status === "disputed" ? "clickable" : undefined} onClick={b.status === "disputed" ? () => setF({ ...f, status: "disputed", page: 1 }) : undefined}>
+                        <td className="mono">{s(b.id)}</td>
+                        <td>{humanize(s(b.bookingType))}</td>
+                        <td><Pill value={s(b.status)} /></td>
+                        <td>{b.brandUserId ? <button className="btn link" onClick={(e) => { e.stopPropagation(); go(`users/${s(b.brandUserId)}`); }}>{s(b.brandName || b.brandUserId)}</button> : s(b.brandName)}</td>
+                        <td>{b.creatorUserId ? <button className="btn link" onClick={(e) => { e.stopPropagation(); go(`users/${s(b.creatorUserId)}`); }}>{s(b.creatorName || b.creatorUserId)}</button> : s(b.creatorName || b.creatorId)}</td>
+                        <td>{fmtInr(Number(b.price) || 0)}</td>
+                        <td>{fmtDateTime(s(b.createdAt))}</td>
+                        <td className="wrap small">{s(b.closedReason)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
           <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={(page) => setF({ ...f, page })} />
         </>
       )}
     </>
+  );
+}
+
+/** One open issue: what was raised, by whom, and the two possible decisions. */
+function DisputeCard({ booking: b, onDone }: { booking: Record<string, unknown>; onDone: () => void }) {
+  const { can } = useAuth();
+  const ask = useReason();
+  const { run, busy } = useAction();
+  const dispute = (b.dispute || {}) as { by?: string; reason?: string; at?: string };
+  const brand = s(b.brandName);
+  const creator = s(b.creatorName);
+  const raisedBy = dispute.by === "brand" ? brand : dispute.by === "creator" ? creator : "—";
+  const decide = async (outcome: "refund" | "release") => {
+    const reason = await ask({
+      title: outcome === "refund" ? `Refund ${brand}?` : `Pay ${creator}?`,
+      body: <p className="muted">{outcome === "refund" ? `The money held for this booking goes back to ${brand} and the booking closes.` : `The booking is marked complete and ${creator} is paid.`} Both sides are notified. Write down why; it's kept in the audit log.</p>,
+      confirmLabel: outcome === "refund" ? "Refund brand" : "Pay creator",
+      danger: outcome === "refund",
+    });
+    if (!reason) return;
+    const done = await run(() => adminApi.resolveBooking(s(b.id), outcome, reason), outcome === "refund" ? "Refunded the brand" : "Payment released to the creator");
+    if (done) onDone();
+  };
+  return (
+    <article className="card dispute-card">
+      <div className="spread">
+        <div>
+          <div className="mono muted">{s(b.id)} · {humanize(s(b.bookingType))}</div>
+          <h2>{brand} × {creator}</h2>
+        </div>
+        <strong className="num">{fmtInr(Number(b.price) || 0)}</strong>
+      </div>
+      <dl className="dl">
+        <dt>Raised by</dt><dd>{raisedBy}{dispute.by ? ` (${dispute.by})` : ""}</dd>
+        <dt>When</dt><dd>{dispute.at ? fmtDateTime(dispute.at) : "—"}</dd>
+        <dt>Issue</dt><dd className="dispute-text">“{s(dispute.reason)}”</dd>
+        <dt>Before the issue</dt><dd>{humanize(s(b.statusBeforeDispute))}</dd>
+      </dl>
+      {can("bookings.manage") ? (
+        <div className="row dispute-actions">
+          <button className="btn" disabled={busy} onClick={() => void decide("refund")}>Refund brand</button>
+          <button className="btn primary" disabled={busy} onClick={() => void decide("release")}>Pay creator</button>
+        </div>
+      ) : <p className="muted small">You can view issues. Deciding needs the “Intervene in bookings” permission.</p>}
+    </article>
   );
 }
 

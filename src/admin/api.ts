@@ -3,7 +3,32 @@
  * HttpOnly cookie the browser sends to /api/admin/auth. Step-up prompts are handled here
  * so every screen gets them for free.
  */
-const BASE = (import.meta.env.VITE_ADMIN_API_URL as string | undefined) || "/api/admin";
+import { Capacitor } from "@capacitor/core";
+
+/** Inside the Android/iOS app the console talks to the API host directly. */
+const IN_APP = Capacitor.isNativePlatform();
+function nativeApiBase() {
+  const configured = import.meta.env.VITE_API_URL as string | undefined;
+  if (configured) return configured.replace(/\/$/, "");
+  return Capacitor.getPlatform() === "android" ? "http://10.0.2.2:3001/api" : "http://localhost:3001/api";
+}
+const BASE = IN_APP ? `${nativeApiBase()}/admin` : (import.meta.env.VITE_ADMIN_API_URL as string | undefined) || "/api/admin";
+/** Server paths like /api/admin/documents/… resolved against the API host. */
+export const absoluteUrl = (path: string) => (IN_APP && path.startsWith("/") ? new URL(path, nativeApiBase()).toString() : path);
+
+/**
+ * The app can't hold the browser's HttpOnly refresh cookie for another host, so the server hands
+ * the refresh token to the app shell and the app keeps it in its private storage.
+ */
+const RT_KEY = "orbitly.admin.refresh";
+const storedRefresh = {
+  get: () => (IN_APP ? localStorage.getItem(RT_KEY) : null),
+  set: (token?: string) => {
+    if (!IN_APP) return;
+    if (token) localStorage.setItem(RT_KEY, token);
+    else localStorage.removeItem(RT_KEY);
+  },
+};
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
@@ -40,6 +65,8 @@ export type Session = {
   scope: "all" | "assigned";
   recoveryCodes?: string[];
   newDevice?: boolean;
+  /** Only for the app shell (see storedRefresh). */
+  refreshToken?: string;
 };
 
 export type AdminProfile = { id: string; email: string; name: string; roleIds: string[]; status: string; mfaEnabled: boolean; lastLoginAt?: string; createdAt: string; invitePending?: boolean };
@@ -47,6 +74,7 @@ export type AdminProfile = { id: string; email: string; name: string; roleIds: s
 async function raw<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("X-Orbitly-Admin", "1");
+  if (IN_APP) headers.set("X-Orbitly-Admin-Client", "app");
   if (init.body && !(init.body instanceof Blob) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   let res: Response;
@@ -75,12 +103,15 @@ export async function refresh(): Promise<boolean> {
   if (!refreshing) {
     refreshing = (async () => {
       try {
-        const session = await raw<Session>("/auth/refresh", { method: "POST" }, false);
+        const saved = storedRefresh.get();
+        const session = await raw<Session>("/auth/refresh", { method: "POST", ...(saved ? { body: json({ refreshToken: saved }) } : {}) }, false);
+        storedRefresh.set(session.refreshToken);
         accessToken = session.accessToken;
         latestSession = session;
         return true;
-      } catch {
+      } catch (error) {
         accessToken = null;
+        if (error instanceof ApiError && error.status === 401) storedRefresh.set(undefined);
         return false;
       } finally {
         setTimeout(() => (refreshing = null), 0);
@@ -96,6 +127,7 @@ export let latestSession: Session | null = null;
 export function toSession(session: Session) {
   latestSession = session;
   accessToken = session.accessToken;
+  storedRefresh.set(session.refreshToken);
   return session;
 }
 
@@ -112,7 +144,11 @@ export const adminApi = {
   mfaSetup: (mfaToken: string) => raw<{ otpauthUri: string; secret: string }>("/auth/mfa/setup", { method: "POST", body: json({ mfaToken }) }),
   mfaVerify: (mfaToken: string, code: string) => raw<Session>("/auth/mfa/verify", { method: "POST", body: json({ mfaToken, code }) }),
   mfaRecover: (mfaToken: string, recoveryCode: string) => raw<Session>("/auth/mfa/recover", { method: "POST", body: json({ mfaToken, recoveryCode }) }),
-  logout: () => raw<{ ok: true }>("/auth/logout", { method: "POST" }),
+  logout: () => {
+    const saved = storedRefresh.get();
+    storedRefresh.set(undefined);
+    return raw<{ ok: true }>("/auth/logout", { method: "POST", ...(saved ? { body: json({ refreshToken: saved }) } : {}) });
+  },
   me: () => raw<{ admin: AdminProfile; permissions: string[]; scope: string; session: { id: string; expiresAt: string; stepUpAt?: string }; recoveryCodesLeft: number }>("/auth/me"),
   stepUp: (code: string) => raw<{ stepUpAt: string }>("/auth/step-up", { method: "POST", body: json({ code }) }),
   sessions: () => raw<{ sessions: AdminSessionRow[] }>("/auth/sessions"),
@@ -169,6 +205,7 @@ export const adminApi = {
   saveRequirement: (key: string, body: Record<string, unknown>) => raw("/settings/requirements/" + encodeURIComponent(key), { method: "PUT", body: json(body) }),
   system: () => raw<Record<string, unknown>>("/settings/system"),
 
+  resolveBooking: (id: string, outcome: "refund" | "release", reason: string) => raw<{ booking: Record<string, unknown> }>(`/bookings/${encodeURIComponent(id)}/resolve`, { method: "POST", body: json({ outcome, reason }) }),
   bookings: (params: Record<string, unknown>) => raw<{ total: number; page: number; pageSize: number; bookings: Record<string, unknown>[] }>("/bookings" + qs(params)),
   campaigns: (params: Record<string, unknown>) => raw<{ total: number; page: number; pageSize: number; campaigns: Record<string, unknown>[] }>("/campaigns" + qs(params)),
   finance: (params: Record<string, unknown>) => raw<{ notice: string; total: number; page: number; pageSize: number; ledger: Record<string, unknown>[] }>("/finance" + qs(params)),

@@ -31,17 +31,26 @@ const NAV: NavItem[] = [
   { path: "account", label: "My account" },
 ];
 
-export function AdminApp() {
+/** `onExit` is set when the console runs inside the Orbitly app: it leads back to the account picker. */
+export function AdminApp({ onExit }: { onExit?: () => void } = {}) {
   return (
     <ToastProvider>
       <ReasonProvider>
-        <Root />
+        <Root onExit={onExit} />
       </ReasonProvider>
     </ToastProvider>
   );
 }
 
-function Root() {
+/** Accepts a pasted invitation link (…#invite=TOKEN) or the bare token. */
+function inviteTokenFrom(text: string) {
+  const value = text.trim();
+  const m = value.match(/#invite=([^&\s]+)/);
+  if (m) return decodeURIComponent(m[1]);
+  return /^[A-Za-z0-9_-]{20,}$/.test(value) ? value : null;
+}
+
+function Root({ onExit }: { onExit?: () => void }) {
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
   const [inviteToken, setInviteToken] = useState<string | null>(() => {
@@ -77,11 +86,11 @@ function Root() {
 
   if (booting) return <div className="auth"><p className="muted">Loading…</p></div>;
   if (inviteToken) return <InviteAccept token={inviteToken} onDone={() => setInviteToken(null)} />;
-  if (!session) return <SignIn onSignedIn={(s) => { setAccessToken(s.accessToken); setSession(s); }} />;
-  return <Console session={session} signOut={signOut} />;
+  if (!session) return <SignIn onSignedIn={(s) => { setAccessToken(s.accessToken); setSession(s); }} onInvite={setInviteToken} onExit={onExit} />;
+  return <Console session={session} signOut={signOut} onExit={onExit} />;
 }
 
-function Console({ session, signOut }: { session: Session; signOut: () => void }) {
+function Console({ session, signOut, onExit }: { session: Session; signOut: () => void; onExit?: () => void }) {
   const auth: AdminAuth = useMemo(() => {
     const perms = new Set(session.permissions);
     return { admin: session.admin, permissions: session.permissions, scope: session.scope, can: (p) => perms.has(p), signOut };
@@ -96,15 +105,24 @@ function Console({ session, signOut }: { session: Session; signOut: () => void }
       <StepUp />
       <div className="adm-shell">
         <nav className="adm-nav" aria-label="Admin sections">
-          <div className="adm-brand">Orbitly <span>Admin</span></div>
-          {nav.map((n) => (
-            <a key={n.path} href={`#/${n.path}`} aria-current={section === n.path ? "page" : undefined}>{n.label}</a>
-          ))}
+          <div className="adm-brand">
+            Orbitly <span>Admin</span>
+            <div className="adm-top-actions">
+              <button type="button" className="btn link" onClick={signOut}>Sign out</button>
+              {onExit && <button type="button" className="btn link" onClick={onExit}>Exit</button>}
+            </div>
+          </div>
+          <div className="adm-links">
+            {nav.map((n) => (
+              <a key={n.path} href={`#/${n.path}`} aria-current={section === n.path ? "page" : undefined}>{n.label}</a>
+            ))}
+          </div>
           <div className="grow" />
           <div className="who">
             <div style={{ color: "#fff", fontWeight: 600 }}>{session.admin.name}</div>
             <div>{session.admin.roleIds.join(", ")}</div>
             <button className="btn link" style={{ color: "var(--lime)", paddingLeft: 0 }} onClick={signOut}>Sign out</button>
+            {onExit && <button className="btn link" style={{ color: "#aab0a7", paddingLeft: 0, display: "block" }} onClick={onExit}>Back to Orbitly app</button>}
           </div>
         </nav>
         <main className="adm-main">
@@ -133,7 +151,7 @@ function Page({ section, id, query }: { section: string; id?: string; query: URL
     case "overrides": return <OverridesPage />;
     case "documents": return <DocumentsPage id={id} />;
     case "waitlist": return <WaitlistPage query={query} />;
-    case "bookings": return <BookingsPage />;
+    case "bookings": return <BookingsPage query={query} />;
     case "campaigns": return <CampaignsPage />;
     case "finance": return <FinancePage />;
     case "support": return <SupportPage />;
@@ -205,7 +223,10 @@ function StepUp() {
 
 /* ---------- sign in ---------- */
 
-function SignIn({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
+function SignIn({ onSignedIn, onInvite, onExit }: { onSignedIn: (s: Session) => void; onInvite: (token: string) => void; onExit?: () => void }) {
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteText, setInviteText] = useState("");
+  const [inviteError, setInviteError] = useState("");
   const [step, setStep] = useState<"password" | "setup" | "code" | "recover">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -267,6 +288,32 @@ function SignIn({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
             <p className="muted small">Admin access is by invitation only. Every sign-in needs an authenticator code.</p>
           </form>
         )}
+        {step === "password" && (
+          inviteOpen ? (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const token = inviteTokenFrom(inviteText);
+                if (!token) return setInviteError("That doesn't look like an invitation link. Copy the whole link from the email.");
+                onInvite(token);
+              }}
+            >
+              <label className="field">
+                <span>Invitation link</span>
+                <input className="input" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Paste the link from your invitation" value={inviteText} onChange={(e) => { setInviteText(e.target.value); setInviteError(""); }} />
+              </label>
+              {inviteError && <div className="banner bad" role="alert">{inviteError}</div>}
+              <div className="row">
+                <button type="button" className="btn" onClick={() => setInviteOpen(false)}>Cancel</button>
+                <button className="btn primary" disabled={!inviteText.trim()}>Continue</button>
+              </div>
+            </form>
+          ) : (
+            <button type="button" className="btn link" onClick={() => setInviteOpen(true)}>Got an invitation? Set your password</button>
+          )
+        )}
+        {onExit && <button type="button" className="btn link adm-exit" onClick={onExit}>← Back to Orbitly app</button>}
         {(step === "setup" || step === "code" || step === "recover") && (
           <form className="stack" onSubmit={submitCode}>
             <h1>{step === "setup" ? "Set up two-factor sign-in" : step === "recover" ? "Use a recovery code" : "Enter your code"}</h1>

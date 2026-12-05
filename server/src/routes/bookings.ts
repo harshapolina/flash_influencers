@@ -1145,6 +1145,22 @@ bookingsRouter.post("/:id/dispute", async (req: AuthedRequest, res) => {
 });
 
 /**
+ * Orbitly support settles an open issue: refund the brand or release the payment to the creator.
+ * Both sides are told; used by the admin console (and the dev-only demo route below).
+ */
+export async function settleDispute(booking: Booking, outcome: "refund" | "release", note?: string) {
+  const saved = await save(booking, escrow.resolveDispute(booking, outcome, Date.now()));
+  if (outcome === "release") await onCompleted(saved);
+  else
+    await announce(saved, {
+      brand: `Support refunded ${escrow.formatInr(escrow.moneyOf(saved).refunded)} to you.${note ? ` ${note}` : ""}`,
+      creator: `Support reviewed the issue and refunded the brand.${note ? ` ${note}` : ""}`,
+      work: { status: "Refunded", progress: 100, bucket: "completed" },
+    });
+  return saved;
+}
+
+/**
  * Demo stand-in for the support team's decision. Either party could settle its own dispute,
  * so it is disabled in production: disputes there are for support staff.
  */
@@ -1156,14 +1172,7 @@ bookingsRouter.post("/:id/resolve", async (req: AuthedRequest, res) => {
     const body = z.object({ outcome: z.enum(["refund", "release"]) }).parse(req.body);
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
-    const saved = await save(a.booking, escrow.resolveDispute(a.booking, body.outcome, Date.now()));
-    if (body.outcome === "release") await onCompleted(saved);
-    else
-      await announce(saved, {
-        brand: `Support refunded ${escrow.formatInr(escrow.moneyOf(saved).refunded)} to you.`,
-        creator: "Support reviewed the issue and refunded the brand.",
-        work: { status: "Refunded", progress: 100, bucket: "completed" },
-      });
+    const saved = await settleDispute(a.booking, body.outcome);
     return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);

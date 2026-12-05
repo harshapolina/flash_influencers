@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { adminApi, type DocumentRow } from "../api";
+import { absoluteUrl, adminApi, type DocumentRow } from "../api";
 import { Dialog, Empty, ErrorState, Loading, Pill, downloadBlob, fmtDate, fmtDateTime, go, humanize, toApiError, useAction, useAsync, useAuth, useReason } from "../ui";
 
 export function DocumentsPage({ id }: { id?: string }) {
@@ -83,7 +83,7 @@ function DocumentReview({ id, onClose, onChanged }: { id: string; onClose: () =>
     setPreviewError("");
     try {
       const link = await adminApi.documentLink(id, "inline");
-      const res = await fetch(link.url, { credentials: "same-origin" });
+      const res = await fetch(absoluteUrl(link.url), { credentials: "same-origin" });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't open the file.");
       const blob = await res.blob();
       setPreview({ url: URL.createObjectURL(blob), mime: link.mimeType });
@@ -94,7 +94,7 @@ function DocumentReview({ id, onClose, onChanged }: { id: string; onClose: () =>
 
   const download = () => run(async () => {
     const link = await adminApi.documentLink(id, "attachment");
-    const res = await fetch(link.url, { credentials: "same-origin" });
+    const res = await fetch(absoluteUrl(link.url), { credentials: "same-origin" });
     if (!res.ok) throw new Error("Download failed.");
     downloadBlob(await res.blob(), `${doc?.type || "document"}-v${doc?.version}`);
   }, "Downloaded. Recorded in the audit log.");

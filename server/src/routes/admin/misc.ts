@@ -13,6 +13,8 @@ import { anonymiseUser, changeAccountStatus } from "../../services/accountStatus
 import { notifyAccount } from "../../services/notify.js";
 import { transactionsSupported } from "../../services/txn.js";
 import { config } from "../../config.js";
+import { store } from "../../db/store.js";
+import { settleDispute } from "../bookings.js";
 
 export const adminMiscRouter = Router();
 
@@ -153,6 +155,35 @@ adminMiscRouter.get(
     if (q.userId) filter.$or = [{ brandUserId: q.userId }, { creatorUserId: q.userId }];
     const [total, bookings] = await Promise.all([BookingModel.countDocuments(filter), BookingModel.find(filter, { startOtpHash: 0 }).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean()]);
     res.json({ total, page, pageSize, bookings: bookings.map((b) => lean(b)) });
+  }),
+);
+
+/** Settle a booking issue raised by a brand or creator: refund the brand or pay the creator. */
+adminMiscRouter.post(
+  "/bookings/:id/resolve",
+  requirePermission("bookings.manage"),
+  route<AdminRequest>(async (req, res) => {
+    const body = z.object({ outcome: z.enum(["refund", "release"]), reason: z.string().trim().min(5).max(1000) }).parse(req.body);
+    const booking = await store.findBooking(req.params.id);
+    if (!booking) throw new HttpError(404, "Booking not found");
+    if (booking.status !== "disputed" || !booking.dispute) throw new HttpError(409, "This booking has no open issue. Refresh the list.");
+    let saved;
+    try {
+      saved = await settleDispute(booking, body.outcome);
+    } catch (error) {
+      throw new HttpError(409, error instanceof Error ? error.message : "Couldn't settle this issue.");
+    }
+    await audit({
+      actor: actorOf(req),
+      action: body.outcome === "refund" ? "booking.dispute_refunded" : "booking.dispute_released",
+      category: "finance",
+      targetType: "booking",
+      targetId: booking.id,
+      reason: body.reason,
+      meta: { raisedBy: booking.dispute.by, issue: booking.dispute.reason, price: booking.price },
+      req,
+    });
+    res.json({ booking: lean(saved) });
   }),
 );
 

@@ -23,6 +23,7 @@ import {
   rotateSession,
   scopeOf,
   setRefreshCookie,
+  isAppShell,
   signMfaToken,
   verifyMfaToken,
 } from "../../admin/session.js";
@@ -44,6 +45,15 @@ const mfaLimiter = rateLimit({ name: "admin-mfa", windowMs: 15 * 60_000, max: 30
 /** CSRF guard for cookie-authenticated endpoints: browsers can't add this header cross-site without CORS approval. */
 function requireAdminHeader(req: AdminRequest) {
   if (req.headers["x-orbitly-admin"] !== "1") throw new HttpError(403, "Missing admin request header");
+}
+
+/** Browsers send the refresh token as a cookie; the app shell sends it in the body. */
+function refreshTokenOf(req: AdminRequest): string | undefined {
+  const cookie = parseCookies(req)[REFRESH_COOKIE];
+  if (cookie) return cookie;
+  if (!isAppShell(req)) return undefined;
+  const token = (req.body as { refreshToken?: unknown } | undefined)?.refreshToken;
+  return typeof token === "string" && token.length <= 200 ? token : undefined;
 }
 
 async function findAdmin(filter: Record<string, unknown>) {
@@ -118,7 +128,7 @@ async function completeSignIn(admin: AdminUser, req: AdminRequest, res: import("
   }
   setRefreshCookie(res, refresh);
   const roles = await rolesFor(admin.roleIds);
-  res.json({ accessToken, admin: publicAdmin(admin), permissions: [...permissionsOf(roles)], scope: scopeOf(roles), newDevice, ...extra });
+  res.json({ accessToken, admin: publicAdmin(admin), permissions: [...permissionsOf(roles)], scope: scopeOf(roles), newDevice, ...(isAppShell(req) ? { refreshToken: refresh } : {}), ...extra });
 }
 
 adminAuthRouter.post(
@@ -177,7 +187,7 @@ adminAuthRouter.post(
   "/refresh",
   route<AdminRequest>(async (req, res) => {
     requireAdminHeader(req);
-    const refresh = parseCookies(req)[REFRESH_COOKIE];
+    const refresh = refreshTokenOf(req);
     if (!refresh) throw new HttpError(401, "Sign in required", "ADMIN_AUTH");
     const rotated = await rotateSession(refresh, req);
     if (!rotated) {
@@ -186,7 +196,7 @@ adminAuthRouter.post(
     }
     setRefreshCookie(res, rotated.refresh);
     const roles = await rolesFor(rotated.admin.roleIds);
-    res.json({ accessToken: rotated.accessToken, admin: publicAdmin(rotated.admin), permissions: [...permissionsOf(roles)], scope: scopeOf(roles) });
+    res.json({ accessToken: rotated.accessToken, admin: publicAdmin(rotated.admin), permissions: [...permissionsOf(roles)], scope: scopeOf(roles), ...(isAppShell(req) ? { refreshToken: rotated.refresh } : {}) });
   }),
 );
 
@@ -194,7 +204,7 @@ adminAuthRouter.post(
   "/logout",
   route<AdminRequest>(async (req, res) => {
     requireAdminHeader(req);
-    const refresh = parseCookies(req)[REFRESH_COOKIE];
+    const refresh = refreshTokenOf(req);
     if (refresh) {
       const session = lean<AdminSession | null>(await AdminSessionModel.findOne({ refreshHash: hashToken(refresh) }).lean());
       if (session && !session.revokedAt) {

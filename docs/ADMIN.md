@@ -56,12 +56,25 @@ Nothing is deleted. To undo, restore the database backup taken before `--confirm
 to reopen access quickly, an admin can approve users from **Applications**. Unsetting
 `applicationStatus`/`accountStatus` by hand puts users back into the locked state, not the old open one.
 
+## 3b. Using the console on a phone
+
+The Orbitly app has the same console built in. On the account picker tap **Orbitly team · Admin
+console**. Sign in with the same admin email, password and authenticator code. To accept an
+invitation on the phone, tap **Got an invitation? Set your password** and paste the whole link.
+**Exit** goes back to the brand / influencer app. The console code is only downloaded on a phone
+where someone opens it. The server gives the app shell its refresh token in the response body
+(only for the app's own origins), and the app keeps it in its private storage.
+
 ## 4. Day-to-day
 
 - **Applications**: claim, start review, request information, approve, waitlist, reject (reason
   required), escalate. Two admins acting on the same version: the second gets a conflict and must reload.
 - **Overrides**: waiving a mandatory requirement needs `applications.override`; high-risk ones need a
   second admin (maker-checker) and an authenticator re-check.
+- **Booking issues** (Bookings → "Issue raised · needs a decision", or the dashboard tile): when a
+  brand or creator reports a problem the payment is frozen. Read the issue, then **Refund brand** or
+  **Pay creator** with a written reason (needs `bookings.manage`). Both sides are notified and the
+  decision is in the audit log.
 - **Documents**: opened through 2-minute links tied to your session; every view and download is audited.
 - **Waitlist**: capacity per role/city/category, launched cities, invitation expiry and batch size
   under *Capacity & cities*. Admissions reserve capacity atomically, so concurrent approvals can't overshoot.

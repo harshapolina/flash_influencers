@@ -136,6 +136,16 @@ async function signAccess(adminId: string, sessionId: string) {
     .sign(accessKey());
 }
 
+/**
+ * The Android/iOS app shell can't keep a SameSite=Strict cookie for the API host, so it asks
+ * for the refresh token in the response body and keeps it in its private app storage.
+ * Only the app shell origins may ask; a web page on any other origin still gets the cookie only.
+ */
+const APP_SHELL_ORIGINS = new Set(["capacitor://localhost", "https://localhost", "http://localhost"]);
+export function isAppShell(req: Request) {
+  return req.headers["x-orbitly-admin-client"] === "app" && APP_SHELL_ORIGINS.has(String(req.headers.origin || ""));
+}
+
 export function setRefreshCookie(res: Response, token: string) {
   const parts = [
     `${REFRESH_COOKIE}=${encodeURIComponent(token)}`,

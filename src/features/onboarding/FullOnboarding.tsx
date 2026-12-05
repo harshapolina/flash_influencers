@@ -5,6 +5,7 @@ import { requestGoogleIdToken } from "../../lib/googleAuth";
 import { Icon } from "../../lib/icons";
 import { useAppStore } from "../../store/AppStore";
 import type { IconName, OnboardingRole } from "../../types";
+import { openAdminConsole } from "../../lib/appMode";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SocialConnect } from "./SocialConnect";
 
@@ -332,6 +333,10 @@ export function FullOnboarding({
               <small>Get booked and manage your work</small>
             </span>
             <Icon name="chevron" size={16} />
+          </button>
+          <button type="button" className="account-pick-team" onClick={openAdminConsole}>
+            <Icon name="shield" size={14} />
+            Orbitly team · Admin console
           </button>
           <div className="account-pick-demo">
             <p>Quick start for testing</p>

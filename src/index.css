@@ -35933,3 +35933,22 @@ html[data-theme="dark"] .match-schedule-days button.best {
   background: none;
   color: #278fc5;
 }
+
+/* Account picker: quiet entry to the admin console for the Orbitly team. */
+.account-pick .account-pick-team {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: center;
+  margin-top: 14px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #50626e;
+  font: 600 13px/1 "Manrope", sans-serif;
+  box-shadow: none;
+}
+.account-pick .account-pick-team:active { background: rgba(31, 128, 187, 0.08); }

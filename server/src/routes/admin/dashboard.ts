@@ -108,7 +108,7 @@ adminDashboardRouter.get(
       pendingBookings: { value: sumBookings((r) => r.status === "pending").n },
       completedBookings: { value: completed.n },
       cancelledBookings: { value: sumBookings((r) => ["declined", "rejected"].includes(r.status)).n, definition: "Declined or rejected booking requests." },
-      disputedBookings: unavailable("Disputes are not modelled in the booking system yet."),
+      disputedBookings: { value: sumBookings((r) => r.status === "disputed").n, definition: "Bookings where the brand or creator raised an issue. Payment stays frozen until an admin decides." },
       campaignsTotal: { value: campaignsTotal, definition: "Campaigns published by brands (excludes per-booking briefs)." },
       campaignsActive: { value: campaignsActive },
       completedBookingValue: { value: completed.value, definition: "Sum of agreed prices on completed bookings (booking records, not payments)." },

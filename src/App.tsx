@@ -6,6 +6,11 @@ import { CreatorApp } from "./features/creator/CreatorApp";
 import { ChatProvider } from "./features/chat/ChatProvider";
 import { AppStoreProvider, useAppStore } from "./store/AppStore";
 import { AccountStatusScreen } from "./features/account/AccountStatusScreen";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { leaveAdminConsole, onAppModeChange, readAppMode } from "./lib/appMode";
+
+// The admin console is its own bundle, loaded only on a device where someone opens it.
+const InAppAdmin = lazy(() => import("./admin/InAppAdmin"));
 
 function openFromNotification(target: NotificationTarget) {
   window.dispatchEvent(new CustomEvent<NotificationTarget>(NOTIFICATION_OPEN_EVENT, { detail: target }));
@@ -61,6 +66,16 @@ function AuthGate() {
 }
 
 export default function App() {
+  const [mode, setMode] = useState(readAppMode);
+  useEffect(() => onAppModeChange(() => setMode(readAppMode())), []);
+
+  if (mode === "admin")
+    return (
+      <Suspense fallback={<div className="stage"><p style={{ margin: "auto" }}>Opening admin console…</p></div>}>
+        <InAppAdmin onExit={leaveAdminConsole} />
+      </Suspense>
+    );
+
   return (
     <AppStoreProvider>
       <AuthGate />

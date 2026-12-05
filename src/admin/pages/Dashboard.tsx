@@ -19,7 +19,7 @@ const OPS: { key: string; label: string; money?: boolean; link?: string }[] = [
   { key: "pendingBookings", label: "Pending bookings", link: "bookings" },
   { key: "completedBookings", label: "Completed bookings", link: "bookings" },
   { key: "cancelledBookings", label: "Declined / rejected bookings", link: "bookings" },
-  { key: "disputedBookings", label: "Disputed bookings" },
+  { key: "disputedBookings", label: "Booking issues to decide", link: "bookings?status=disputed" },
   { key: "campaignsTotal", label: "Campaigns", link: "campaigns" },
   { key: "campaignsActive", label: "Active campaigns", link: "campaigns" },
   { key: "completedBookingValue", label: "Completed booking value", money: true },
