@@ -38,7 +38,7 @@ import {
  * Sample rows from the old demo seed ("camp-1", "tx-3", "msg-2") and the per-account sample wallet and work
  * ("tx-ui-…", "work-ui-…"). They stay in the database but never reach the app: everything shown is real.
  */
-export const isSampleId = (id?: string) => /^(camp|msg|work|tx)-(\d+|ui-.+)$/.test(String(id || ""));
+export const isSampleId = (id?: string) => /^(camp|msg|work|tx)-(\d{1,4}|ui-.+)$/.test(String(id || ""));
 
 const emptyPrefs = (userId: string): UserPrefs => ({
   userId,

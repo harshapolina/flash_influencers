@@ -34444,6 +34444,7 @@ html[data-theme="dark"] .match-widen small {
 .bv2-activity .real-empty {
   width: 100%;
   box-sizing: border-box;
+}
 /* ── Vector maps (MapLibre) ──────────────────────────────────────────────── */
 .real-map.vector {
   background: #eef1f4;
@@ -35880,4 +35881,55 @@ html[data-theme="dark"] .match-schedule-days button span {
 html[data-theme="dark"] .match-schedule-days button.best {
   border-color: #3b8fe6;
   background: #12233a;
+}
+
+/* Work tab empty state: a card that floats over the header like the work cards do */
+.creator-work-list .work-empty {
+  margin: 8px 0 0;
+  padding: 28px 22px 22px;
+  border-radius: 24px;
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  box-shadow: 0 16px 36px rgba(16, 35, 45, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.work-empty-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: #e8f4fb;
+  color: #278fc5;
+  margin-bottom: 4px;
+}
+.creator-work-list .work-empty h3 {
+  margin: 0;
+  font: 800 18px/1.25 Manrope, sans-serif;
+  color: #10232d;
+}
+.creator-work-list .work-empty p {
+  margin: 0 0 6px;
+  max-width: 280px;
+  font: 500 13px/1.5 Manrope, sans-serif;
+  color: #66767f;
+  text-wrap: pretty;
+}
+.creator-work-list .work-empty button {
+  height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 14px;
+  background: #10232d;
+  color: #fff;
+  font: 800 13px/1 Manrope, sans-serif;
+}
+.creator-work-list .work-empty button.ghost {
+  height: 36px;
+  background: none;
+  color: #278fc5;
 }

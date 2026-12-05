@@ -556,12 +556,30 @@ export function CreatorWorkScreen({
           </article>
         ))}
         {!list.length && (
-          <div className="empty" style={{ padding: 40 }}>
-            <h3>No campaigns</h3>
-            <p>When brands book you, they land here in Active.</p>
-            <button type="button" onClick={onOpenOpportunities}>
-              Browse opportunities
-            </button>
+          <div className="work-empty">
+            <span className="work-empty-icon" aria-hidden="true">
+              <Icon name={tab === "completed" ? "check" : tab === "applications" ? "clock" : "briefcase"} size={22} />
+            </span>
+            <h3>
+              {tab === "active" ? "Nothing active right now" : tab === "applications" ? "No pending requests" : "No completed work yet"}
+            </h3>
+            <p>
+              {tab === "active"
+                ? "When a brand books you and you accept, the shoot shows up here with its codes and chat."
+                : tab === "applications"
+                  ? "New booking requests and campaigns you apply to wait here until they're confirmed."
+                  : "Finished shoots and their payouts show up here."}
+            </p>
+            {tab !== "completed" && (
+              <button type="button" onClick={onOpenOpportunities}>
+                Browse opportunities
+              </button>
+            )}
+            {tab === "active" && counts.completed > 0 && (
+              <button type="button" className="ghost" onClick={() => setTab("completed")}>
+                See {counts.completed} completed
+              </button>
+            )}
           </div>
         )}
       </div>
