@@ -32,6 +32,15 @@ function make(over: Partial<Booking> = {}, opts: { offer?: number; together?: nu
 }
 
 const started = (b: Booking): Booking => ({ ...b, status: "in_progress" });
+const codesOf = (b: Booking) => b.handshake!.codes;
+/** Accepted → start codes → end codes: the shoot is wrapped and content is next. */
+function wrapped(): Booking {
+  let b = E.accept(make(), NOW);
+  b = E.verifyHandshake(b, "brand", codesOf(b).creator, NOW).booking;
+  b = E.verifyHandshake(b, "creator", codesOf(b).brand, NOW).booking;
+  b = E.verifyHandshake(b, "creator", codesOf(b).brand, NOW + 2 * H).booking;
+  return E.verifyHandshake(b, "brand", codesOf(b).creator, NOW + 2 * H).booking;
+}
 
 describe("fees and tokens", () => {
   it("charges a 20% token on the all-in total and holds it in escrow", () => {
@@ -183,18 +192,22 @@ describe("two-way shoot codes", () => {
     expect(E.verifyHandshake(b, "creator", codes(b).brand, NOW).matched).toBe(true);
   });
 
-  it("end codes close the shoot, charge the balance and pay the creator", () => {
-    let b = E.accept(make(), NOW);
-    b = E.verifyHandshake(b, "brand", codes(b).creator, NOW).booking;
-    b = E.verifyHandshake(b, "creator", codes(b).brand, NOW).booking;
-    b = E.verifyHandshake(b, "creator", codes(b).brand, NOW + 2 * H).booking;
-    expect(b.status).toBe("in_progress");
-    b = E.verifyHandshake(b, "brand", codes(b).creator, NOW + 2 * H).booking;
+  it("end codes hold the 40% shoot payment and release the creator's token share", () => {
+    const b = wrapped();
     const m = E.moneyOf(b);
-    expect(b.status).toBe("completed");
-    expect(m.paid).toBe(10800);
-    expect(m.paidOut).toBe(8500);
-    expect(b.payments!.find((p) => p.kind === "balance")?.label).toMatch(/shoot ended/);
+    expect(b.status).toBe("in_progress");
+    expect(b.shotAt).toBeTruthy();
+    expect(m.paid).toBe(6480); // 20% token + 40% shoot payment of 10,800
+    expect(m.paidOut).toBe(1700); // 20% of the 8,500 payout
+    expect(m.balanceDue).toBe(4320);
+    expect(b.payments!.find((p) => p.kind === "balance")?.label).toMatch(/Shoot payment/);
+  });
+
+  it("no more end codes once the shoot is wrapped", () => {
+    const b = wrapped();
+    expect(() => E.markShootDone(b, NOW)).toThrow(/already closed/);
+    expect(() => E.verifyHandshake(b, "brand", "123456", NOW)).toThrow(/no shoot code/);
+    expect(E.applyTimeRules(b, NOW).handshake).toEqual(b.handshake);
   });
 
   it("older accepted bookings get codes when read", () => {
@@ -205,6 +218,54 @@ describe("two-way shoot codes", () => {
   it("shows only the area before the creator accepts", () => {
     expect(E.areaOf("Hill Road, Bandra West, Mumbai")).toBe("Mumbai");
     expect(E.areaOf("Remote")).toBe("Remote");
+  });
+});
+
+describe("three-part payment", () => {
+  it("splits the total 20 / 40 / 40", () => {
+    const m = E.moneyOf(make());
+    expect([m.token, m.shootPayment, m.finalPayment]).toEqual([2160, 4320, 4320]);
+    expect(m.token + m.shootPayment + m.finalPayment).toBe(m.total);
+  });
+
+  it("content must follow the end codes, then approval pays the rest", () => {
+    let b = E.accept(make(), NOW);
+    b = E.verifyHandshake(b, "brand", codesOf(b).creator, NOW).booking;
+    b = E.verifyHandshake(b, "creator", codesOf(b).brand, NOW).booking;
+    expect(() => E.deliver(b, { note: "early" }, NOW)).toThrow(/end codes/);
+    b = wrapped();
+    b = E.deliver(b, { link: "https://instagram.com/reel/x" }, NOW + 3 * H);
+    expect(b.status).toBe("delivered");
+    b = E.approve(b, NOW + 4 * H);
+    const m = E.moneyOf(b);
+    expect(b.status).toBe("completed");
+    expect(m.paid).toBe(10800);
+    expect(m.paidOut).toBe(8500);
+    expect(m.held).toBe(2300);
+  });
+
+  it("a revision goes back to the content stage without new codes", () => {
+    let b = E.deliver(wrapped(), { note: "v1" }, NOW);
+    b = E.requestRevision(b, "Show the logo", NOW);
+    expect(b.status).toBe("in_progress");
+    expect(b.shotAt).toBeTruthy();
+    expect(E.deliver(b, { note: "v2" }, NOW).status).toBe("delivered");
+  });
+
+  it("paying the last part directly settles the rest from escrow", () => {
+    const b = E.setBalanceMode(E.deliver(wrapped(), { note: "done" }, NOW), "direct");
+    const m = E.moneyOf(E.approve(b, NOW));
+    expect(m.direct).toBe(4320);
+    expect(m.paidOut).toBe(4180); // 8,500 − 4,320 direct
+    expect(m.commissionDue).toBe(0);
+    expect(m.held).toBe(2300);
+  });
+
+  it("auto-approval after 72h charges the last part", () => {
+    const b = E.deliver(wrapped(), { note: "done" }, NOW);
+    const done = E.autoApproveIfDue(b, NOW + 73 * H);
+    expect(done.status).toBe("completed");
+    expect(E.moneyOf(done).paidOut).toBe(8500);
   });
 });
 

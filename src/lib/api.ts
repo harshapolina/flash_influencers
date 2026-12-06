@@ -314,6 +314,7 @@ export const api = {
     offerAmount?: number;
     geo?: { lat: number; lon: number };
     paymentMethod?: "upi" | "card" | "netbanking";
+    contentPlan?: import("../types").ContentPlan;
   }) =>
     request<{ booking: import("../types").Booking; bookings?: import("../types").Booking[]; skipped?: string[] }>("/bookings", {
       method: "POST",

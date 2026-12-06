@@ -115,6 +115,7 @@ type AppStoreValue = {
     offerAmount?: number;
     geo?: { lat: number; lon: number };
     paymentMethod?: "upi" | "card" | "netbanking";
+    contentPlan?: import("../types").ContentPlan;
   }) => Promise<Booking>;
   updateBookingStatus: (
     id: string,

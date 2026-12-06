@@ -190,6 +190,9 @@ export function InstantBookingPopup({
   const pending = booking.status === "pending";
   const done = booking.status === "completed";
   const started = booking.status === "in_progress";
+  // After the end codes: the content stage (part 3 of the payment).
+  const delivered = booking.status === "delivered";
+  const wrapped = Boolean(booking.shotAt) && (started || delivered);
   const offer = booking.offers?.find((o) => o.status === "open" && o.by === "brand");
   const myCounter = booking.offers?.find((o) => o.status === "open" && o.by === "creator");
   // Before accepting, the creator may suggest their own price twice; the brand can decline each one.
@@ -210,10 +213,11 @@ export function InstantBookingPopup({
   const suggestions = [1.1, 1.2, 1.3].map((r) => Math.round((fee * r) / 100) * 100).filter((v) => v <= maxFee);
 
   const progress = (
-    <div className="request-progress">
+    <div className="request-progress four">
       {[
         { label: "Accepted", on: true },
-        { label: "Started", on: started || done },
+        { label: "Started", on: started || delivered || done },
+        { label: "Content", on: wrapped || done },
         { label: "Paid", on: done },
       ].map((step, i) => (
         <Fragment key={step.label}>
@@ -396,21 +400,41 @@ export function InstantBookingPopup({
               <Icon name={done ? "wallet" : "check"} size={22} />
             </div>
             <small className="ibp-eyebrow">
-              {done ? "Shoot complete" : started ? "Shoot in progress" : "Request accepted"}
+              {done
+                ? booking.shotAt
+                  ? "Booking complete"
+                  : "Shoot complete"
+                : wrapped
+                  ? delivered
+                    ? "Content sent"
+                    : "Shoot wrapped"
+                  : started
+                    ? "Shoot in progress"
+                    : "Request accepted"}
             </small>
             <h2 className="ibp-title">
               {done
                 ? `You've been paid for ${brand}.`
+                : wrapped
+                  ? delivered
+                    ? `Waiting for ${brand} to approve.`
+                    : "Now deliver the content."
                 : started
                   ? `Shooting with ${brand}.`
                   : `You're booked with ${brand}.`}
             </h2>
             <p className="ibp-accepted-copy">
               {done
-                ? "Both end codes matched and the brand's payment went through."
+                ? booking.shotAt
+                  ? "The brand approved the content — your full payment is released."
+                  : "Both end codes matched and the brand's payment went through."
+                : wrapped
+                  ? delivered
+                    ? "The rest of your payment releases when they approve — or automatically in 72h."
+                    : `${formatInr(booking.money?.tokenRelease ?? 0)} released to you. Send the content to get the rest.`
                 : started
                   ? booking.handshake?.wrapAt
-                    ? "Swap end codes with the brand to finish and get paid."
+                    ? "Swap end codes with the brand to wrap the shoot and get your first payment."
                     : "You're live. Take your time to get the shots right."
                   : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
             </p>

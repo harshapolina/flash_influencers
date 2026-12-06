@@ -10,7 +10,7 @@ import { useAppStore } from "../../store/AppStore";
 import { DemoCheckout, type PayMethod } from "../../features/bookings/DemoCheckout";
 import { AccuracyChip, PreciseLocationSheet } from "../../features/bookings/PreciseLocationSheet";
 import "../../features/bookings/bookings.css";
-import type { BookingQuote, BookingType, Creator } from "../../types";
+import type { BookingQuote, BookingType, ContentPlan, Creator } from "../../types";
 
 function scheduledDateChoices() {
   const today = startOfIstDay();
@@ -34,7 +34,15 @@ export type BookingSheetPayload = {
   offerAmount?: number;
   geo?: { lat: number; lon: number };
   paymentMethod?: PayMethod;
+  contentPlan?: ContentPlan;
 };
+
+/** Where the finished content goes: the brand picks this when booking. */
+const CONTENT_PLANS: { id: ContentPlan; title: string; note: string }[] = [
+  { id: "creator", title: "Creator's page", note: "Posted as a collab" },
+  { id: "brand", title: "Brand's page", note: "Edited video for you" },
+  { id: "raw", title: "Raw footage", note: "You edit it" },
+];
 
 const FALLBACK_FEE_RATE = 0.08;
 const TIME_CHOICES = ["10:00", "12:00", "15:00", "17:30"];
@@ -66,6 +74,7 @@ export function BookingSheet({
   const dateChoices = useMemo(() => scheduledDateChoices(), []);
   const todayIso = useMemo(() => toIstIsoDate(), []);
   const [deliverable, setDeliverable] = useState<"reel" | "bundle">("reel");
+  const [contentPlan, setContentPlan] = useState<ContentPlan>("creator");
   const [dateIso, setDateIso] = useState(
     bookingType === "instant" ? todayIso : dateChoices[0]?.iso || todayIso,
   );
@@ -135,6 +144,8 @@ export function BookingSheet({
   const feeRate = fresh?.brandFeeRate ?? FALLBACK_FEE_RATE;
   const total = fresh ? fresh.total : fee + Math.round(fee * feeRate);
   const token = fresh ? fresh.token : Math.round(total * 0.2);
+  /** Second of the three parts: 40%, held when the end codes match (same rounding as the server). */
+  const shootPart = Math.max(0, Math.round(total * 0.6) - token);
   // Say why Reserve can't be tapped instead of leaving a silently disabled button.
   const blocker = offerOn && !offerAmount
     ? "Enter your offer"
@@ -163,6 +174,7 @@ export function BookingSheet({
         offerAmount: offerOn ? offerAmount : undefined,
         geo: !remote && spot ? { lat: spot.lat, lon: spot.lon } : undefined,
         paymentMethod,
+        contentPlan,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send booking");
@@ -250,6 +262,23 @@ export function BookingSheet({
           </p>
           <b>{formatInr(Math.round(creator.priceValue * 1.5))}</b>
         </button>
+        <label>WHERE IT'S POSTED</label>
+        <div className="post-plan" role="radiogroup" aria-label="Where the content is posted">
+          {CONTENT_PLANS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={contentPlan === p.id}
+              className={`post-plan-option ${contentPlan === p.id ? "active" : ""}`}
+              onClick={() => setContentPlan(p.id)}
+            >
+              <i />
+              <strong>{p.title}</strong>
+              <small>{p.note}</small>
+            </button>
+          ))}
+        </div>
 
         <section className={`ob-offer ${offerOn ? "on" : ""}`}>
           <button
@@ -449,10 +478,23 @@ export function BookingSheet({
             <span>Pay now · 20% token</span>
             <b>{formatInr(token)}</b>
           </div>
-          <div className="ob-line">
-            <span>{remote ? "Balance after you approve the content" : "Balance when the shoot ends"}</span>
-            <b>{formatInr(total - token)}</b>
-          </div>
+          {remote ? (
+            <div className="ob-line">
+              <span>Balance after you approve the content</span>
+              <b>{formatInr(total - token)}</b>
+            </div>
+          ) : (
+            <>
+              <div className="ob-line">
+                <span>When the shoot ends · 40%</span>
+                <b>{formatInr(shootPart)}</b>
+              </div>
+              <div className="ob-line">
+                <span>After you approve the content · 40%</span>
+                <b>{formatInr(total - token - shootPart)}</b>
+              </div>
+            </>
+          )}
         </div>
         {error ? <p className="booking-error">{error}</p> : null}
         <button
@@ -481,7 +523,11 @@ export function BookingSheet({
         <DemoCheckout
           amount={token}
           title="Reserve with a 20% token"
-          subtitle={`Held in escrow. The ${formatInr(total - token)} balance is charged only after you approve the content.`}
+          subtitle={
+            remote
+              ? `Held in escrow. The ${formatInr(total - token)} balance is charged only after you approve the content.`
+              : `Held in escrow. ${formatInr(shootPart)} is due when the shoot ends and the last ${formatInr(total - token - shootPart)} only after you approve the content.`
+          }
           onCancel={() => setPaying(false)}
           onPaid={submit}
         />

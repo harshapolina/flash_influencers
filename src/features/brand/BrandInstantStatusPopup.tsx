@@ -92,6 +92,9 @@ export function BrandInstantStatusPopup({
   const accepted = !closed && status !== "pending";
   const done = status === "completed";
   const started = status === "in_progress";
+  // After the end codes: the content stage (part 3 of the payment).
+  const delivered = status === "delivered";
+  const wrapped = Boolean(booking?.shotAt) && (started || delivered);
   const firstName = creator.name.split(" ")[0];
   const m = booking?.money;
 
@@ -155,7 +158,13 @@ export function BrandInstantStatusPopup({
         ? "BOOKING CLOSED"
         : "REQUEST DECLINED"
     : done
-      ? "SHOOT COMPLETE"
+      ? booking?.shotAt
+        ? "BOOKING COMPLETE"
+        : "SHOOT COMPLETE"
+      : wrapped
+        ? delivered
+          ? "CONTENT TO REVIEW"
+          : "SHOOT WRAPPED"
       : started
         ? "SHOOT IN PROGRESS"
         : accepted
@@ -180,7 +189,13 @@ export function BrandInstantStatusPopup({
             : `You cancelled this booking.`
         : `${firstName} declined your request.`
     : done
-      ? `Shoot with ${firstName} is complete.`
+      ? booking?.shotAt
+        ? `Content approved. All paid.`
+        : `Shoot with ${firstName} is complete.`
+      : wrapped
+        ? delivered
+          ? `${firstName} sent the content.`
+          : `Shoot with ${firstName} is wrapped.`
       : started
         ? `Shooting with ${firstName}.`
         : accepted
@@ -199,10 +214,16 @@ export function BrandInstantStatusPopup({
       ? `${formatInr(m?.refunded ?? 0)} refunded to you${(m?.paidOut ?? 0) > 0 ? `, ${formatInr(m?.paidOut ?? 0)} paid to ${firstName} for the late cancel` : ""}.`
       : `Your ${formatInr(m?.refunded ?? 0)} token is refunded in full. Keep swiping for another creator.`
     : done
-      ? `${formatInr(m?.balance ?? 0)} balance charged — ${formatInr(m?.paid ?? 0)} paid in total.`
+      ? booking?.shotAt
+        ? `${formatInr(m?.paid ?? 0)} paid in three parts — token, shoot and content.`
+        : `${formatInr(m?.balance ?? 0)} balance charged — ${formatInr(m?.paid ?? 0)} paid in total.`
+      : wrapped
+        ? delivered
+          ? "Review it below. Approve to pay the last part, or ask for one round of changes."
+          : `${formatInr(m?.shootPayment ?? 0)} shoot payment is held. ${firstName} sends the content next.`
       : started
         ? booking?.handshake?.wrapAt
-          ? "Swap end codes to finish. The balance is charged when they match."
+          ? `Swap end codes to wrap the shoot. The ${formatInr(m?.shootPayment ?? 0)} shoot payment is held until you approve the content.`
           : `You're live with ${firstName}. Take your time to get it right.`
         : accepted
           ? booking?.journey?.arrivedAt
@@ -216,7 +237,7 @@ export function BrandInstantStatusPopup({
             ? "The first creator to accept gets the booking. Your one token is held safely until then."
             : "We'll update this the moment they respond. Your token is held safely until then.";
 
-  const step = (label: string, on: boolean, icon: "check" | "clock" | "camera" | "wallet") => (
+  const step = (label: string, on: boolean, icon: "check" | "clock" | "camera" | "wallet" | "link") => (
     <div className={on ? "done" : "waiting"}>
       <span>
         <Icon name={on ? "check" : icon} size={10} />
@@ -293,10 +314,12 @@ export function BrandInstantStatusPopup({
         )}
 
         {!closed && (
-          <div className="request-progress">
+          <div className="request-progress four">
             {step(accepted ? "Accepted" : "Waiting", accepted, "clock")}
-            <i className={started || done ? "done" : ""} />
-            {step("Started", started || done, "camera")}
+            <i className={started || delivered || done ? "done" : ""} />
+            {step("Started", started || delivered || done, "camera")}
+            <i className={wrapped || done ? "done" : ""} />
+            {step("Content", wrapped || done, "link")}
             <i className={done ? "done" : ""} />
             {step("Paid", done, "wallet")}
           </div>

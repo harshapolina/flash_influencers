@@ -230,6 +230,10 @@ export type Booking = {
   journey?: BookingJourney;
   /** How the brand settles the balance at the end: through Orbitly (default) or paid to the creator directly. */
   balanceMode?: "app" | "direct";
+  /** Where the content goes: creator's page (collab), edited video for the brand's page, or raw footage. */
+  contentPlan?: ContentPlan;
+  /** Both end codes matched: shoot payment held, token share released, delivery is next. */
+  shotAt?: string;
   delivery?: { at: string; link?: string; note?: string };
   deliveredAt?: string;
   autoApproveAt?: string;
@@ -297,6 +301,8 @@ export type BookingPayment = {
   method: "demo" | "razorpay";
 };
 
+export type ContentPlan = "creator" | "brand" | "raw";
+
 export type BookingMoney = {
   creatorFee: number;
   brandFee: number;
@@ -314,6 +320,12 @@ export type BookingMoney = {
   direct: number;
   /** Commission the creator owes Orbitly after a direct payment. */
   commissionDue: number;
+  /** 40% the brand pays when the end codes match (held until delivery). */
+  shootPayment: number;
+  /** Last 40%, paid when the content is approved. */
+  finalPayment: number;
+  /** Creator's share released at the end of the shoot. */
+  tokenRelease: number;
 };
 
 export type BookingQuote = {

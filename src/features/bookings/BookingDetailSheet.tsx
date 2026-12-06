@@ -31,12 +31,13 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
 
 type Step = { key: string; label: string; done: (b: Booking) => boolean };
 const confirmed = (b: Booking) => Boolean(b.acceptedAt) || ["accepted", "in_progress", "delivered", "completed"].includes(b.status);
-/** On-site: start codes → end codes → paid. Remote: content is delivered and reviewed instead. */
+/** On-site: start codes → end codes → content approved. Remote: content is delivered and reviewed instead. */
 const ONSITE_STEPS: Step[] = [
   { key: "req", label: "Requested", done: () => true },
   { key: "ok", label: "Accepted", done: confirmed },
   { key: "shoot", label: "Started", done: (b) => Boolean(b.startedAt) },
-  { key: "paid", label: "Ended & paid", done: (b) => b.status === "completed" },
+  { key: "wrap", label: "Shot", done: (b) => Boolean(b.shotAt) || b.status === "completed" },
+  { key: "paid", label: "Approved", done: (b) => b.status === "completed" },
 ];
 const REMOTE_STEPS: Step[] = [
   { key: "req", label: "Requested", done: () => true },
@@ -177,9 +178,15 @@ export function BookingDetailSheet({
           {shoot}
         </NextCard>
       );
+    else if (b.shotAt && !remote && ["in_progress", "delivered"].includes(b.status))
+      next = (
+        <NextCard tone={b.status === "delivered" ? "wait" : "act"} title={b.status === "delivered" ? "Waiting for approval" : "Deliver the content"}>
+          {shoot}
+        </NextCard>
+      );
     else if (b.status === "in_progress" && !remote)
       next = (
-        <NextCard tone="act" title="Shoot in progress" body={`Done shooting? Swap end codes with ${peer} to get paid.`}>
+        <NextCard tone="act" title="Shoot in progress" body={`Done shooting? Swap end codes with ${peer} — ${inr(m?.tokenRelease)} is released to you.`}>
           {shoot}
         </NextCard>
       );
@@ -224,11 +231,17 @@ export function BookingDetailSheet({
           {shoot}
         </NextCard>
       );
+    else if (b.shotAt && !remote && ["in_progress", "delivered"].includes(b.status))
+      next = (
+        <NextCard tone={b.status === "delivered" ? "act" : "wait"} title={b.status === "delivered" ? "Review the content" : "Content on the way"}>
+          {shoot}
+        </NextCard>
+      );
     else if (b.status === "in_progress")
       next = remote ? (
         <NextCard tone="wait" title="Shoot in progress" body={`${peer} will submit the content here for your review.`} />
       ) : (
-        <NextCard tone="act" title="Shoot in progress" body={`When it's done, swap end codes with ${peer}. The ${inr(m?.balanceDue)} balance is charged automatically.`}>
+        <NextCard tone="act" title="Shoot in progress" body={`When it's done, swap end codes with ${peer}. The ${inr(m?.shootPayment)} shoot payment is held until you approve the content.`}>
           {shoot}
         </NextCard>
       );
@@ -251,7 +264,7 @@ export function BookingDetailSheet({
       );
     else if (b.status === "completed")
       next = (
-        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : b.balanceMode === "direct" ? `${inr(m?.token)} token through Orbitly and ${inr(m?.direct)} paid to ${peer} directly.` : `You paid ${inr(m?.paid)} in total${b.handshake?.phase === "end" ? " — balance charged when the shoot ended" : ""}.`}>
+        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : b.balanceMode === "direct" ? `${inr(m?.token)} token through Orbitly and ${inr(m?.direct)} paid to ${peer} directly.` : `You paid ${inr(m?.paid)} in total${b.shotAt ? " — in three parts: token, shoot and content" : b.handshake?.phase === "end" ? " — balance charged when the shoot ended" : ""}.`}>
           <div className="ob-stars" role="radiogroup" aria-label="Rate the creator">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" aria-label={`${n} stars`} className={(b.rating ?? 0) >= n ? "on" : ""}
@@ -339,7 +352,9 @@ export function BookingDetailSheet({
               </>
             )}
             <p className="ob-small">
-              <Icon name="shield" size={11} /> The token stays with Orbitly until the work is approved — never paid out up front.
+              <Icon name="shield" size={11} /> {remote
+                ? "The token stays with Orbitly until the work is approved — never paid out up front."
+                : "Paid in three parts: 20% token on booking, 40% when the shoot ends, 40% when the content is approved."}{" "}
               Repeat bookings together get lower fees.
             </p>
           </section>

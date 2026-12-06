@@ -221,7 +221,13 @@ export type Booking = {
   journey?: BookingJourney;
   /** How the brand settles the balance at the end: through Orbitly (default) or paid to the creator directly. */
   balanceMode?: "app" | "direct";
+  /** Where the content goes: posted on the creator's page (collab), edited video for the brand's page, or raw footage. */
+  contentPlan?: ContentPlan;
+  /** Both end codes matched: the shoot payment is held and the creator's token share released. Delivery comes next. */
+  shotAt?: string;
 };
+
+export type ContentPlan = "creator" | "brand" | "raw";
 
 export type BookingJourney = {
   startedAt: string;

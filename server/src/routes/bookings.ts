@@ -195,20 +195,18 @@ async function onCompleted(b: Booking, how: "approved" | "auto" | "shoot" = "app
   await announce(b, {
     brand:
       how === "auto"
-        ? `72 hours passed — content auto-approved and balance ${escrow.formatInr(m.balance)} charged.`
+        ? `72 hours passed — content auto-approved and the final ${escrow.formatInr(m.finalPayment)} charged.`
         : direct
-          ? `Shoot complete. You paid ${escrow.formatInr(m.direct)} directly — booking closed.`
-          : how === "shoot"
-            ? `Shoot complete. ${escrow.formatInr(m.balance)} balance charged — booking closed.`
-            : `You approved ${b.deliverable}. Balance paid, booking complete.`,
+          ? `Content approved. You paid ${escrow.formatInr(m.direct)} directly — booking closed.`
+          : `You approved ${b.deliverable}. Final payment made, booking complete.`,
     creator: direct
       ? m.commissionDue > 0
-        ? `Shoot complete. You received ${escrow.formatInr(m.direct)} directly — ${escrow.formatInr(m.commissionDue)} commission is due in Earnings.`
-        : `Shoot complete. You received ${escrow.formatInr(m.direct)} directly + ${escrow.formatInr(m.paidOut)} from escrow.`
-      : `${escrow.formatInr(m.payout)} released to you for ${b.deliverable}.`,
+        ? `Content approved. You received ${escrow.formatInr(m.direct)} directly — ${escrow.formatInr(m.commissionDue)} commission is due in Earnings.`
+        : `Content approved. You received ${escrow.formatInr(m.direct)} directly + ${escrow.formatInr(m.paidOut)} from escrow.`
+      : `Content approved — ${escrow.formatInr(m.payout)} in total released to you for ${b.deliverable}.`,
     work: { status: "Paid", progress: 100, bucket: "completed", needsAccept: false },
   });
-  await postToChat(b, b.creatorUserId || b.brandUserId, "deal", direct ? "Shoot complete · paid directly" : `Shoot complete · ${escrow.formatInr(m.payout)} paid to the creator`);
+  await postToChat(b, b.creatorUserId || b.brandUserId, "deal", direct ? "Content approved · paid directly" : `Content approved · ${escrow.formatInr(m.payout)} paid to the creator`);
   void notifyUser(creatorUserId, {
     kind: "booking_completed",
     title: "Booking completed",
@@ -442,6 +440,7 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         offerAmount: z.number().positive().optional(),
         geo: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).optional(),
         paymentMethod: z.enum(["upi", "card", "netbanking"]).optional(),
+        contentPlan: z.enum(["creator", "brand", "raw"]).optional().default("creator"),
       })
       .parse(req.body);
 
@@ -507,6 +506,7 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         geo: body.geo,
         bookingType: body.bookingType,
         brief: body.brief?.trim() || undefined,
+        contentPlan: body.contentPlan,
         status: "pending",
         brandName: req.user!.name,
         creatorName: creator.name,
@@ -901,14 +901,14 @@ bookingsRouter.post("/:id/balance-mode", requireCapability("bookings.progress"),
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     const saved = await save(a.booking, escrow.setBalanceMode(a.booking, body.mode));
     if (a.booking.balanceMode !== body.mode) {
-      const balance = escrow.formatInr(escrow.moneyOf(saved).balance);
+      const balance = escrow.formatInr(escrow.moneyOf(saved).finalPayment);
       await postToChat(
         saved,
         req.user!.id,
         "deal",
         body.mode === "direct"
-          ? `${saved.brandName || "The brand"} will pay the ${balance} balance to ${(saved.creatorName || "the creator").split(" ")[0]} directly`
-          : `The ${balance} balance will be charged through the app`,
+          ? `${saved.brandName || "The brand"} will pay the final ${balance} to ${(saved.creatorName || "the creator").split(" ")[0]} directly`
+          : `The final ${balance} will be charged through the app`,
         { by: "brand" },
       );
     }
@@ -985,8 +985,15 @@ bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), as
         bookingId: saved.id,
         threadId: saved.threadId,
       });
-    } else if (saved.status === "completed" && before.status !== "completed") {
-      await onCompleted(saved, "shoot");
+    } else if (saved.shotAt && !before.shotAt) {
+      const m = escrow.moneyOf(saved);
+      const ask = CONTENT_ASK[saved.contentPlan || "creator"];
+      await announce(saved, {
+        brand: `Shoot wrapped. ${escrow.formatInr(m.shootPayment)} shoot payment is held — ${creator} will now ${ask.brand}.`,
+        creator: `Shoot wrapped. ${escrow.formatInr(m.tokenRelease)} released to you — now ${ask.creator} to get the rest.`,
+        work: { status: "Shoot done · content next", progress: 75, bucket: "active" },
+      });
+      await postToChat(saved, saved.creatorUserId || saved.brandUserId, "deal", `Shoot wrapped · ${escrow.formatInr(m.tokenRelease)} released to the creator`);
     } else {
       const phase = saved.handshake?.phase === "end" ? "end" : "start";
       await announce(
@@ -1044,6 +1051,13 @@ bookingsRouter.post("/:id/handshake/refresh", requireCapability("bookings.progre
 
 // ── delivery & approval ──────────────────────────────
 
+/** What the creator hands over for each content plan. */
+const CONTENT_ASK: Record<NonNullable<Booking["contentPlan"]>, { creator: string; brand: string }> = {
+  creator: { creator: "post the reel on your page with the brand as collaborator and share the link", brand: "post it on their page and share the link" },
+  brand: { creator: "send the edited video for the brand's page", brand: "send the edited video for your page" },
+  raw: { creator: "send the raw footage", brand: "send the raw footage" },
+};
+
 bookingsRouter.post("/:id/deliver", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
@@ -1058,7 +1072,7 @@ bookingsRouter.post("/:id/deliver", requireCapability("bookings.progress"), asyn
       saved,
       {
         brand: `${saved.creatorName || "Creator"} delivered ${saved.deliverable}. Review within 72h — it auto-approves after that.`,
-        creator: "Content submitted. Payment releases when the brand approves (or automatically in 72h).",
+        creator: "Content submitted. The rest of your payment releases when the brand approves (or automatically in 72h).",
         work: { status: "Delivered · awaiting approval", progress: 85 },
       },
       "brand",

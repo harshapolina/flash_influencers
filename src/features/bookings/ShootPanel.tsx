@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
-import type { Booking } from "../../types";
+import type { Booking, ContentPlan } from "../../types";
+import { DemoCheckout } from "./DemoCheckout";
 import "./bookings.css";
 
 type Role = "brand" | "creator";
@@ -164,14 +165,16 @@ export function ShootPanel({
             <Icon name="check" size={16} />
           </span>
           <div>
-            <small>SHOOT COMPLETE</small>
+            <small>{b.shotAt ? "BOOKING COMPLETE" : "SHOOT COMPLETE"}</small>
             <strong>
               {b.balanceMode === "direct"
                 ? role === "brand"
                   ? `${formatInr(m?.direct ?? 0)} paid directly`
                   : `${formatInr(m?.direct ?? 0)} received directly`
                 : role === "brand"
-                  ? `${formatInr(m?.balance ?? 0)} balance charged`
+                  ? b.shotAt
+                    ? `${formatInr(m?.total ?? 0)} paid in 3 parts`
+                    : `${formatInr(m?.balance ?? 0)} balance charged`
                   : `${formatInr(m?.payout ?? 0)} released to you`}
             </strong>
           </div>
@@ -189,6 +192,10 @@ export function ShootPanel({
         </p>
       </section>
     );
+
+  // Shoot wrapped (end codes matched): the content is delivered and approved here — part 3 of the payment.
+  if (b.shotAt && ["in_progress", "delivered"].includes(b.status))
+    return <ContentStage booking={b} role={role} peer={peer} onBooking={update} />;
 
   const h = b.handshake;
   if (!h || !["accepted", "in_progress"].includes(b.status)) return null;
@@ -372,11 +379,11 @@ export function ShootPanel({
         {role === "creator" ? (
           <ol className="hs4-next">
             <li className="now">Wrap up and tap Shoot completed</li>
-            <li>Swap end codes with {peer}</li>
-            <li>Get paid {formatInr(m?.payout ?? b.creatorFee ?? 0)}</li>
+            <li>Swap end codes · {formatInr(m?.tokenRelease ?? 0)} released to you</li>
+            <li>{CONTENT_PLAN[b.contentPlan || "creator"].step} · rest of {formatInr(m?.payout ?? b.creatorFee ?? 0)}</li>
           </ol>
         ) : (
-          <BalanceMode booking={b} role={role} onBooking={update} />
+          <PayParts booking={b} />
         )}
       </div>
     );
@@ -388,9 +395,9 @@ export function ShootPanel({
         </p>
         <p className="hs3-copy">
           {isEnd
-            ? b.balanceMode === "direct" && role === "creator"
-              ? `Check you've received ${formatInr(m?.balanceDue ?? 0)} from ${peer} first.`
-              : `Typing it in finishes the shoot${role === "brand" ? ` and charges the ${formatInr(m?.balanceDue ?? 0)} balance` : ""}.`
+            ? role === "brand"
+              ? `Typing it in wraps the shoot and pays the ${formatInr(m?.shootPayment ?? 0)} shoot payment. It's held until you approve the content.`
+              : `Typing it in wraps the shoot and releases ${formatInr(m?.tokenRelease ?? 0)} to you.`
             : `They'll find it on their phone. Type it here once you've met.`}
         </p>
         {entry}
@@ -409,13 +416,13 @@ export function ShootPanel({
         <p className="hs3-copy">
           {waitingOnThem && role === "brand"
             ? `${peer} types it on their phone${isEnd ? " to finish the shoot" : ""}.`
-            : `${peer} types it on their phone${isEnd ? ". That completes the booking" : ". The shoot starts when it matches"}.`}
+            : `${peer} types it on their phone${isEnd ? ". That wraps the shoot" : ". The shoot starts when it matches"}.`}
         </p>
         {digits}
         <button type="button" className="hs3-link" disabled={!!busy} onClick={() => void refresh()}>
           <Icon name="clock" size={12} /> {busy === "refresh" ? "Making a new code…" : "Get a new code"}
         </button>
-        {isEnd && role === "brand" && <BalanceMode booking={b} role={role} onBooking={update} />}
+        {isEnd && role === "brand" && <PayParts booking={b} />}
       </div>
     );
   }
@@ -495,6 +502,7 @@ function BalanceMode({ booking: b, role, onBooking }: { booking: Booking; role: 
   const [error, setError] = useState("");
   const mode = b.balanceMode ?? "app";
   const balance = b.money?.balanceDue ?? 0;
+  const staged = Boolean(b.shotAt);
   if (balance <= 0) return null;
   const set = async (next: "app" | "direct") => {
     if (next === mode) return;
@@ -515,18 +523,19 @@ function BalanceMode({ booking: b, role, onBooking }: { booking: Booking; role: 
       </p>
     ) : null;
   const options = [
-    { id: "app" as const, icon: "shield" as const, title: "Through Orbitly", sub: "Charged automatically when end codes match" },
-    { id: "direct" as const, icon: "wallet" as const, title: "Pay the creator directly", sub: "Cash or UPI to them at the shoot" },
+    { id: "app" as const, icon: "shield" as const, title: "Through Orbitly", sub: staged ? "Paid when you approve the content" : "Charged automatically when end codes match" },
+    { id: "direct" as const, icon: "wallet" as const, title: "Pay the creator directly", sub: staged ? "Cash or UPI to them, then approve" : "Cash or UPI to them at the shoot" },
   ];
   return (
     <div className="paycard">
       <div className="paycard-head">
         <span>
-          <small>BALANCE DUE</small>
+          <small>{staged ? "FINAL PAYMENT · 40%" : "BALANCE DUE"}</small>
           <b>{formatInr(balance)}</b>
         </span>
         <em>
-          <Icon name="shield" size={11} /> Token {formatInr(b.money?.held ?? b.money?.token ?? 0)} held
+          <Icon name="shield" size={11} />{" "}
+          {staged ? `${formatInr(b.money?.paid ?? 0)} paid so far` : `Token ${formatInr(b.money?.held ?? b.money?.token ?? 0)} held`}
         </em>
       </div>
       <div className="paycard-options" role="radiogroup" aria-label="How to pay the balance">
@@ -553,5 +562,257 @@ function BalanceMode({ booking: b, role, onBooking }: { booking: Booking; role: 
       </div>
       {error ? <p className="booking-error">{error}</p> : null}
     </div>
+  );
+}
+
+/** What the creator hands over for each content plan. */
+const CONTENT_PLAN: Record<ContentPlan, { label: string; step: string; creatorAsk: string; creatorCopy: (brand: string) => string; brandWait: (creator: string) => string; field: string }> = {
+  creator: {
+    label: "ON THE CREATOR'S PAGE",
+    step: "Post the reel",
+    creatorAsk: "Post the reel and share the link",
+    creatorCopy: (brand) => `Post it on your page with ${brand} as a collaborator, then paste the link here.`,
+    brandWait: (creator) => `${creator} is posting the reel on their page with you as a collaborator`,
+    field: "Link to the post",
+  },
+  brand: {
+    label: "FOR THE BRAND'S PAGE",
+    step: "Send the edited video",
+    creatorAsk: "Send the edited video",
+    creatorCopy: (brand) => `Edit the video for ${brand}'s page and share a download link (Drive, Dropbox or WeTransfer).`,
+    brandWait: (creator) => `${creator} is editing the video for your page`,
+    field: "Link to the edited video",
+  },
+  raw: {
+    label: "RAW FOOTAGE",
+    step: "Send the raw footage",
+    creatorAsk: "Send the raw footage",
+    creatorCopy: (brand) => `Upload the raw clips and share a download link with ${brand} (Drive, Dropbox or WeTransfer).`,
+    brandWait: (creator) => `${creator} is uploading the raw footage`,
+    field: "Link to the footage",
+  },
+};
+
+/** The three parts of the payment and where the booking is: token → shoot → content. */
+function PayParts({ booking: b }: { booking: Booking }) {
+  const m = b.money;
+  if (!m) return null;
+  const parts = [
+    { label: "Token · on booking", amount: m.token, done: true },
+    { label: "Shoot · when end codes match", amount: m.shootPayment, done: Boolean(b.shotAt) },
+    { label: "Content · when you approve", amount: m.finalPayment, done: b.status === "completed" },
+  ];
+  const now = parts.findIndex((p) => !p.done);
+  return (
+    <ol className="payparts" aria-label="Payment in three parts">
+      {parts.map((p, i) => (
+        <li key={p.label} className={p.done ? "done" : i === now ? "now" : ""}>
+          <i>{p.done ? <Icon name="check" size={11} /> : i + 1}</i>
+          <span>{p.label}</span>
+          <b>{formatInr(p.amount)}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** After the end codes: the creator delivers, the brand approves (or asks for one change) and pays the last part. */
+function ContentStage({ booking: b, role, peer, onBooking }: { booking: Booking; role: Role; peer: string; onBooking: (b: Booking) => void }) {
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  const [changes, setChanges] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const plan = CONTENT_PLAN[b.contentPlan || "creator"];
+  const m = b.money;
+  const delivered = b.status === "delivered";
+  const revisionsLeft = (b.revisionsIncluded ?? 1) - (b.revisionsUsed ?? 0);
+  const direct = b.balanceMode === "direct";
+  const hoursLeft = b.autoApproveAt ? Math.max(1, Math.ceil((Date.parse(b.autoApproveAt) - Date.now()) / 3600000)) : 72;
+
+  const act = async (label: string, fn: () => Promise<{ booking: Booking }>) => {
+    setBusy(label);
+    setError("");
+    try {
+      onBooking((await fn()).booking);
+      setAsking(false);
+      setChanges("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setBusy("");
+      setPaying(false);
+    }
+  };
+  const approve = () => act("approve", () => api.bookingAction(b.id, "approve"));
+  const validLink = /^https?:\/\/\S+$/i.test(link.trim());
+
+  let body: ReactNode;
+  if (role === "creator" && !delivered) {
+    body = (
+      <div className="hs3-stage" key="deliver">
+        <p className="hs3-confirmed">
+          <Icon name="check" size={12} /> Shoot wrapped · {formatInr(m?.tokenRelease ?? 0)} released to you
+        </p>
+        <p className="hs3-ask">{b.revisionNote ? "Changes requested" : plan.creatorAsk}</p>
+        <p className="hs3-copy">{b.revisionNote ? `“${b.revisionNote}” — send the updated version.` : plan.creatorCopy(peer)}</p>
+        <label className="content-field">
+          <Icon name="link" size={15} />
+          <input
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            aria-label={plan.field}
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              setError("");
+            }}
+          />
+        </label>
+        <input
+          className="content-note"
+          placeholder={`Note for ${peer} (optional)`}
+          aria-label="Note"
+          maxLength={300}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <button
+          type="button"
+          className="hs3-primary"
+          disabled={!!busy || !validLink}
+          onClick={() => void act("deliver", () => api.bookingAction(b.id, "deliver", { link: link.trim(), note: note.trim() || undefined }))}
+        >
+          {busy === "deliver" ? "Sending…" : `Send to ${peer}`} {!busy && <Icon name="arrow" size={15} />}
+        </button>
+        <ol className="hs4-next">
+          <li className="now">{plan.step}</li>
+          <li>{peer} approves, or it auto-approves in 72h</li>
+          <li>Rest of your {formatInr(m?.payout ?? 0)} is released</li>
+        </ol>
+      </div>
+    );
+  } else if (role === "creator") {
+    body = (
+      <div className="hs3-stage" key="sent">
+        <p className="hs3-confirmed">
+          <Icon name="check" size={12} /> Sent to {peer}
+        </p>
+        <p className="hs3-ask">Waiting for approval</p>
+        <p className="hs3-copy">
+          The rest of your {formatInr(m?.payout ?? 0)} is released when {peer} approves — or automatically in {hoursLeft}h.
+        </p>
+        {b.delivery?.link && (
+          <a className="content-link" href={b.delivery.link} target="_blank" rel="noreferrer">
+            <Icon name="link" size={14} /> <span>{b.delivery.link}</span>
+          </a>
+        )}
+      </div>
+    );
+  } else if (!delivered) {
+    body = (
+      <div className="hs3-stage" key="wait">
+        <p className="hs3-confirmed">
+          <Icon name="check" size={12} /> Shoot wrapped · {formatInr(m?.shootPayment ?? 0)} held
+        </p>
+        <p className="hs3-ask">{b.revisionNote ? "Changes sent" : "Content is on the way"}</p>
+        <p className="hs3-copy">
+          {b.revisionNote
+            ? `You asked: “${b.revisionNote}”. ${peer} will send the updated version here.`
+            : `${plan.brandWait(peer)}. You'll review it here before the last part is paid.`}
+        </p>
+        <div className="content-wait">
+          <span className="hs4-wait-dots" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>Waiting for {peer}</span>
+        </div>
+        <PayParts booking={b} />
+      </div>
+    );
+  } else {
+    body = (
+      <div className="hs3-stage" key="review">
+        <p className="hs3-ask">Review the content</p>
+        <p className="hs3-copy">Approve to pay the last part. It auto-approves in {hoursLeft}h if you don't respond.</p>
+        {b.delivery?.link && (
+          <a className="content-link" href={b.delivery.link} target="_blank" rel="noreferrer">
+            <Icon name="link" size={14} /> <span>{b.delivery.link}</span>
+          </a>
+        )}
+        {b.delivery?.note && <p className="content-quote">“{b.delivery.note}”</p>}
+        <BalanceMode booking={b} role={role} onBooking={onBooking} />
+        <button
+          type="button"
+          className="hs3-primary"
+          disabled={!!busy}
+          onClick={() => (direct ? void approve() : setPaying(true))}
+        >
+          <Icon name="check" size={15} />
+          {busy === "approve" ? "Approving…" : direct ? `Approve · paid ${peer} directly` : `Approve & pay ${formatInr(m?.balanceDue ?? 0)}`}
+        </button>
+        {asking ? (
+          <div className="content-changes">
+            <textarea
+              rows={3}
+              placeholder={`What should ${peer} change?`}
+              aria-label="Changes"
+              maxLength={600}
+              value={changes}
+              onChange={(e) => setChanges(e.target.value)}
+            />
+            <div className="content-changes-row">
+              <button type="button" className="hs3-link" onClick={() => setAsking(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="content-send"
+                disabled={!!busy || !changes.trim()}
+                onClick={() => void act("revision", () => api.bookingAction(b.id, "revision", { note: changes.trim() }))}
+              >
+                {busy === "revision" ? "Sending…" : "Send changes"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="hs3-link" disabled={revisionsLeft <= 0 || !!busy} onClick={() => setAsking(true)}>
+            {revisionsLeft > 0 ? `Request changes · ${revisionsLeft} left` : "No changes left"}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <section className="hs3 end content" aria-live="polite">
+      <header className="hs3-head">
+        <small>CONTENT · {plan.label}</small>
+        <div className="hs3-progress" aria-label={delivered ? "Content sent, review next" : "Content next"}>
+          <i className={delivered ? "on" : "now"} />
+          <i className={delivered ? "now" : ""} />
+        </div>
+      </header>
+      {body}
+      {error && <p className="booking-error">{error}</p>}
+      <p className="hs3-foot">
+        <Icon name="shield" size={11} />
+        <span>{revisionsLeft > 0 ? "1 round of changes included · " : ""}auto-approves 72h after it's sent</span>
+      </p>
+      {paying && m && (
+        <DemoCheckout
+          amount={m.balanceDue}
+          title="Approve & pay the last part"
+          subtitle={`${peer} receives the rest of their ${formatInr(m.payout)} after commission.`}
+          onCancel={() => setPaying(false)}
+          onPaid={approve}
+        />
+      )}
+    </section>
   );
 }

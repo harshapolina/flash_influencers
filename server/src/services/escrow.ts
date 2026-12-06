@@ -10,6 +10,8 @@ import { nanoid } from "nanoid";
 import type { Booking, BookingOffer, BookingPayment, Handshake, Role } from "../db/types.js";
 
 export const TOKEN_RATE = 0.2;
+/** Paid in three parts: 20% token on booking, 40% when the shoot ends, the last 40% when the content is approved. */
+export const SHOOT_RATE = 0.4;
 export const REVISIONS_INCLUDED = 1;
 export const CHECKIN_RADIUS_M = 150;
 export const HOUR = 60 * 60 * 1000;
@@ -74,6 +76,16 @@ export function trueUpToken(b: Booking, now: number, label = "agreed price"): Bo
   return { ...b, price: q.total, payments };
 }
 
+/** The three parts of the brand's total and the creator's share released when the shoot ends. */
+export function stagesOf(q: { total: number; token: number; payout: number }) {
+  const afterShoot = Math.round(q.total * (TOKEN_RATE + SHOOT_RATE));
+  return {
+    shootPayment: Math.max(0, afterShoot - q.token),
+    finalPayment: q.total - Math.max(afterShoot, q.token),
+    tokenRelease: Math.round(q.payout * TOKEN_RATE),
+  };
+}
+
 export function moneyOf(b: Booking) {
   const q = quote(b.creatorFee ?? b.price, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
   const direct = sumOf(b, "direct");
@@ -87,6 +99,7 @@ export function moneyOf(b: Booking) {
     paidOut: sumOf(b, "payout", "cancellation_fee"),
     direct,
     commissionDue: sumOf(b, "commission_due"),
+    ...stagesOf(q),
   };
 }
 
@@ -303,7 +316,7 @@ export function pingJourney(b: Booking, fix: { lat: number; lon: number; accurac
 }
 
 export function setBalanceMode(b: Booking, mode: "app" | "direct"): Booking {
-  if (!["accepted", "in_progress"].includes(b.status)) deny("Choose how to pay before the shoot ends");
+  if (!["accepted", "in_progress", "delivered"].includes(b.status)) deny("Choose how to pay before the content is approved");
   return { ...b, balanceMode: mode };
 }
 
@@ -311,7 +324,8 @@ export function setBalanceMode(b: Booking, mode: "app" | "direct"): Booking {
 //
 // Start: the creator reads their code to the brand, the brand types it in; the brand reads theirs to the
 // creator, the creator types it in. When both match the shoot starts and fresh end codes are issued.
-// End: the same swap closes the shoot, charges the brand's balance and pays the creator.
+// End: the same swap closes the shoot: the 40% shoot payment is held and the creator's token share is released.
+// The booking then waits for the content (deliver → approve), where the last 40% is paid.
 
 const otherSide = (r: Role): Role => (r === "brand" ? "creator" : "brand");
 const shootCode = () => String(randomInt(100000, 1000000));
@@ -326,7 +340,7 @@ export function newHandshake(phase: Handshake["phase"], now: number): Handshake 
 /** Makes sure an accepted booking has start codes and a started one has end codes. */
 export function ensureHandshake(b: Booking, now: number): Booking {
   if (b.status === "accepted" && b.handshake?.phase !== "start") return { ...b, handshake: newHandshake("start", now) };
-  if (b.status === "in_progress" && b.handshake?.phase !== "end") return { ...b, handshake: newHandshake("end", now) };
+  if (b.status === "in_progress" && !b.shotAt && b.handshake?.phase !== "end") return { ...b, handshake: newHandshake("end", now) };
   return b;
 }
 
@@ -345,6 +359,7 @@ export function viewHandshake(h: Handshake, role: Role) {
 /** The creator says the shoot is done: both phones move on to the end codes. */
 export function markShootDone(b: Booking, now: number): Booking {
   if (b.status !== "in_progress") deny("The shoot hasn't started yet");
+  if (b.shotAt) deny("The shoot is already closed");
   const ready = ensureHandshake(b, now);
   if (ready.handshake!.wrapAt) return ready;
   return { ...ready, handshake: { ...ready.handshake!, wrapAt: new Date(now).toISOString() } };
@@ -357,7 +372,7 @@ export function markShootDone(b: Booking, now: number): Booking {
 export function verifyHandshake(b: Booking, role: Role, code: string, now: number) {
   const ready = ensureHandshake(b, now);
   const h = ready.handshake;
-  const live = h && ((h.phase === "start" && ready.status === "accepted") || (h.phase === "end" && ready.status === "in_progress"));
+  const live = h && ((h.phase === "start" && ready.status === "accepted") || (h.phase === "end" && ready.status === "in_progress" && !ready.shotAt));
   if (!h || !live) deny("There's no shoot code to enter right now");
   const other = otherSide(role);
   const who = other === "brand" ? "the brand" : "the creator";
@@ -378,7 +393,7 @@ export function verifyHandshake(b: Booking, role: Role, code: string, now: numbe
     next =
       h!.phase === "start"
         ? { ...next, status: "in_progress", startedAt: at, handshake: newHandshake("end", now) }
-        : approve(next, now, false, "Balance charged when the shoot ended");
+        : finishShoot(next, now);
   }
   return { booking: next, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
 }
@@ -387,7 +402,7 @@ export function verifyHandshake(b: Booking, role: Role, code: string, now: numbe
 export function refreshHandshakeCode(b: Booking, role: Role, now: number): Booking {
   const ready = ensureHandshake(b, now);
   const h = ready.handshake;
-  if (!h || !["accepted", "in_progress"].includes(ready.status)) deny("There's no shoot code to refresh");
+  if (!h || !["accepted", "in_progress"].includes(ready.status) || ready.shotAt) deny("There's no shoot code to refresh");
   const other = otherSide(role);
   if (h!.enteredBy[other]) deny("Your code was already confirmed");
   let code = shootCode();
@@ -406,8 +421,20 @@ export function areaOf(location: string) {
 
 // ── delivery & approval ──────────────────────────────
 
+/** Both end codes matched: charge the 40% shoot payment (held) and release the creator's token share. */
+export function finishShoot(b: Booking, now: number): Booking {
+  const m = moneyOf(b);
+  const payments = [...(b.payments || [])];
+  const charge = Math.min(m.shootPayment, m.balanceDue);
+  if (charge > 0) payments.push(pay("balance", charge, "Shoot payment (40%) — held until the content is approved", now));
+  const pct = Math.round((b.commissionRate ?? 0) * 100);
+  if (m.tokenRelease > 0) payments.push(pay("payout", m.tokenRelease, `Token share released to the creator (minus ${pct}% commission)`, now));
+  return { ...b, payments, shotAt: new Date(now).toISOString() };
+}
+
 export function deliver(b: Booking, d: { link?: string; note?: string }, now: number): Booking {
   if (b.status !== "in_progress") deny("Start the shoot before submitting content");
+  if (!b.shotAt && b.startedAt && b.handshake?.phase === "end") deny("Finish the shoot with the end codes first");
   if (!d.link?.trim() && !d.note?.trim()) deny("Add a link to the content or a short note");
   return {
     ...b,
@@ -433,25 +460,27 @@ export function requestRevision(b: Booking, note: string, now: number): Booking 
   };
 }
 
-/** Brand approves → balance charged (demo), creator paid the fee minus commission. */
+/** Brand approves → the last payment is charged (demo) and the creator gets the rest of the fee minus commission. */
 export function approve(b: Booking, now: number, auto = false, balanceLabel?: string): Booking {
   if (b.status !== "delivered" && !(b.status === "in_progress" && !auto)) deny("Nothing to approve yet");
   const m = moneyOf(b);
+  const released = sumOf(b, "payout");
   const payments = [...(b.payments || [])];
   const commissionPct = Math.round((b.commissionRate ?? 0) * 100);
   if (b.balanceMode === "direct" && !auto) {
     // Brand paid the creator outside Orbitly. Orbitly keeps its fees from the token it holds;
     // whatever is left goes to the creator, and a shortfall becomes a minus balance they owe.
     if (m.balanceDue > 0) payments.push(pay("direct", m.balanceDue, "Balance paid directly to the creator", now));
-    const net = m.payout - m.balanceDue;
+    const net = m.payout - m.balanceDue - released;
     if (net > 0) payments.push(pay("payout", net, `Rest of payout from escrow (fee minus ${commissionPct}% commission)`, now));
     if (net < 0) payments.push(pay("commission_due", -net, "Commission owed — balance was paid directly", now));
   } else {
     if (m.balanceDue > 0)
       payments.push(
-        pay("balance", m.balanceDue, balanceLabel || (auto ? "Balance auto-charged after 72h" : "Balance paid on approval"), now),
+        pay("balance", m.balanceDue, balanceLabel || (auto ? "Final payment auto-charged after 72h" : "Final payment on approval"), now),
       );
-    payments.push(pay("payout", m.payout, `Creator payout (fee minus ${commissionPct}% commission)`, now));
+    const rest = m.payout - released;
+    if (rest > 0) payments.push(pay("payout", rest, released ? `Rest of creator payout (fee minus ${commissionPct}% commission)` : `Creator payout (fee minus ${commissionPct}% commission)`, now));
   }
   return { ...b, status: "completed", payments, completedAt: new Date(now).toISOString(), autoApproved: auto || undefined };
 }

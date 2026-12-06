@@ -71,6 +71,10 @@ function nextStep(b: Booking, role: Role) {
         ? { icon: "pin" as const, text: `Start your trip, then swap start codes with ${peer}`, tone: "" }
         : { icon: "check" as const, text: `${peer} accepted · swap start codes when you meet`, tone: "" };
     case "in_progress":
+      if (b.shotAt)
+        return role === "creator"
+          ? { icon: "camera" as const, text: b.revisionNote ? "Changes requested · send the update" : "Shoot wrapped · deliver the content", tone: "warn" }
+          : { icon: "clock" as const, text: b.revisionNote ? `Changes sent · waiting for ${peer}` : `Shoot wrapped · ${peer} is preparing the content`, tone: "" };
       return { icon: "camera" as const, text: `Shoot running · swap end codes when it's done${codes ? ` (${codes}/2)` : ""}`, tone: "go" };
     case "delivered":
       return role === "brand"
@@ -156,7 +160,7 @@ export function LiveBookingCard({ role, creators = [] }: { role: Role; creators?
                 </p>
                 <span className="live-amount">
                   <b>{formatInr(amount)}</b>
-                  <em className={`live-pill p-${b.status}`}>{STATUS_PILL[b.status] || b.status}</em>
+                  <em className={`live-pill p-${b.status}`}>{b.status === "in_progress" && b.shotAt ? "Content" : STATUS_PILL[b.status] || b.status}</em>
                 </span>
               </header>
 
@@ -180,7 +184,7 @@ export function LiveBookingCard({ role, creators = [] }: { role: Role; creators?
                     ? "Respond"
                     : b.status === "pending" && role === "creator"
                     ? "Review request"
-                    : b.status === "accepted" || b.status === "in_progress"
+                    : (b.status === "accepted" || b.status === "in_progress") && !b.shotAt
                       ? "Open shoot codes"
                       : "Open booking"}
                   <Icon name="arrow" size={13} />

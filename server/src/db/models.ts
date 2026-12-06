@@ -224,6 +224,8 @@ const BookingSchema = new Schema(
     filledBy: String,
     journey: { type: Schema.Types.Mixed, default: undefined },
     balanceMode: String,
+    contentPlan: String,
+    shotAt: String,
   },
   { versionKey: false },
 );
