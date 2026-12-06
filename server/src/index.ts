@@ -9,6 +9,7 @@ import { ensureDefaultRoles } from "./admin/session.js";
 import { ensureDefaultRequirements } from "./services/verification.js";
 import { runDocumentSweeps } from "./services/documents.js";
 import { expireInvitations } from "./services/waitlist.js";
+import { sweepBookingTimers } from "./routes/bookings.js";
 
 const app = createApp();
 
@@ -25,6 +26,10 @@ function startJobs() {
   };
   setTimeout(run, 15_000);
   setInterval(run, 10 * 60_000).unref();
+  // Booking timers: shoot auto-confirm (2h), "content due soon" reminders, 72h auto-approve.
+  const bookings = () => sweepBookingTimers().catch((error) => console.warn("[jobs] booking sweep failed", error));
+  setTimeout(bookings, 20_000);
+  setInterval(bookings, 5 * 60_000).unref();
 }
 
 async function start() {

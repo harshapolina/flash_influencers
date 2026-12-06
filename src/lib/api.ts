@@ -337,7 +337,7 @@ export const api = {
       | "journey/ping"
       | "balance-mode"
       | "check-in" | "deliver" | "revision" | "approve" | "rate" | "cancel" | "dispute" | "resolve"
-      | "close-request" | "close-respond",
+      | "close-request" | "close-respond" | "confirm-shoot" | "extend-due",
     body: Record<string, unknown> = {},
   ) =>
     request<{ booking: import("../types").Booking }>(`/bookings/${id}/${action}`, {
@@ -372,8 +372,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ code }),
     }),
-  markShootDone: (id: string) =>
-    request<{ booking: import("../types").Booking }>(`/bookings/${id}/shoot-done`, { method: "POST" }),
+  markShootDone: (id: string, dueAt?: string) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/shoot-done`, {
+      method: "POST",
+      body: JSON.stringify(dueAt ? { dueAt } : {}),
+    }),
   refreshShootCode: (id: string) =>
     request<{ booking: import("../types").Booking }>(`/bookings/${id}/handshake/refresh`, { method: "POST" }),
   listMessages: (tab = "all") =>
@@ -525,7 +528,7 @@ export type MatchResult = {
 
 export type AppNotification = {
   id: string;
-  kind: "booking_new" | "booking_accepted" | "booking_declined" | "booking_started" | "booking_completed";
+  kind: "booking_new" | "booking_accepted" | "booking_declined" | "booking_started" | "booking_completed" | "booking_update";
   title: string;
   body: string;
   bookingId?: string;

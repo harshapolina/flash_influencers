@@ -223,8 +223,16 @@ export type Booking = {
   balanceMode?: "app" | "direct";
   /** Where the content goes: posted on the creator's page (collab), edited video for the brand's page, or raw footage. */
   contentPlan?: ContentPlan;
-  /** Both end codes matched: the shoot payment is held and the creator's token share released. Delivery comes next. */
+  /** Shoot confirmed: the shoot payment is held and the creator's token share released. Delivery comes next. */
   shotAt?: string;
+  /** Creator tapped "Shoot done"; the brand confirms (or it confirms itself after 2h). */
+  wrappedAt?: string;
+  /** When the creator said the content would be ready. */
+  contentDueAt?: string;
+  /** Set once the "reel due soon" reminder has gone out. */
+  dueReminderSentAt?: string;
+  /** Times the brand gave more time after the due date. */
+  dueExtensions?: number;
 };
 
 export type ContentPlan = "creator" | "brand" | "raw";
@@ -388,6 +396,7 @@ export type AppNotification = {
     | "booking_declined"
     | "booking_started"
     | "booking_completed"
+    | "booking_update"
     | "account_update";
   title: string;
   body: string;

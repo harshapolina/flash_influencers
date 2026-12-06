@@ -230,8 +230,8 @@ function BookingCard({
         <div className="hb-live">
           <span className="hb-live-dot" aria-hidden="true" />
           {role === "brand"
-            ? `${counterpart} is shooting. Swap end codes in the booking when you wrap up.`
-            : `Shoot in progress for ${counterpart}. Swap end codes in the booking when you wrap up.`}
+            ? `${counterpart} is shooting. You'll confirm in the booking when they tap Shoot done.`
+            : `Shoot in progress for ${counterpart}. Tap Shoot done in the booking when you wrap up.`}
         </div>
       )}
 

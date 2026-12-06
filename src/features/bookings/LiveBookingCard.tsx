@@ -75,7 +75,11 @@ function nextStep(b: Booking, role: Role) {
         return role === "creator"
           ? { icon: "camera" as const, text: b.revisionNote ? "Changes requested · send the update" : "Shoot wrapped · deliver the content", tone: "warn" }
           : { icon: "clock" as const, text: b.revisionNote ? `Changes sent · waiting for ${peer}` : `Shoot wrapped · ${peer} is preparing the content`, tone: "" };
-      return { icon: "camera" as const, text: `Shoot running · swap end codes when it's done${codes ? ` (${codes}/2)` : ""}`, tone: "go" };
+      if (b.wrappedAt || b.handshake?.wrapAt)
+        return role === "brand"
+          ? { icon: "check" as const, text: `${peer} finished the shoot · confirm it`, tone: "warn" }
+          : { icon: "clock" as const, text: `Shoot done · waiting for ${peer} to confirm`, tone: "" };
+      return { icon: "camera" as const, text: role === "creator" ? "Shoot running · tap Shoot done when you wrap up" : `Shoot running · ${peer} taps Shoot done when finished`, tone: "go" };
     case "delivered":
       return role === "brand"
         ? { icon: "camera" as const, text: "Content delivered · review and approve", tone: "warn" }

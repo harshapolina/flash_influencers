@@ -39,7 +39,7 @@ const seenLive = new Set<string>();
  * Creator-side booking popup.
  *  1. A brand books you → request with the payout, date and area (the exact spot stays hidden).
  *  2. You accept → the same popup shows the brand's location, the shoot codes and chat.
- *  3. Start codes swapped → shoot runs; end codes swapped → you're paid.
+ *  3. Start codes swapped → shoot runs; Shoot done → the brand confirms → content → you're paid.
  */
 
 /** Matches MAX_CREATOR_COUNTERS on the server. */
@@ -190,7 +190,8 @@ export function InstantBookingPopup({
   const pending = booking.status === "pending";
   const done = booking.status === "completed";
   const started = booking.status === "in_progress";
-  // After the end codes: the content stage (part 3 of the payment).
+  // After the brand confirms the shoot: the content stage (part 3 of the payment).
+  const shootDone = started && !booking.shotAt && Boolean(booking.wrappedAt || booking.handshake?.wrapAt);
   const delivered = booking.status === "delivered";
   const wrapped = Boolean(booking.shotAt) && (started || delivered);
   const offer = booking.offers?.find((o) => o.status === "open" && o.by === "brand");
@@ -409,7 +410,9 @@ export function InstantBookingPopup({
                     ? "Content sent"
                     : "Shoot wrapped"
                   : started
-                    ? "Shoot in progress"
+                    ? shootDone
+                      ? "Shoot done"
+                      : "Shoot in progress"
                     : "Request accepted"}
             </small>
             <h2 className="ibp-title">
@@ -418,23 +421,27 @@ export function InstantBookingPopup({
                 : wrapped
                   ? delivered
                     ? `Waiting for ${brand} to approve.`
-                    : "Now deliver the content."
+                    : booking.contentDueAt
+                      ? `Content due ${new Date(booking.contentDueAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "numeric", minute: "2-digit" })}.`
+                      : "Now deliver the content."
                 : started
-                  ? `Shooting with ${brand}.`
+                  ? shootDone
+                    ? `Waiting for ${brand} to confirm.`
+                    : `Shooting with ${brand}.`
                   : `You're booked with ${brand}.`}
             </h2>
             <p className="ibp-accepted-copy">
               {done
                 ? booking.shotAt
                   ? "The brand approved the content — your full payment is released."
-                  : "Both end codes matched and the brand's payment went through."
+                  : "The shoot is done and the brand's payment went through."
                 : wrapped
                   ? delivered
                     ? "The rest of your payment releases when they approve — or automatically in 72h."
                     : `${formatInr(booking.money?.tokenRelease ?? 0)} released to you. Send the content to get the rest.`
                 : started
-                  ? booking.handshake?.wrapAt
-                    ? "Swap end codes with the brand to wrap the shoot and get your first payment."
+                  ? shootDone
+                    ? `${formatInr(booking.money?.tokenRelease ?? 0)} is released to you as soon as they confirm.`
                     : "You're live. Take your time to get the shots right."
                   : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
             </p>

@@ -33,13 +33,15 @@ function make(over: Partial<Booking> = {}, opts: { offer?: number; together?: nu
 
 const started = (b: Booking): Booking => ({ ...b, status: "in_progress" });
 const codesOf = (b: Booking) => b.handshake!.codes;
-/** Accepted → start codes → end codes: the shoot is wrapped and content is next. */
-function wrapped(): Booking {
+/** Accepted → start codes: the shoot is running. */
+function startedWithCodes(): Booking {
   let b = E.accept(make(), NOW);
   b = E.verifyHandshake(b, "brand", codesOf(b).creator, NOW).booking;
-  b = E.verifyHandshake(b, "creator", codesOf(b).brand, NOW).booking;
-  b = E.verifyHandshake(b, "creator", codesOf(b).brand, NOW + 2 * H).booking;
-  return E.verifyHandshake(b, "brand", codesOf(b).creator, NOW + 2 * H).booking;
+  return E.verifyHandshake(b, "creator", codesOf(b).brand, NOW).booking;
+}
+/** Shoot done (content due in 24h) and confirmed by the brand: content is next. */
+function wrapped(): Booking {
+  return E.confirmShoot(E.markShootDone(startedWithCodes(), NOW, NOW + 24 * H), NOW + 2 * 60_000);
 }
 
 describe("fees and tokens", () => {
@@ -176,8 +178,9 @@ describe("two-way shoot codes", () => {
     b = E.verifyHandshake(first.booking, "creator", start.brand, NOW).booking;
     expect(b.status).toBe("in_progress");
     expect(b.startedAt).toBeDefined();
-    expect(b.handshake?.phase).toBe("end");
-    expect(codes(b).brand).not.toBe(start.brand);
+    // No end codes any more: the shoot ends with "Shoot done" + the brand's confirm.
+    expect(b.handshake?.phase).toBe("start");
+    expect(E.applyTimeRules(b, NOW).handshake?.phase).toBe("start");
   });
 
   it("rejects the wrong code, counts tries and locks after 5", () => {
@@ -192,7 +195,7 @@ describe("two-way shoot codes", () => {
     expect(E.verifyHandshake(b, "creator", codes(b).brand, NOW).matched).toBe(true);
   });
 
-  it("end codes hold the 40% shoot payment and release the creator's token share", () => {
+  it("confirming the shoot holds the 40% shoot payment and releases the creator's token share", () => {
     const b = wrapped();
     const m = E.moneyOf(b);
     expect(b.status).toBe("in_progress");
@@ -203,11 +206,49 @@ describe("two-way shoot codes", () => {
     expect(b.payments!.find((p) => p.kind === "balance")?.label).toMatch(/Shoot payment/);
   });
 
-  it("no more end codes once the shoot is wrapped", () => {
+  it("the shoot can't be closed twice and there are no codes to enter after it", () => {
     const b = wrapped();
     expect(() => E.markShootDone(b, NOW)).toThrow(/already closed/);
     expect(() => E.verifyHandshake(b, "brand", "123456", NOW)).toThrow(/no shoot code/);
-    expect(E.applyTimeRules(b, NOW).handshake).toEqual(b.handshake);
+  });
+
+  it("Shoot done needs a due date within 7 days and waits for the brand", () => {
+    const live = startedWithCodes();
+    expect(() => E.markShootDone(live, NOW, NOW + 8 * 24 * H)).toThrow(/7 days/);
+    const done = E.markShootDone(live, NOW, NOW + 24 * H);
+    expect(done.wrappedAt).toBeTruthy();
+    expect(done.contentDueAt).toBe(new Date(NOW + 24 * H).toISOString());
+    expect(done.shotAt).toBeUndefined();
+    expect(E.moneyOf(done).paid).toBe(2160);
+  });
+
+  it("confirms itself 2 hours after Shoot done if the brand doesn't", () => {
+    const done = E.markShootDone(startedWithCodes(), NOW, NOW + 24 * H);
+    expect(E.applyTimeRules(done, NOW + H).shotAt).toBeUndefined();
+    const auto = E.applyTimeRules(done, NOW + 2 * H);
+    expect(auto.shotAt).toBeTruthy();
+    expect(E.moneyOf(auto).paid).toBe(6480);
+  });
+
+  it("raw footage: the brand approves on the spot and everything is paid", () => {
+    const done = E.markShootDone(startedWithCodes(), NOW);
+    const b = E.finishOnSpot(done, NOW);
+    const m = E.moneyOf(b);
+    expect(b.status).toBe("completed");
+    expect([m.paid, m.paidOut, m.held]).toEqual([10800, 8500, 2300]);
+  });
+
+  it("reminds the creator 3h before the due time and the brand can give more time", () => {
+    const b = wrapped();
+    expect(E.applyTimeRules(b, NOW + 20 * H).dueReminderSentAt).toBeUndefined();
+    const reminded = E.applyTimeRules(b, NOW + 22 * H);
+    expect(reminded.dueReminderSentAt).toBeTruthy();
+    const later = E.extendDue(reminded, NOW + 30 * H);
+    expect(later.contentDueAt).toBe(new Date(NOW + 54 * H).toISOString());
+    expect(later.dueReminderSentAt).toBeUndefined();
+    let x = later;
+    x = E.extendDue(E.extendDue(x, NOW), NOW);
+    expect(() => E.extendDue(x, NOW)).toThrow(/3 times/);
   });
 
   it("older accepted bookings get codes when read", () => {
@@ -232,7 +273,7 @@ describe("three-part payment", () => {
     let b = E.accept(make(), NOW);
     b = E.verifyHandshake(b, "brand", codesOf(b).creator, NOW).booking;
     b = E.verifyHandshake(b, "creator", codesOf(b).brand, NOW).booking;
-    expect(() => E.deliver(b, { note: "early" }, NOW)).toThrow(/end codes/);
+    expect(() => E.deliver(b, { note: "early" }, NOW)).toThrow(/Shoot done/);
     b = wrapped();
     b = E.deliver(b, { link: "https://instagram.com/reel/x" }, NOW + 3 * H);
     expect(b.status).toBe("delivered");

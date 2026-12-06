@@ -31,7 +31,7 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
 
 type Step = { key: string; label: string; done: (b: Booking) => boolean };
 const confirmed = (b: Booking) => Boolean(b.acceptedAt) || ["accepted", "in_progress", "delivered", "completed"].includes(b.status);
-/** On-site: start codes → end codes → content approved. Remote: content is delivered and reviewed instead. */
+/** On-site: start codes → Shoot done + brand confirms → content approved. Remote: content is delivered and reviewed instead. */
 const ONSITE_STEPS: Step[] = [
   { key: "req", label: "Requested", done: () => true },
   { key: "ok", label: "Accepted", done: confirmed },
@@ -186,7 +186,7 @@ export function BookingDetailSheet({
       );
     else if (b.status === "in_progress" && !remote)
       next = (
-        <NextCard tone="act" title="Shoot in progress" body={`Done shooting? Swap end codes with ${peer} — ${inr(m?.tokenRelease)} is released to you.`}>
+        <NextCard tone="act" title="Shoot in progress" body={`Done shooting? Tap Shoot done — ${inr(m?.tokenRelease)} is released when ${peer} confirms.`}>
           {shoot}
         </NextCard>
       );
@@ -241,7 +241,7 @@ export function BookingDetailSheet({
       next = remote ? (
         <NextCard tone="wait" title="Shoot in progress" body={`${peer} will submit the content here for your review.`} />
       ) : (
-        <NextCard tone="act" title="Shoot in progress" body={`When it's done, swap end codes with ${peer}. The ${inr(m?.shootPayment)} shoot payment is held until you approve the content.`}>
+        <NextCard tone="act" title="Shoot in progress" body={`When ${peer} taps Shoot done, you confirm. The ${inr(m?.shootPayment)} shoot payment is held until you approve the content.`}>
           {shoot}
         </NextCard>
       );

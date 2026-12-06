@@ -29,6 +29,7 @@ const ICONS: Record<AppNotification["kind"], IconName> = {
   booking_declined: "close",
   booking_started: "camera",
   booking_completed: "sparkles",
+  booking_update: "clock",
 };
 
 function readDismissed() {

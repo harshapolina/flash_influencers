@@ -16,7 +16,7 @@ const CLOSED = ["rejected", "declined", "expired", "cancelled", "refunded", "fil
 
 /**
  * Brand-side status popup for a booking: waiting → accepted (swap start codes, chat) →
- * shoot running (swap end codes) → complete (balance charged).
+ * shoot running → Shoot done (brand confirms) → content → complete.
  */
 
 /** Matches MAX_CREATOR_COUNTERS on the server. */
@@ -92,7 +92,8 @@ export function BrandInstantStatusPopup({
   const accepted = !closed && status !== "pending";
   const done = status === "completed";
   const started = status === "in_progress";
-  // After the end codes: the content stage (part 3 of the payment).
+  // After the brand confirms the shoot: the content stage (part 3 of the payment).
+  const shootDone = started && !booking?.shotAt && Boolean(booking?.wrappedAt || booking?.handshake?.wrapAt);
   const delivered = status === "delivered";
   const wrapped = Boolean(booking?.shotAt) && (started || delivered);
   const firstName = creator.name.split(" ")[0];
@@ -165,6 +166,8 @@ export function BrandInstantStatusPopup({
         ? delivered
           ? "CONTENT TO REVIEW"
           : "SHOOT WRAPPED"
+      : shootDone
+        ? "SHOOT DONE"
       : started
         ? "SHOOT IN PROGRESS"
         : accepted
@@ -197,7 +200,9 @@ export function BrandInstantStatusPopup({
           ? `${firstName} sent the content.`
           : `Shoot with ${firstName} is wrapped.`
       : started
-        ? `Shooting with ${firstName}.`
+        ? shootDone
+          ? `${firstName} finished the shoot.`
+          : `Shooting with ${firstName}.`
         : accepted
           ? `${firstName} accepted your request.`
           : counter
@@ -220,10 +225,12 @@ export function BrandInstantStatusPopup({
       : wrapped
         ? delivered
           ? "Review it below. Approve to pay the last part, or ask for one round of changes."
-          : `${formatInr(m?.shootPayment ?? 0)} shoot payment is held. ${firstName} sends the content next.`
+          : `${firstName} sends the content next. You'll review it before the last part is paid.`
       : started
-        ? booking?.handshake?.wrapAt
-          ? `Swap end codes to wrap the shoot. The ${formatInr(m?.shootPayment ?? 0)} shoot payment is held until you approve the content.`
+        ? shootDone
+          ? booking?.contentPlan === "raw"
+            ? "If you have the footage, approve below to finish."
+            : "Confirm it below, then the content comes next."
           : `You're live with ${firstName}. Take your time to get it right.`
         : accepted
           ? booking?.journey?.arrivedAt

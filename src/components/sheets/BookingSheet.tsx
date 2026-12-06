@@ -144,7 +144,7 @@ export function BookingSheet({
   const feeRate = fresh?.brandFeeRate ?? FALLBACK_FEE_RATE;
   const total = fresh ? fresh.total : fee + Math.round(fee * feeRate);
   const token = fresh ? fresh.token : Math.round(total * 0.2);
-  /** Second of the three parts: 40%, held when the end codes match (same rounding as the server). */
+  /** Second of the three parts: 40%, held when the brand confirms the shoot (same rounding as the server). */
   const shootPart = Math.max(0, Math.round(total * 0.6) - token);
   // Say why Reserve can't be tapped instead of leaving a silently disabled button.
   const blocker = offerOn && !offerAmount

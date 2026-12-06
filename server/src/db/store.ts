@@ -253,6 +253,10 @@ export const store = {
   },
 
   /** Bookings of just these creators (availability checks for a search), newest first. */
+  async listBookingsByStatus(statuses: string[]) {
+    return (await BookingModel.find({ status: { $in: statuses } }).lean()).map((b) => lean<Booking>(b));
+  },
+
   async listBookingsForCreators(creatorIds: number[]) {
     if (!creatorIds.length) return [] as Booking[];
     return (await BookingModel.find({ creatorId: { $in: creatorIds } }).sort({ createdAt: -1 }).lean()).map((b) =>

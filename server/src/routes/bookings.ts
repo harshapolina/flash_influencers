@@ -108,7 +108,49 @@ async function withTimeRules(b: Booking) {
     });
   }
   if (saved.status === "completed") await onCompleted(saved, "auto");
+  if (saved.shotAt && !b.shotAt) await onShootConfirmed(saved, "auto");
+  if (saved.dueReminderSentAt && !b.dueReminderSentAt) {
+    void notifyUser(saved.creatorUserId, {
+      kind: "booking_update",
+      title: "Content due soon",
+      body: `${saved.brandName || "The brand"}'s ${saved.deliverable} is due ${formatDue(saved.contentDueAt)}. Send it from the booking.`,
+      bookingId: saved.id,
+      threadId: saved.threadId,
+    });
+  }
   return saved;
+}
+
+/** "Tue, 6 pm" in India time. */
+function formatDue(iso?: string) {
+  if (!iso) return "soon";
+  return new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "numeric", minute: "2-digit" });
+}
+
+/** Shoot confirmed (by the brand, or by itself after 2h): tell both sides what's held, released and due. */
+async function onShootConfirmed(b: Booking, how: "brand" | "auto") {
+  const m = escrow.moneyOf(b);
+  const creator = (b.creatorName || "The creator").split(" ")[0];
+  const ask = CONTENT_ASK[b.contentPlan || "creator"];
+  await announce(b, {
+    brand: `${how === "auto" ? "Shoot confirmed automatically. " : "Shoot confirmed. "}${escrow.formatInr(m.shootPayment)} is held — ${creator} will ${ask.brand} by ${formatDue(b.contentDueAt)}.`,
+    creator: `Shoot confirmed. ${escrow.formatInr(m.tokenRelease)} released to you — ${ask.creator} by ${formatDue(b.contentDueAt)} to get the rest.`,
+    work: { status: "Shoot done · content next", progress: 75, bucket: "active" },
+  });
+  await postToChat(b, b.creatorUserId || b.brandUserId, "deal", `Shoot done · ${escrow.formatInr(m.tokenRelease)} released to the creator`);
+  void notifyUser(b.creatorUserId, {
+    kind: "booking_update",
+    title: "Shoot confirmed",
+    body: `${escrow.formatInr(m.tokenRelease)} released. Content due ${formatDue(b.contentDueAt)}.`,
+    bookingId: b.id,
+    threadId: b.threadId,
+  });
+}
+
+/** Background sweep: auto-confirms shoots, sends due reminders and auto-approves content even when nobody opens the app. */
+export async function sweepBookingTimers() {
+  const live = await store.listBookingsByStatus(["in_progress", "delivered", "pending"]);
+  for (const b of live) await withTimeRules(b);
 }
 
 type Access = { booking: Booking; role: Role };
@@ -948,7 +990,7 @@ bookingsRouter.post("/:id/check-in", requireCapability("bookings.progress"), asy
   }
 });
 
-/** One side types the code the other read out. Both start codes → shoot starts; both end codes → shoot closes and the balance is charged. */
+/** One side types the code the other read out. Both start codes → the shoot starts (older bookings may still finish with end codes). */
 bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const body = z.object({ code: z.string().min(4).max(12) }).parse(req.body);
@@ -986,14 +1028,7 @@ bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), as
         threadId: saved.threadId,
       });
     } else if (saved.shotAt && !before.shotAt) {
-      const m = escrow.moneyOf(saved);
-      const ask = CONTENT_ASK[saved.contentPlan || "creator"];
-      await announce(saved, {
-        brand: `Shoot wrapped. ${escrow.formatInr(m.shootPayment)} shoot payment is held — ${creator} will now ${ask.brand}.`,
-        creator: `Shoot wrapped. ${escrow.formatInr(m.tokenRelease)} released to you — now ${ask.creator} to get the rest.`,
-        work: { status: "Shoot done · content next", progress: 75, bucket: "active" },
-      });
-      await postToChat(saved, saved.creatorUserId || saved.brandUserId, "deal", `Shoot wrapped · ${escrow.formatInr(m.tokenRelease)} released to the creator`);
+      await onShootConfirmed(saved, "brand");
     } else {
       const phase = saved.handshake?.phase === "end" ? "end" : "start";
       await announce(
@@ -1011,26 +1046,76 @@ bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), as
   }
 });
 
-/** Creator taps "Shoot completed": the end codes come up on both phones. */
+/** Creator taps "Shoot done" and says when the content will be ready; the brand confirms next. */
 bookingsRouter.post("/:id/shoot-done", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z.object({ dueAt: z.string().datetime().optional() }).parse(req.body ?? {});
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
-    const already = Boolean(a.booking.handshake?.wrapAt);
-    const saved = await save(a.booking, escrow.markShootDone(a.booking, Date.now()));
+    const already = escrow.isWrapped(a.booking);
+    const saved = await save(a.booking, escrow.markShootDone(a.booking, Date.now(), body.dueAt ? Date.parse(body.dueAt) : undefined));
     if (!already) {
-      const creator = saved.creatorName || "The creator";
+      const creator = (saved.creatorName || "The creator").split(" ")[0];
+      const raw = saved.contentPlan === "raw";
       await announce(
         saved,
         {
-          brand: `${creator} marked the shoot as done. Read them your end code to finish.`,
-          creator: `You marked the shoot as done. Ask ${saved.brandName || "the brand"} for their end code.`,
-          work: { status: "Wrapping up" },
+          brand: raw
+            ? `${creator} finished the shoot. Got the footage? Approve & finish, or confirm and get it by ${formatDue(saved.contentDueAt)}.`
+            : `${creator} finished the shoot — content due ${formatDue(saved.contentDueAt)}. Confirm to continue.`,
+          creator: `You marked the shoot as done. ${saved.brandName || "The brand"} confirms next (automatically in 2 hours).`,
+          work: { status: "Shoot done · confirming" },
         },
         "brand",
       );
+      void notifyUser(saved.brandUserId, {
+        kind: "booking_update",
+        title: "Confirm the shoot",
+        body: raw ? `${creator} finished the shoot. Got the footage?` : `${creator} finished the shoot. Content due ${formatDue(saved.contentDueAt)}.`,
+        bookingId: saved.id,
+        threadId: saved.threadId,
+      });
     }
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+/** Brand confirms the shoot (40% held, token share released) — or, with `finish`, approves raw footage on the spot. */
+bookingsRouter.post("/:id/confirm-shoot", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
+    const body = z.object({ finish: z.boolean().optional() }).parse(req.body ?? {});
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const before = a.booking;
+    const now = Date.now();
+    const saved = await save(before, body.finish ? escrow.finishOnSpot(before, now) : escrow.confirmShoot(before, now));
+    if (saved.status === "completed") await onCompleted(saved);
+    else if (saved.shotAt && !before.shotAt) await onShootConfirmed(saved, "brand");
+    return ok(res, { booking: present(saved, req.user!.role) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+/** Content is late: the brand gives one more day. */
+bookingsRouter.post("/:id/extend-due", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const saved = await save(a.booking, escrow.extendDue(a.booking, Date.now()));
+    await announce(
+      saved,
+      {
+        brand: `You gave ${(saved.creatorName || "the creator").split(" ")[0]} until ${formatDue(saved.contentDueAt)}.`,
+        creator: `${saved.brandName || "The brand"} gave you more time — content now due ${formatDue(saved.contentDueAt)}.`,
+      },
+      "creator",
+    );
     return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
     return sendError(res, error);

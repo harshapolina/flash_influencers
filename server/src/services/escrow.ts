@@ -21,6 +21,13 @@ export const MIN_OFFER_RATE = 0.5;
 /** Before accepting, a creator may suggest their own price this many times. */
 export const MAX_CREATOR_COUNTERS = 2;
 export const HANDSHAKE_MAX_ATTEMPTS = 5;
+/** After "Shoot done" the brand has this long to confirm before it confirms itself. */
+export const CONFIRM_WINDOW_MS = 2 * HOUR;
+/** The creator is reminded this long before the content is due. */
+export const DUE_REMINDER_MS = 3 * HOUR;
+export const MAX_DUE_MS = 7 * 24 * HOUR;
+export const EXTEND_DUE_MS = 24 * HOUR;
+export const MAX_DUE_EXTENSIONS = 3;
 
 export class EscrowError extends Error {
   status = 400;
@@ -323,9 +330,10 @@ export function setBalanceMode(b: Booking, mode: "app" | "direct"): Booking {
 // ── two-way shoot codes ──────────────────────────────
 //
 // Start: the creator reads their code to the brand, the brand types it in; the brand reads theirs to the
-// creator, the creator types it in. When both match the shoot starts and fresh end codes are issued.
-// End: the same swap closes the shoot: the 40% shoot payment is held and the creator's token share is released.
-// The booking then waits for the content (deliver → approve), where the last 40% is paid.
+// creator, the creator types it in. When both match the shoot starts.
+// End: no codes. The creator taps "Shoot done" and says when the content will be ready; the brand confirms
+// (or it confirms itself after 2h). That holds the 40% shoot payment and releases the creator's token share.
+// The content follows on its due date (deliver → approve), where the last 40% is paid.
 
 const otherSide = (r: Role): Role => (r === "brand" ? "creator" : "brand");
 const shootCode = () => String(randomInt(100000, 1000000));
@@ -337,10 +345,9 @@ export function newHandshake(phase: Handshake["phase"], now: number): Handshake 
   return { phase, codes: { brand, creator }, enteredBy: {}, attempts: { brand: 0, creator: 0 }, issuedAt: new Date(now).toISOString() };
 }
 
-/** Makes sure an accepted booking has start codes and a started one has end codes. */
+/** Makes sure an accepted booking has start codes. */
 export function ensureHandshake(b: Booking, now: number): Booking {
   if (b.status === "accepted" && b.handshake?.phase !== "start") return { ...b, handshake: newHandshake("start", now) };
-  if (b.status === "in_progress" && !b.shotAt && b.handshake?.phase !== "end") return { ...b, handshake: newHandshake("end", now) };
   return b;
 }
 
@@ -356,13 +363,57 @@ export function viewHandshake(h: Handshake, role: Role) {
   };
 }
 
-/** The creator says the shoot is done: both phones move on to the end codes. */
-export function markShootDone(b: Booking, now: number): Booking {
+/** True once the creator has tapped "Shoot done" (older bookings kept it on the end-code handshake). */
+export const isWrapped = (b: Booking) => Boolean(b.wrappedAt || b.handshake?.wrapAt);
+
+/** The creator says the shoot is done and when the content will be ready; the brand confirms next. */
+export function markShootDone(b: Booking, now: number, dueAt?: number): Booking {
   if (b.status !== "in_progress") deny("The shoot hasn't started yet");
   if (b.shotAt) deny("The shoot is already closed");
-  const ready = ensureHandshake(b, now);
-  if (ready.handshake!.wrapAt) return ready;
-  return { ...ready, handshake: { ...ready.handshake!, wrapAt: new Date(now).toISOString() } };
+  const due = dueAt ?? now;
+  if (!Number.isFinite(due) || due < now - 60_000 || due > now + MAX_DUE_MS) deny("Pick when the content will be ready (within 7 days)");
+  return {
+    ...b,
+    wrappedAt: b.wrappedAt || new Date(now).toISOString(),
+    contentDueAt: new Date(Math.max(due, now)).toISOString(),
+    dueReminderSentAt: undefined,
+  };
+}
+
+/** The brand confirms the shoot is done: the 40% shoot payment is held and the creator's token share released. */
+export function confirmShoot(b: Booking, now: number): Booking {
+  if (b.status !== "in_progress") deny("The shoot isn't running");
+  if (b.shotAt) return b;
+  if (!isWrapped(b)) deny("The creator hasn't marked the shoot as done yet");
+  return finishShoot(b, now);
+}
+
+/** Raw footage handed over at the shoot: the brand approves on the spot and the booking closes. */
+export function finishOnSpot(b: Booking, now: number): Booking {
+  if (!["in_progress", "delivered"].includes(b.status)) deny("The shoot isn't running");
+  if (!isWrapped(b) && !b.shotAt) deny("The creator hasn't marked the shoot as done yet");
+  return approve(b.shotAt ? b : finishShoot(b, now), now, false, "Final payment — footage handed over at the shoot");
+}
+
+/** The content is late: the brand gives the creator one more day. */
+export function extendDue(b: Booking, now: number): Booking {
+  if (b.status !== "in_progress" || !b.shotAt) deny("There's no content due right now");
+  if ((b.dueExtensions ?? 0) >= MAX_DUE_EXTENSIONS) deny("You've already given more time 3 times — raise an issue instead");
+  const due = Math.max(b.contentDueAt ? Date.parse(b.contentDueAt) : now, now) + EXTEND_DUE_MS;
+  return { ...b, contentDueAt: new Date(due).toISOString(), dueExtensions: (b.dueExtensions ?? 0) + 1, dueReminderSentAt: undefined };
+}
+
+/** Confirms the shoot by itself 2h after "Shoot done" if the brand didn't. */
+export function autoConfirmIfDue(b: Booking, now: number): Booking {
+  if (b.status !== "in_progress" || b.shotAt || !b.wrappedAt) return b;
+  return now - Date.parse(b.wrappedAt) >= CONFIRM_WINDOW_MS ? finishShoot(b, now) : b;
+}
+
+/** Marks the "content due soon" reminder as sent once it's within 3h of the due time. */
+export function dueReminderIfDue(b: Booking, now: number): Booking {
+  if (b.status !== "in_progress" || !b.shotAt || !b.contentDueAt || b.dueReminderSentAt) return b;
+  const left = Date.parse(b.contentDueAt) - now;
+  return left <= DUE_REMINDER_MS && left > 0 ? { ...b, dueReminderSentAt: new Date(now).toISOString() } : b;
 }
 
 /**
@@ -392,7 +443,7 @@ export function verifyHandshake(b: Booking, role: Role, code: string, now: numbe
   if (enteredBy.brand && enteredBy.creator) {
     next =
       h!.phase === "start"
-        ? { ...next, status: "in_progress", startedAt: at, handshake: newHandshake("end", now) }
+        ? { ...next, status: "in_progress", startedAt: at, handshake: next.handshake }
         : finishShoot(next, now);
   }
   return { booking: next, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
@@ -421,7 +472,7 @@ export function areaOf(location: string) {
 
 // ── delivery & approval ──────────────────────────────
 
-/** Both end codes matched: charge the 40% shoot payment (held) and release the creator's token share. */
+/** Shoot confirmed: charge the 40% shoot payment (held) and release the creator's token share. */
 export function finishShoot(b: Booking, now: number): Booking {
   const m = moneyOf(b);
   const payments = [...(b.payments || [])];
@@ -434,7 +485,10 @@ export function finishShoot(b: Booking, now: number): Booking {
 
 export function deliver(b: Booking, d: { link?: string; note?: string }, now: number): Booking {
   if (b.status !== "in_progress") deny("Start the shoot before submitting content");
-  if (!b.shotAt && b.startedAt && b.handshake?.phase === "end") deny("Finish the shoot with the end codes first");
+  if (!b.shotAt && b.startedAt && !/^remote/i.test(b.location || "")) {
+    if (!isWrapped(b)) deny("Tap Shoot done first");
+    b = finishShoot(b, now);
+  }
   if (!d.link?.trim() && !d.note?.trim()) deny("Add a link to the content or a short note");
   return {
     ...b,
@@ -456,6 +510,9 @@ export function requestRevision(b: Booking, note: string, now: number): Booking 
     revisionsUsed: (b.revisionsUsed ?? 0) + 1,
     revisionNote: note.trim(),
     autoApproveAt: undefined,
+    // The creator gets a day for the changes.
+    contentDueAt: b.shotAt ? new Date(now + EXTEND_DUE_MS).toISOString() : b.contentDueAt,
+    dueReminderSentAt: undefined,
     lastRevisionAt: new Date(now).toISOString(),
   };
 }
@@ -590,7 +647,7 @@ export function resolveDispute(b: Booking, outcome: "refund" | "release", now: n
 
 /** Time-based rules; call whenever bookings are read. */
 export function applyTimeRules(b: Booking, now: number): Booking {
-  return ensureHandshake(autoApproveIfDue(expireIfDue(b, now), now), now);
+  return ensureHandshake(dueReminderIfDue(autoConfirmIfDue(autoApproveIfDue(expireIfDue(b, now), now), now), now), now);
 }
 
 // ── chat safety ──────────────────────────────────────

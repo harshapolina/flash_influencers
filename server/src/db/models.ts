@@ -226,6 +226,10 @@ const BookingSchema = new Schema(
     balanceMode: String,
     contentPlan: String,
     shotAt: String,
+    wrappedAt: String,
+    contentDueAt: String,
+    dueReminderSentAt: String,
+    dueExtensions: Number,
   },
   { versionKey: false },
 );

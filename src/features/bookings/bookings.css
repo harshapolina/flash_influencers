@@ -3135,3 +3135,60 @@
   font: 800 13px/1 Manrope, sans-serif;
 }
 .content-send:disabled { opacity: 0.5; }
+
+/* ── Shoot done: due-date picker, brand confirm, content due ─────── */
+.hs4-rec.done { background: rgba(217, 243, 106, 0.16); color: #d9f36a; }
+.hs4-pick { margin-top: 16px; }
+.hs4-pick > small {
+  display: block;
+  font: 800 10px/1 Manrope, sans-serif;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.6);
+}
+.hs4-pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.hs4-pick-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  text-align: left;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.hs4-pick-grid button b { font: 800 13.5px/1.1 Manrope, sans-serif; }
+.hs4-pick-grid button span { font-size: 11.5px; color: rgba(255, 255, 255, 0.62); }
+.hs4-pick-grid button.on { border-color: #d9f36a; background: rgba(217, 243, 106, 0.12); }
+.hs4-pick-grid button.on span { color: #d9f36a; }
+.hs4-pick .hs4-done { margin-top: 12px; }
+.hs4-back {
+  display: block;
+  margin: 10px auto 0;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font: 700 12px/1 Manrope, sans-serif;
+}
+.hs4-duration { font: 800 12px/1 Manrope, sans-serif; color: #5b6b75; font-variant-numeric: tabular-nums; }
+.content-due {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: #f1f6fa;
+  color: #10232d;
+  font: 700 12px/1 Manrope, sans-serif;
+}
+.content-due em { font-style: normal; font-weight: 600; color: #5b6b75; }
+.content-due.soon { background: #fff5e0; color: #8a5a00; }
+.content-due.late { background: #fdecec; color: #b42318; }
+.hs3.content .hs3-primary + .hs3-link { margin-top: 8px; }
+.hs4-next li.done { color: #1d5c34; }
+.hs4-next li.done::before { content: "✓"; background: #22a559; color: #fff; }

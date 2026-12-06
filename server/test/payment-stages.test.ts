@@ -2,11 +2,11 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { call, dbModels, registerUser, startApp, stopApp } from "./helpers.js";
 
-describe("three-part payment through the shoot and the content", () => {
+describe("three-part payment: Shoot done, confirm, content", () => {
   before(startApp);
   after(stopApp);
 
-  test("end codes hold 40% and release the token share; approval pays the last 40%", async () => {
+  test("confirming the shoot holds 40% and releases the token share; approval pays the last 40%", async () => {
     const brand = await registerUser("brand");
     const creator = await registerUser("creator");
     await dbModels.UserModel.updateMany({ id: { $in: [brand.userId, creator.userId] } }, { $set: { applicationStatus: "approved", accountStatus: "active" } });
@@ -34,8 +34,16 @@ describe("three-part payment through the shoot and the content", () => {
       return b.post("/handshake", { code: cc });
     };
     assert.equal((await swap()).body.booking.status, "in_progress");
-    assert.equal((await c.post("/shoot-done")).status, 200);
-    const wrapped = (await swap()).body.booking;
+    const due = new Date(Date.now() + 24 * 3600_000).toISOString();
+    const marked = await c.post("/shoot-done", { dueAt: due });
+    assert.equal(marked.status, 200, JSON.stringify(marked.body));
+    assert.equal(marked.body.booking.contentDueAt, due);
+    assert.equal(marked.body.booking.money.paid, 2160);
+    // Only the brand confirms.
+    assert.equal((await c.post("/confirm-shoot")).status, 403);
+    const confirmed = await b.post("/confirm-shoot");
+    assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+    const wrapped = confirmed.body.booking;
     assert.equal(wrapped.status, "in_progress");
     assert.ok(wrapped.shotAt);
     assert.equal(wrapped.contentPlan, "brand");

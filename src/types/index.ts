@@ -232,8 +232,13 @@ export type Booking = {
   balanceMode?: "app" | "direct";
   /** Where the content goes: creator's page (collab), edited video for the brand's page, or raw footage. */
   contentPlan?: ContentPlan;
-  /** Both end codes matched: shoot payment held, token share released, delivery is next. */
+  /** Shoot confirmed: shoot payment held, token share released, delivery is next. */
   shotAt?: string;
+  /** Creator tapped "Shoot done"; the brand confirms (or it confirms itself after 2h). */
+  wrappedAt?: string;
+  /** When the creator said the content would be ready. */
+  contentDueAt?: string;
+  dueExtensions?: number;
   delivery?: { at: string; link?: string; note?: string };
   deliveredAt?: string;
   autoApproveAt?: string;
@@ -320,7 +325,7 @@ export type BookingMoney = {
   direct: number;
   /** Commission the creator owes Orbitly after a direct payment. */
   commissionDue: number;
-  /** 40% the brand pays when the end codes match (held until delivery). */
+  /** 40% the brand pays when the shoot is confirmed (held until delivery). */
   shootPayment: number;
   /** Last 40%, paid when the content is approved. */
   finalPayment: number;
