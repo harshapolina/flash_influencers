@@ -358,7 +358,16 @@ export function ShootPanel({
               <Icon name="check" size={16} />
               {busy === "done" ? "One moment…" : "Shoot completed"}
             </button>
-          ) : null}
+          ) : (
+            <div className="hs4-wait">
+              <span className="hs4-wait-dots" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+              <span>{peer} taps Shoot completed when done, then you swap end codes</span>
+            </div>
+          )}
         </div>
         {role === "creator" ? (
           <ol className="hs4-next">
@@ -367,10 +376,7 @@ export function ShootPanel({
             <li>Get paid {formatInr(m?.payout ?? b.creatorFee ?? 0)}</li>
           </ol>
         ) : (
-          <>
-            <p className="hs3-copy">When the shoot is done, {peer} taps Shoot completed and you'll swap end codes here.</p>
-            <BalanceMode booking={b} role={role} onBooking={update} />
-          </>
+          <BalanceMode booking={b} role={role} onBooking={update} />
         )}
       </div>
     );
@@ -508,24 +514,42 @@ function BalanceMode({ booking: b, role, onBooking }: { booking: Booking; role: 
         <Icon name="wallet" size={12} /> Paid directly: Orbitly keeps its fees from the token, so your commission may show as dues in Earnings.
       </p>
     ) : null;
+  const options = [
+    { id: "app" as const, icon: "shield" as const, title: "Through Orbitly", sub: "Charged automatically when end codes match" },
+    { id: "direct" as const, icon: "wallet" as const, title: "Pay the creator directly", sub: "Cash or UPI to them at the shoot" },
+  ];
   return (
-    <div className="ob-paymode" role="radiogroup" aria-label="How to pay the balance">
-      <small>PAY THE {formatInr(balance)} BALANCE</small>
-      <div>
-        <button type="button" role="radio" aria-checked={mode === "app"} className={mode === "app" ? "on" : ""} disabled={busy} onClick={() => void set("app")}>
-          <Icon name="shield" size={13} />
-          <span>
-            <b>Through Orbitly</b>
-            <em>Charged when codes match</em>
-          </span>
-        </button>
-        <button type="button" role="radio" aria-checked={mode === "direct"} className={mode === "direct" ? "on" : ""} disabled={busy} onClick={() => void set("direct")}>
-          <Icon name="wallet" size={13} />
-          <span>
-            <b>Pay creator directly</b>
-            <em>Cash or UPI to them</em>
-          </span>
-        </button>
+    <div className="paycard">
+      <div className="paycard-head">
+        <span>
+          <small>BALANCE DUE</small>
+          <b>{formatInr(balance)}</b>
+        </span>
+        <em>
+          <Icon name="shield" size={11} /> Token {formatInr(b.money?.held ?? b.money?.token ?? 0)} held
+        </em>
+      </div>
+      <div className="paycard-options" role="radiogroup" aria-label="How to pay the balance">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={mode === o.id}
+            className={mode === o.id ? "on" : ""}
+            disabled={busy}
+            onClick={() => void set(o.id)}
+          >
+            <span className="paycard-icon">
+              <Icon name={o.icon} size={15} />
+            </span>
+            <span className="paycard-text">
+              <b>{o.title}</b>
+              <small>{o.sub}</small>
+            </span>
+            <span className="paycard-radio" aria-hidden />
+          </button>
+        ))}
       </div>
       {error ? <p className="booking-error">{error}</p> : null}
     </div>

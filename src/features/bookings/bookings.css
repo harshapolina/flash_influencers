@@ -2901,3 +2901,111 @@
   .code-sheet, .code-sheet-layer, .hs3-ready { animation: none; }
 }
 .code-sheet .hs3-head small { visibility: hidden; }
+
+/* ── Brand live view: waiting status inside the live card ────────── */
+.hs4-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.82);
+}
+.hs4-wait-dots { flex: none; display: inline-flex; gap: 3px; }
+.hs4-wait-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #d9f36a;
+  animation: hs4-dot 1.2s ease-in-out infinite;
+}
+.hs4-wait-dots i:nth-child(2) { animation-delay: 0.15s; }
+.hs4-wait-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes hs4-dot {
+  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* ── Balance card (brand) ─────────────────────────────────────────── */
+.paycard {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #e3eaf0;
+  box-shadow: 0 8px 22px rgba(16, 35, 45, 0.05);
+  text-align: left;
+  animation: hs3-rise 0.5s 0.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.paycard-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.paycard-head span { display: flex; flex-direction: column; gap: 4px; }
+.paycard-head small { font: 800 10px/1 Manrope, sans-serif; letter-spacing: 0.12em; color: #8a948f; }
+.paycard-head b { font: 800 24px/1 Manrope, sans-serif; color: #10232d; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.paycard-head em {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: #eef7f1;
+  color: #1f7a45;
+  font: 700 11px/1 Manrope, sans-serif;
+  font-style: normal;
+  white-space: nowrap;
+}
+.paycard-options { display: flex; flex-direction: column; gap: 8px; }
+.paycard-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid #e6ecef;
+  background: #fafbfa;
+  text-align: left;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.paycard-options button.on { border-color: #10232d; background: #fff; box-shadow: 0 4px 12px rgba(16, 35, 45, 0.08); }
+.paycard-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #eef2f4;
+  color: #10232d;
+}
+.paycard-options button.on .paycard-icon { background: #10232d; color: #d9f36a; }
+.paycard-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.paycard-text b { font: 800 13.5px/1.2 Manrope, sans-serif; color: #10232d; }
+.paycard-text small { font-size: 11.5px; line-height: 1.35; color: #7b8580; }
+.paycard-radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #c9d2d6;
+  box-sizing: border-box;
+  transition: border 0.2s ease;
+}
+.paycard-options button.on .paycard-radio { border: 6px solid #10232d; }
+
+/* One content column in booking popups, whatever the phone width. */
+.request-status-popup .ibp-live,
+.request-status-popup .request-progress,
+.request-status-popup .ibp-shoot-actions {
+  width: 100% !important;
+  max-width: 340px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs4-wait-dots i, .paycard { animation: none; }
+}

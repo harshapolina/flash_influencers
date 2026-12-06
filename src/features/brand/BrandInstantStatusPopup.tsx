@@ -203,7 +203,7 @@ export function BrandInstantStatusPopup({
       : started
         ? booking?.handshake?.wrapAt
           ? "Swap end codes to finish. The balance is charged when they match."
-          : "The creator taps Shoot completed when you're done, then you swap end codes."
+          : `You're live with ${firstName}. Take your time to get it right.`
         : accepted
           ? booking?.journey?.arrivedAt
             ? `${firstName} has arrived. Swap start codes to begin the shoot.`
