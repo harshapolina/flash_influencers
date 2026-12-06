@@ -2689,3 +2689,215 @@
   box-shadow: none;
   overflow: visible;
 }
+
+/* ── iOS-style map markers ─────────────────────────────────────────── */
+.apin {
+  /* The box is head + stem; its bottom edge is the exact spot (MapLibre "bottom" anchor). */
+  position: relative;
+  width: 40px;
+  height: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+/* MapLibre moves the marker with its own transform, so only the inside animates. */
+.apin-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% 100%;
+  animation: apin-drop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.apin-head {
+  position: relative;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(180deg, #ff5b4f 0%, #e8362b 100%);
+  box-shadow: 0 0 0 3px #fff, 0 6px 14px rgba(0, 0, 0, 0.28);
+  transition: background 0.4s ease, transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.apin-stem {
+  position: relative;
+  z-index: 1;
+  width: 3px;
+  height: 10px;
+  margin-top: 0;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(180deg, #fff 0%, #d9d9d9 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.apin-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  width: 16px;
+  height: 6px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.32), rgba(0, 0, 0, 0));
+}
+.apin-label {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 700 11.5px/1 -apple-system, "SF Pro Text", Manrope, sans-serif;
+  color: #1c1c1e;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  letter-spacing: -0.01em;
+}
+.apin.arrived .apin-head {
+  background: linear-gradient(180deg, #3ad36c 0%, #22b453 100%);
+  transform: scale(1.06);
+}
+.apin.arrived .apin-label { color: #138a3e; }
+@keyframes apin-drop {
+  0% { transform: translateY(-18px) scale(0.6); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: none; }
+}
+
+.adot {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+.adot-core {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50%;
+  background: #0a84ff;
+  border: 3.5px solid #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-sizing: border-box;
+}
+.adot-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  background: rgba(10, 132, 255, 0.18);
+  border: 1px solid rgba(10, 132, 255, 0.22);
+  animation: adot-breathe 2.4s ease-in-out infinite;
+}
+@keyframes adot-breathe {
+  0%, 100% { transform: scale(0.55); opacity: 0.9; }
+  50% { transform: scale(1); opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apin-body, .adot-halo { animation: none; }
+}
+.trip2 .trip-map-wrap .trip-map { height: 240px; }
+
+/* ── Start codes: compact card on the page, boxes in a bottom sheet ── */
+.hs3-ready {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #e9f8ee 0%, #f4fbf6 100%);
+  box-shadow: inset 0 0 0 1px #cdebd8;
+  text-align: left;
+  animation: hs3-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.hs3-ready-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #22b453;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(34, 180, 83, 0.3);
+}
+.hs3-ready-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hs3-ready-text strong { font: 800 14.5px/1.2 Manrope, sans-serif; color: #10232d; }
+.hs3-ready-text small { font-size: 12px; color: #4d6b58; }
+.hs3-ready-go {
+  flex: none;
+  padding: 9px 12px;
+  border-radius: 99px;
+  background: #10232d;
+  color: #fff;
+  font: 800 12px/1 Manrope, sans-serif;
+}
+
+@keyframes code-sheet-up {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: none; }
+}
+@keyframes code-sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.code-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(10, 18, 24, 0.42);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: code-sheet-fade 0.2s ease-out both;
+}
+.code-sheet {
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
+  padding: 8px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  border-radius: 28px 28px 0 0;
+  background: #f7f8f6;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.18);
+  animation: code-sheet-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.code-sheet-grabber {
+  display: block;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto 12px;
+  border-radius: 99px;
+  background: rgba(16, 35, 45, 0.16);
+}
+.code-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.code-sheet-head small { font: 800 10.5px/1 Manrope, sans-serif; letter-spacing: 0.12em; color: #22a052; }
+.code-sheet-head h3 { margin: 6px 0 0; font: 800 22px/1.15 Manrope, sans-serif; color: #10232d; letter-spacing: -0.01em; }
+.code-sheet-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 35, 45, 0.07);
+  color: #10232d;
+}
+.code-sheet .hs3 { animation: none; box-shadow: 0 6px 18px rgba(16, 35, 45, 0.06); }
+@media (prefers-reduced-motion: reduce) {
+  .code-sheet, .code-sheet-layer, .hs3-ready { animation: none; }
+}
+.code-sheet .hs3-head small { visibility: hidden; }

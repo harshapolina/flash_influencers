@@ -133,16 +133,31 @@ function CreatorTrip({ booking, onBooking }: { booking: Booking; onBooking: (b: 
   );
 }
 
+const CAMERA_SVG =
+  '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.3" r="3.4"/></svg>';
+const CHECK_SVG =
+  '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+/** iOS-style map pin: a round balloon with an icon, a short stem and a soft ground shadow. Bottom = the spot. */
 function pinElement() {
   const el = document.createElement("div");
-  el.className = "ob-map-pin trip-spot-pin";
-  el.innerHTML = '<span class="ob-map-pin-head"></span><span class="ob-map-pin-tail"></span>';
+  el.className = "apin";
+  el.innerHTML = `<span class="apin-shadow"></span><span class="apin-body"><span class="apin-head">${CAMERA_SVG}</span><span class="apin-stem"></span></span><span class="apin-label">Shoot spot</span>`;
   return el;
 }
+
+function setPinArrived(el: HTMLElement, arrived: boolean, name: string) {
+  if (el.classList.contains("arrived") === arrived) return;
+  el.classList.toggle("arrived", arrived);
+  el.querySelector(".apin-head")!.innerHTML = arrived ? CHECK_SVG : CAMERA_SVG;
+  el.querySelector(".apin-label")!.textContent = arrived ? `${name} is here` : "Shoot spot";
+}
+
+/** iOS "you are here" dot: white ring, blue core, slow breathing halo. */
 function meElement() {
   const el = document.createElement("div");
-  el.className = "trip-me";
-  el.innerHTML = "<i></i><span></span>";
+  el.className = "adot";
+  el.innerHTML = '<i class="adot-halo"></i><span class="adot-core"></span>';
   return el;
 }
 
@@ -152,8 +167,10 @@ function BrandTrip({ booking }: { booking: Booking }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<AppMap | null>(null);
   const dot = useRef<MapMarker | null>(null);
+  const pin = useRef<HTMLElement | null>(null);
   const fitted = useRef(false);
   const [ready, setReady] = useState(false);
+  const [road, setRoad] = useState<{ lat: number; lon: number }[] | null>(null);
   const [, tick] = useState(0);
   const geo = booking.geo!;
   const live = j?.last;
@@ -176,7 +193,8 @@ function BrandTrip({ booking }: { booking: Booking }) {
     void createAppMap(box.current, { center: geo, zoom: 15, interactive: true, theme: currentMapTheme() }).then((m) => {
       if (!alive) return m.destroy();
       made = m;
-      m.addMarker(pinElement(), "bottom", geo);
+      pin.current = pinElement();
+      m.addMarker(pin.current, "bottom", geo);
       map.current = m;
       setReady(true);
     });
@@ -190,17 +208,40 @@ function BrandTrip({ booking }: { booking: Booking }) {
     };
   }, [geo.lat, geo.lon]);
 
+  // The real road route (like a ride app), refreshed as the creator moves. Until it loads, a dashed line.
+  useEffect(() => {
+    if (!started || arrived || !live) {
+      setRoad(null);
+      return;
+    }
+    let alive = true;
+    api
+      .journeyRoute(booking.id)
+      .then(({ coordinates }) => alive && setRoad(coordinates.length > 1 ? coordinates.map(([lon, lat]) => ({ lat, lon })) : null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [booking.id, started, arrived, live?.lat, live?.lon]);
+
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready || !live || !started) return;
+    if (!m || !ready) return;
+    if (pin.current) setPinArrived(pin.current, arrived, name);
+    if (!live || !started) return;
     const at = { lat: live.lat, lon: live.lon };
-    if (dot.current) dot.current.setPosition(at);
+    // Once they've arrived the pin says so; the blue dot would only sit on top of it.
+    if (arrived) {
+      dot.current?.remove();
+      dot.current = null;
+    } else if (dot.current) dot.current.setPosition(at);
     else dot.current = m.addMarker(meElement(), "center", at);
-    m.setRoute(arrived ? null : [at, geo], true);
-    const pad = { top: 72, bottom: 34, left: 40, right: 40 };
-    m.fitPoints(arrived ? [geo] : [at, geo], pad, { animate: fitted.current, maxZoom: 16.5 });
+    m.setRoute(arrived ? null : road ? [at, ...road, geo] : [at, geo], !road);
+    // Room for the status chip and the pin balloon above its point.
+    const pad = { top: 100, bottom: 36, left: 48, right: 48 };
+    m.fitPoints(arrived ? [geo] : [at, ...(road ?? []), geo], pad, { animate: fitted.current, maxZoom: 16.5 });
     fitted.current = true;
-  }, [ready, live?.lat, live?.lon, live, geo, started, arrived]);
+  }, [ready, live?.lat, live?.lon, live, geo, started, arrived, name, road]);
 
   const chip = arrived
     ? { tone: "ok", icon: "check" as const, text: `${name} has arrived` }

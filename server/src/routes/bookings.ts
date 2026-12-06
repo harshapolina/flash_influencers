@@ -819,6 +819,21 @@ bookingsRouter.post("/:id/offer/accept", requireCapability("bookings.progress"),
 
 // ── trip to the shoot spot ───────────────────────────
 
+/** Road route from the creator's latest trip position to the shoot spot, for drawing on the map. */
+bookingsRouter.get("/:id/journey/route", async (req: AuthedRequest, res) => {
+  try {
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const last = a.booking.journey?.last;
+    const geo = a.booking.geo;
+    if (!last || !geo || a.booking.journey?.arrivedAt) return ok(res, { coordinates: [] });
+    const route = await drivingRoute({ lat: last.lat, lon: last.lon }, geo).catch(() => null);
+    return ok(res, { coordinates: route?.coordinates ?? [] });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
 bookingsRouter.post("/:id/journey/start", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);

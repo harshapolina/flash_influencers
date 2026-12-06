@@ -426,6 +426,8 @@ export const api = {
   /** Creator's live position (used for booking tracking and nearby matching). */
   updateCreatorLocation: (body: { city: string; label?: string; lat: number; lon: number; accuracy?: number }) =>
     request<{ creator: unknown }>("/creators/me/location", { method: "PATCH", body: JSON.stringify(body) }),
+  journeyRoute: (id: string) =>
+    request<{ coordinates: [number, number][] }>(`/bookings/${encodeURIComponent(id)}/journey/route`),
   trackBooking: (id: string) => request<BookingTrack>(`/bookings/${encodeURIComponent(id)}/track`),
   listNotifications: () => request<{ notifications: AppNotification[]; unread: number }>("/notifications"),
   markNotificationsRead: (ids?: string[]) =>

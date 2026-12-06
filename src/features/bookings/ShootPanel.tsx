@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
@@ -92,6 +93,9 @@ export function ShootPanel({
   const [error, setError] = useState("");
   // Start codes stay hidden until the creator reaches the spot; "Already together?" shows them anyway.
   const [showCodesAnyway, setShowCodesAnyway] = useState(false);
+  // Start codes live in a sheet that slides up on arrival, not inline on the page.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const autoOpened = useRef("");
   const [now, setNow] = useState(() => Date.now());
   const onBookingRef = useRef(onBooking);
   onBookingRef.current = onBooking;
@@ -122,6 +126,22 @@ export function ShootPanel({
     setCode("");
     setError("");
   }, [phase, b?.status]);
+
+  const startReady =
+    !!b &&
+    b.status === "accepted" &&
+    b.handshake?.phase !== "end" &&
+    (Boolean(b.journey?.arrivedAt) || isRemoteBooking(b) || !b.geo || showCodesAnyway || Boolean(b.handshake?.iEntered || b.handshake?.theyEntered));
+  useEffect(() => {
+    if (!startReady) {
+      setSheetOpen(false);
+      return;
+    }
+    if (b && autoOpened.current !== b.id) {
+      autoOpened.current = b.id;
+      setSheetOpen(true);
+    }
+  }, [startReady, b?.id]);
 
   // The shoot timer ticks every second while the shoot is running.
   const running = b?.status === "in_progress" && !b?.handshake?.wrapAt;
@@ -202,7 +222,14 @@ export function ShootPanel({
               : `They appear here when ${peer} reaches your spot.`}
           </small>
         </div>
-        <button type="button" className="hs3-lock-skip" onClick={() => setShowCodesAnyway(true)}>
+        <button
+          type="button"
+          className="hs3-lock-skip"
+          onClick={() => {
+            setShowCodesAnyway(true);
+            setSheetOpen(true);
+          }}
+        >
           Already together? Show codes
         </button>
       </section>
@@ -387,7 +414,7 @@ export function ShootPanel({
     );
   }
 
-  return (
+  const panel = (
     <section className={`hs3 ${isEnd ? "end" : "start"}${shooting ? " shooting" : ""}`} aria-live="polite">
       {!shooting && (
         <header className="hs3-head">
@@ -407,6 +434,48 @@ export function ShootPanel({
         </p>
       )}
     </section>
+  );
+
+  if (isEnd || b.status !== "accepted") return panel;
+
+  // Before the shoot: a small card here, the code boxes in a sheet that slides up from the bottom.
+  const arrivedText = b.journey?.arrivedAt
+    ? role === "brand"
+      ? `${peer} has arrived`
+      : "You've arrived"
+    : "Ready to start";
+  return (
+    <>
+      <button type="button" className="hs3-ready" onClick={() => setSheetOpen(true)}>
+        <span className="hs3-ready-icon">
+          <Icon name="check" size={15} />
+        </span>
+        <span className="hs3-ready-text">
+          <strong>{arrivedText}</strong>
+          <small>{doneCount ? `${doneCount} of 2 start codes matched` : "Swap start codes to begin the shoot"}</small>
+        </span>
+        <span className="hs3-ready-go">Open codes</span>
+      </button>
+      {sheetOpen &&
+        createPortal(
+          <div className="code-sheet-layer" role="dialog" aria-modal="true" aria-label="Start codes" onClick={() => setSheetOpen(false)}>
+            <section className="code-sheet" onClick={(e) => e.stopPropagation()}>
+              <span className="code-sheet-grabber" aria-hidden />
+              <header className="code-sheet-head">
+                <div>
+                  <small>{arrivedText.toUpperCase()}</small>
+                  <h3>Swap start codes</h3>
+                </div>
+                <button type="button" className="code-sheet-close" aria-label="Close" onClick={() => setSheetOpen(false)}>
+                  <Icon name="close" size={15} />
+                </button>
+              </header>
+              {panel}
+            </section>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 

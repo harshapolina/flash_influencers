@@ -30,7 +30,7 @@ export type AppMap = {
 
 export type MapOptions = { center: LatLon; zoom: number; interactive: boolean; theme: MapTheme };
 
-const ROUTE_COLOR = "#1f80bb";
+const ROUTE_COLOR = "#0a84ff";
 const casingColor = (theme: MapTheme) => (theme === "dark" ? "#0b0e0b" : "#ffffff");
 
 /** Metres per pixel for MapLibre zoom units. */
@@ -42,6 +42,53 @@ function shiftedCenter(target: LatLon, zoom: number, offsetTopPx: number): LatLo
   if (!offsetTopPx) return target;
   const meters = (offsetTopPx / 2) * metersPerPx(target.lat, zoom);
   return { lat: target.lat + meters / 111_320, lon: target.lon };
+}
+
+/**
+ * Light maps get an Apple Maps–like palette on top of the OpenFreeMap "positron" style: warm land,
+ * white streets, soft green parks, clear blue water and quiet grey labels.
+ */
+const APPLE_LIGHT: Record<string, Record<string, unknown>> = {
+  background: { "background-color": "#f5f2eb" },
+  park: { "fill-color": "#d4ecc6", "fill-opacity": 1 },
+  landcover_wood: { "fill-color": "#d4ecc6", "fill-opacity": 0.9 },
+  water: { "fill-color": "#a3d2f3" },
+  waterway: { "line-color": "#a3d2f3" },
+  landuse_residential: { "fill-color": "#f0ece4", "fill-opacity": 0.7 },
+  building: { "fill-color": "#e8e3d9", "fill-outline-color": "#ddd6ca" },
+  "aeroway-area": { "fill-color": "#ebe6f2" },
+  highway_path: { "line-color": "#ffffff" },
+  highway_minor: { "line-color": "#ffffff" },
+  highway_major_casing: { "line-color": "#e3ddd1" },
+  highway_major_inner: { "line-color": "#ffffff" },
+  highway_major_subtle: { "line-color": "#ffffff" },
+  highway_motorway_casing: { "line-color": "#eccf7f" },
+  highway_motorway_inner: { "line-color": "#fbdd83" },
+  highway_motorway_subtle: { "line-color": "#fbe5a6" },
+  highway_motorway_bridge_casing: { "line-color": "#eccf7f" },
+  highway_motorway_bridge_inner: { "line-color": "#fbdd83" },
+  tunnel_motorway_casing: { "line-color": "#eccf7f" },
+  tunnel_motorway_inner: { "line-color": "#fbe5a6" },
+  railway: { "line-color": "#cfc9be" },
+  railway_transit: { "line-color": "#cfc9be" },
+};
+
+function applyAppleLook(map: maplibregl.Map) {
+  for (const layer of map.getStyle().layers ?? []) {
+    try {
+      const paint = APPLE_LIGHT[layer.id];
+      if (paint) for (const [key, value] of Object.entries(paint)) map.setPaintProperty(layer.id, key, value);
+      else if (layer.type === "symbol") {
+        const place = layer.id.startsWith("label_");
+        const waterLabel = layer.id.startsWith("water");
+        map.setPaintProperty(layer.id, "text-color", waterLabel ? "#4a8fc4" : place ? "#3c4145" : "#787d82");
+        map.setPaintProperty(layer.id, "text-halo-color", "rgba(255,255,255,0.95)");
+        map.setPaintProperty(layer.id, "text-halo-width", 1.4);
+      }
+    } catch {
+      /* a layer without that property: leave it as it is */
+    }
+  }
 }
 
 export function createAppMap(container: HTMLElement, options: MapOptions): Promise<AppMap> {
@@ -97,8 +144,11 @@ export function createAppMap(container: HTMLElement, options: MapOptions): Promi
       },
     });
   };
-  // A theme switch swaps the whole style; draw the route again once the new one has loaded.
-  map.on("style.load", drawRoute);
+  // A theme switch swaps the whole style; restyle and draw the route again once the new one has loaded.
+  map.on("style.load", () => {
+    if (theme === "light") applyAppleLook(map);
+    drawRoute();
+  });
 
   const appMap: AppMap = {
     attribution: MAP_ATTRIBUTION,
@@ -112,7 +162,7 @@ export function createAppMap(container: HTMLElement, options: MapOptions): Promi
     fitPoints(points, padding, { animate, maxZoom }) {
       if (!points.length) return;
       if (points.length === 1) {
-        map.easeTo({ center: [points[0].lon, points[0].lat], zoom: 14, duration: animate ? 600 : 0 });
+        map.easeTo({ center: [points[0].lon, points[0].lat], zoom: Math.min(maxZoom, 16), duration: animate ? 600 : 0 });
         return;
       }
       const first: [number, number] = [points[0].lon, points[0].lat];
