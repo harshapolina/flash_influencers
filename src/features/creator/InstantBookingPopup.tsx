@@ -102,6 +102,25 @@ export function InstantBookingPopup({
     return () => window.clearInterval(id);
   }, [load, live]);
 
+  // Once the brand confirms the shoot the popup steps aside: the booking carries on from the home screen's live card.
+  const shotSeen = useRef<{ id: string; shot: boolean } | null>(null);
+  useEffect(() => {
+    if (!booking) return;
+    const shot = Boolean(booking.shotAt) && booking.status === "in_progress";
+    const prev = shotSeen.current;
+    shotSeen.current = { id: booking.id, shot };
+    if (!prev || prev.id !== booking.id || prev.shot || !shot) return;
+    const id = booking.id;
+    const t = window.setTimeout(() => {
+      seenLive.add(id);
+      setDismissed((ids) => [...ids, id]);
+      setBooking((b) => (b?.id === id ? null : b));
+    }, 1200);
+    return () => window.clearTimeout(t);
+    // Only re-run when the stage changes, so the 4–5s polls don't cancel the close.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking?.id, booking?.shotAt, booking?.status]);
+
   if (!booking) return null;
 
   const close = () => {

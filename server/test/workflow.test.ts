@@ -66,7 +66,11 @@ describe("approval workflow", () => {
     const file = await fetch(`${(await import("./helpers.js")).baseUrl}${link.body.url}`);
     assert.equal(file.status, 200);
     assert.deepEqual(Buffer.from(await file.arrayBuffer()), PDF);
-    const tampered = await fetch(`${(await import("./helpers.js")).baseUrl}${link.body.url.replace(/.$/, (c: string) => (c === "x" ? "y" : "x"))}`);
+    // Change a character well inside the signature: the last base64 character can carry only padding bits.
+    const url: string = link.body.url;
+    const at = url.length - 10;
+    const forged = `${url.slice(0, at)}${url[at] === "A" ? "B" : "A"}${url.slice(at + 1)}`;
+    const tampered = await fetch(`${(await import("./helpers.js")).baseUrl}${forged}`);
     assert.notEqual(tampered.status, 200);
     const viewed = await models.AuditLogModel.findOne({ action: "document.view", targetId: stored!.id }).lean();
     assert.ok(viewed, "document view audited");

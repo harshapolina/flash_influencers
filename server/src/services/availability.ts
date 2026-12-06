@@ -122,6 +122,8 @@ export function bookingsOnDate(bookings: Booking[], date: Date) {
   const iso = toIsoDate(date);
   return bookings.filter((booking) => {
     if (!BUSY_BOOKING_STATUSES.has(booking.status)) return false;
+    // Once the creator taps "Shoot done" they're free again — the content is made on their own time.
+    if (booking.wrappedAt || booking.shotAt) return false;
     return toIsoDate(bookingDay(booking)) === iso;
   });
 }

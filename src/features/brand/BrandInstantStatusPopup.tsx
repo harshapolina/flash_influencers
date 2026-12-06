@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
@@ -77,6 +77,22 @@ export function BrandInstantStatusPopup({
     return () => window.clearInterval(id);
   }, [refresh]);
   useEffect(() => onBookingChanged(() => void refresh()), [refresh]);
+
+  // Once the shoot is confirmed the popup steps aside: the booking carries on from the home screen's live card.
+  const shotSeen = useRef<{ id: string; shot: boolean } | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!booking) return;
+    const shot = Boolean(booking.shotAt) && booking.status === "in_progress";
+    const prev = shotSeen.current;
+    shotSeen.current = { id: booking.id, shot };
+    if (!prev || prev.id !== booking.id || prev.shot || !shot) return;
+    const t = window.setTimeout(() => onCloseRef.current(), 1200);
+    return () => window.clearTimeout(t);
+    // Only re-run when the stage changes, so the 4–5s polls don't cancel the close.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking?.id, booking?.shotAt, booking?.status]);
 
   const creator =
     booking && booking.creatorId !== initialCreator.id

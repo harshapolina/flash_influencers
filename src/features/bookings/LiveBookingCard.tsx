@@ -71,10 +71,16 @@ function nextStep(b: Booking, role: Role) {
         ? { icon: "pin" as const, text: `Start your trip, then swap start codes with ${peer}`, tone: "" }
         : { icon: "check" as const, text: `${peer} accepted · swap start codes when you meet`, tone: "" };
     case "in_progress":
-      if (b.shotAt)
+      if (b.shotAt) {
+        const due = dueText(b.contentDueAt);
+        if (due.late)
+          return role === "creator"
+            ? { icon: "clock" as const, text: `Content is late by ${due.span} · send it now`, tone: "warn" }
+            : { icon: "clock" as const, text: `Content late by ${due.span} · give more time or report`, tone: "warn" };
         return role === "creator"
-          ? { icon: "camera" as const, text: b.revisionNote ? "Changes requested · send the update" : "Shoot wrapped · deliver the content", tone: "warn" }
-          : { icon: "clock" as const, text: b.revisionNote ? `Changes sent · waiting for ${peer}` : `Shoot wrapped · ${peer} is preparing the content`, tone: "" };
+          ? { icon: "camera" as const, text: `${b.revisionNote ? "Send the changes" : "Content due"} ${due.when}${due.span ? ` · in ${due.span}` : ""}`, tone: "warn" }
+          : { icon: "clock" as const, text: `${b.revisionNote ? "Changes due" : "Content due"} ${due.when}${due.span ? ` · in ${due.span}` : ""}`, tone: "" };
+      }
       if (b.wrappedAt || b.handshake?.wrapAt)
         return role === "brand"
           ? { icon: "check" as const, text: `${peer} finished the shoot · confirm it`, tone: "warn" }
@@ -87,6 +93,17 @@ function nextStep(b: Booking, role: Role) {
     default:
       return { icon: "shield" as const, text: "Under review by Orbitly", tone: "warn" };
   }
+}
+
+/** "Mon, 6:00 pm" + "1d 2h" until (or since) the content is due. */
+function dueText(iso?: string) {
+  if (!iso) return { when: "soon", span: "", late: false };
+  const ms = Date.parse(iso) - Date.now();
+  const m = Math.max(1, Math.round(Math.abs(ms) / 60000));
+  const h = Math.floor(m / 60);
+  const span = m < 60 ? `${m} min` : h < 24 ? `${h}h${m % 60 ? ` ${m % 60}m` : ""}` : `${Math.floor(h / 24)}d${h % 24 ? ` ${h % 24}h` : ""}`;
+  const when = new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", hour: "numeric", minute: "2-digit" });
+  return { when, span, late: ms < 0 };
 }
 
 const STATUS_PILL: Partial<Record<BookingStatus, string>> = {
@@ -188,9 +205,15 @@ export function LiveBookingCard({ role, creators = [] }: { role: Role; creators?
                     ? "Respond"
                     : b.status === "pending" && role === "creator"
                     ? "Review request"
-                    : (b.status === "accepted" || b.status === "in_progress") && !b.shotAt
-                      ? "Open shoot codes"
-                      : "Open booking"}
+                    : b.status === "in_progress" && b.shotAt && role === "creator"
+                      ? "Send content"
+                      : b.status === "delivered" && role === "brand"
+                        ? "Review content"
+                        : b.status === "accepted"
+                          ? "Open shoot codes"
+                          : b.status === "in_progress" && !b.shotAt
+                            ? "Open shoot"
+                            : "Open booking"}
                   <Icon name="arrow" size={13} />
                 </button>
                 <button
