@@ -4,13 +4,19 @@ import { Icon } from "../../../lib/icons";
 import { istScheduleOptions } from "../../../lib/istDate";
 import type { AppLocation } from "../../../lib/location";
 import { useAppStore } from "../../../store/AppStore";
-import type { BookingDeliverable, BookingReference, DeliverableType, IconName, PaymentType } from "../../../types";
+import type { BookingDeliverable, BookingReference, ContentPlan, DeliverableType, IconName, PaymentType } from "../../../types";
 import { PreciseLocationSheet } from "../../bookings/PreciseLocationSheet";
 import { DeliverablePicker, DurationPicker, PaymentTypePicker, ReferencesField } from "../../bookings/BriefFields";
 import { deliverableSummary, hasSocialDeliverable } from "../../bookings/deliverables";
 import { loadDraft, loadSavedSpots, saveDraft, spotName, type BookingDraft } from "../../bookings/bookingDraft";
 import { SearchArea } from "./SearchArea";
 import "../../bookings/bookings.css";
+
+const POST_PLANS: { id: ContentPlan; title: string; note: string; icon: IconName }[] = [
+  { id: "creator", title: "Creator's page", note: "Posted as a collab", icon: "instagram" },
+  { id: "brand", title: "Brand's page", note: "Edited video for you", icon: "briefcase" },
+  { id: "raw", title: "Raw footage", note: "You edit it", icon: "camera" },
+];
 
 function sheetHeight() {
   return Math.min(window.innerHeight - 10, Math.round(window.innerHeight * 0.92));
@@ -280,6 +286,29 @@ export function CreatorSearchPreferences({
                   </button>
                 </div>
               </div>
+              {social && (
+                <div className="bk2-field fc-gap">
+                  <span>WHERE WILL IT BE POSTED?</span>
+                  <div className="bk2-plans" role="radiogroup" aria-label="Where the content is posted">
+                    {POST_PLANS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={(d.contentPlan || "creator") === p.id}
+                        className={`bk2-plan ${(d.contentPlan || "creator") === p.id ? "on" : ""}`}
+                        onClick={() => set("contentPlan", p.id)}
+                      >
+                        <span className="bk2-plan-icon">
+                          <Icon name={p.icon} size={16} />
+                        </span>
+                        <strong>{p.title}</strong>
+                        <small>{p.note}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>,
           )}
 

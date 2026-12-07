@@ -158,6 +158,43 @@ describe("booking form → request → accept → confirm details → pay", () =
     assert.equal(r.body.booking.confirm, undefined);
   });
 
+  test("the app's request: form details, token paid up front, accept goes straight to the start code", async () => {
+    const { brand, creator, creatorId } = await pair();
+    const made = await call("POST", "/api/bookings", {
+      token: brand.token,
+      body: {
+        creatorId,
+        date: inDays(3),
+        time: "12:00",
+        location: "Banjara Hills, Hyderabad",
+        deliverables: [{ type: "collab_reel", qty: 2 }, { type: "story", qty: 1 }],
+        paymentType: "paid_barter",
+        barterDetails: "Dinner for two",
+        references: [{ kind: "link", url: "https://www.instagram.com/reel/abc123/" }],
+        durationMins: 120,
+        paymentMethod: "upi",
+      },
+    });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.equal(made.body.booking.confirm, undefined);
+    assert.ok(made.body.booking.money.held > 0);
+    const accepted = await call("PATCH", `/api/bookings/${made.body.booking.id}`, { token: creator.token, body: { status: "accepted" } });
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+    assert.ok(accepted.body.booking.handshake);
+    const seen = await call("GET", `/api/bookings/${made.body.booking.id}`, { token: brand.token });
+    assert.match(seen.body.booking.handshake.myCode, /^\d{6}$/);
+
+    const barter = await call("POST", "/api/bookings", {
+      token: brand.token,
+      body: { creatorId, date: inDays(4), location: "Remote", deliverables: [{ type: "product_review", qty: 1 }], paymentType: "barter", barterDetails: "Skincare kit" },
+    });
+    assert.equal(barter.status, 201, JSON.stringify(barter.body));
+    assert.equal(barter.body.booking.money.total, 0);
+    const ok = await call("PATCH", `/api/bookings/${barter.body.booking.id}`, { token: creator.token, body: { status: "accepted" } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.ok(ok.body.booking.handshake);
+  });
+
   test("creators set the details brands filter by", async () => {
     const { creator } = await pair();
     const r = await call("PATCH", "/api/creators/me/details", {

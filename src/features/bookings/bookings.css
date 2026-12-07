@@ -3851,3 +3851,40 @@ html[data-theme="dark"] .bk2-bar { background: rgba(18, 21, 18, 0.96); }
 .cf-price { margin: 0; padding: 10px 12px; border-radius: 12px; background: #f6f9fb; font: 600 12px/1.4 Manrope, sans-serif; color: #3b4a52; }
 .cf-price b { color: var(--black); }
 .cf-ask { display: flex; flex-direction: column; gap: 8px; }
+
+/* Booking sheet: the Book creators form's answers as one summary (nothing asked twice). */
+.bk2-sec-head > div { flex: 1; min-width: 0; }
+.bk2-edit {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font: 700 12px/1 Manrope, sans-serif;
+  color: var(--black);
+  cursor: pointer;
+}
+.bk2-review-list { margin: 0; display: grid; gap: 0; }
+.bk2-review-list > div {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.bk2-review-list > div:first-child { border-top: 0; padding-top: 2px; }
+.bk2-review-list dt { font: 600 12px/1.4 Manrope, sans-serif; color: var(--muted); }
+.bk2-review-list dd { margin: 0; font: 700 13px/1.4 Manrope, sans-serif; color: var(--black); overflow-wrap: anywhere; }
+.bk2-review-notes { white-space: pre-line; font-weight: 600 !important; }
+.bk2-review-spot {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.bk2-review-spot small { font-weight: 500; color: var(--muted); text-decoration: none; }

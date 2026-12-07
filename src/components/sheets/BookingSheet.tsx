@@ -7,10 +7,10 @@ import { addIstDays, formatIstLabel, startOfIstDay, toIstIsoDate } from "../../l
 import { distanceKm, formatDistance, type AppLocation } from "../../lib/location";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
-import type { PayMethod } from "../../features/bookings/DemoCheckout";
+import { DemoCheckout, type PayMethod } from "../../features/bookings/DemoCheckout";
 import { AccuracyChip, PreciseLocationSheet } from "../../features/bookings/PreciseLocationSheet";
 import { DeliverablePicker, DurationPicker, PaymentTypePicker, ReferencesField } from "../../features/bookings/BriefFields";
-import { deliverableSummary, hasSocialDeliverable, priceMultiplier } from "../../features/bookings/deliverables";
+import { DURATION_CHOICES, deliverableSummary, hasSocialDeliverable, paymentTypeLabel, priceMultiplier } from "../../features/bookings/deliverables";
 import { loadDraft, rememberSpot } from "../../features/bookings/bookingDraft";
 import type { IconName } from "../../lib/icons";
 import "../../features/bookings/bookings.css";
@@ -108,6 +108,9 @@ export function BookingSheet({
   const [brief, setBrief] = useState(draft?.brief || "");
   const [duration, setDuration] = useState(draft?.durationMins || 60);
   const [extraIds, setExtraIds] = useState<number[]>([]);
+  // Coming from the Book creators form, everything is already filled in: show it as one summary, editable on tap.
+  const [editing, setEditing] = useState(!draft);
+  const [paying, setPaying] = useState(false);
 
   const barterOnly = paymentType === "barter";
   const multiplier = priceMultiplier(deliverables, creator);
@@ -182,7 +185,7 @@ export function BookingSheet({
             ? "Set the shoot spot to continue"
             : "";
 
-  const submit = async () => {
+  const submit = async (paymentMethod?: PayMethod) => {
     setSubmitting(true);
     setError("");
     try {
@@ -207,12 +210,13 @@ export function BookingSheet({
         paymentType,
         barterDetails: paymentType !== "paid" ? barter.trim() : undefined,
         references: references.length ? references : undefined,
-        payAfterConfirm: true,
+        paymentMethod,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send booking");
     } finally {
       setSubmitting(false);
+      setPaying(false);
     }
   };
 
@@ -226,8 +230,8 @@ export function BookingSheet({
           <h2>{offerOn ? "Offer sent" : "Request sent"}</h2>
           <p>
             {extraIds.length ? `Sent to ${firstName} and ${extraIds.length} more — the first to accept gets it. ` : ""}
-            {extraIds.length ? "They have" : `${firstName} has`} {bookingType === "instant" ? "15 minutes" : "24 hours"} to respond. Nothing is
-            charged yet — once they accept, you confirm the final details together and then pay the token.
+            {extraIds.length ? "They have" : `${firstName} has`} {bookingType === "instant" ? "15 minutes" : "24 hours"} to respond.
+            {token ? ` Your ${formatInr(token)} token is held safely and refunded in full if they decline or don't reply.` : ""}
           </p>
           <div>
             <span>BOOKING ID</span>
@@ -294,6 +298,76 @@ export function BookingSheet({
           </div>
         </div>
 
+        {!editing ? (
+          <section className="bk2-sec bk2-review">
+            <div className="bk2-sec-head">
+              <i>
+                <Icon name="check" size={12} />
+              </i>
+              <div>
+                <h3>Your request</h3>
+                <small>From your Book creators form · {firstName} sees this before accepting</small>
+              </div>
+              <button type="button" className="bk2-edit" onClick={() => setEditing(true)}>
+                Edit
+              </button>
+            </div>
+            <dl className="bk2-review-list">
+              <div>
+                <dt>What</dt>
+                <dd>{deliverableTitle}</dd>
+              </div>
+              {social && (
+                <div>
+                  <dt>Posted on</dt>
+                  <dd>{CONTENT_PLANS.find((p) => p.id === contentPlan)?.title}</dd>
+                </div>
+              )}
+              <div>
+                <dt>When</dt>
+                <dd>
+                  {bookingType === "instant" ? "Today" : formatIstLabel(new Date(`${dateIso}T00:00:00+05:30`))} · {time ? timeLabel(time) : "As soon as possible"} ·{" "}
+                  {DURATION_CHOICES.find((c) => c.mins === duration)?.label || `${Math.round((duration / 60) * 10) / 10} hrs`}
+                </dd>
+              </div>
+              <div>
+                <dt>Where</dt>
+                <dd>
+                  {remote ? (
+                    "Remote · they shoot it alone"
+                  ) : (
+                    <button type="button" className="bk2-review-spot" onClick={() => setSpotOpen(true)}>
+                      {spot ? spot.street || spot.label : "Set the shoot spot"}
+                      {creatorKm != null ? <small> · {formatDistance(creatorKm)} away</small> : null}
+                    </button>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Payment</dt>
+                <dd>
+                  {paymentTypeLabel(paymentType)}
+                  {offerOn && !barterOnly ? ` · your offer ${formatInr(offerAmount)}` : ""}
+                  {paymentType !== "paid" && barter.trim() ? ` · ${barter.trim()}` : ""}
+                </dd>
+              </div>
+              {brief.trim() && (
+                <div>
+                  <dt>Notes</dt>
+                  <dd className="bk2-review-notes">{brief.trim()}</dd>
+                </div>
+              )}
+              {references.length > 0 && (
+                <div>
+                  <dt>References</dt>
+                  <dd>{references.length} attached</dd>
+                </div>
+              )}
+            </dl>
+            {offerError ? <p className="booking-error">{offerError} — tap Edit to change it</p> : null}
+          </section>
+        ) : (
+          <>
         {section(
           `What should ${firstName} make?`,
           "Pick everything you need, with how many of each",
@@ -495,8 +569,10 @@ export function BookingSheet({
             )}
           </>,
         )}
+          </>
+        )}
 
-        {similar.length > 0 && (
+        {similar.length > 0 && (editing || (draft?.count ?? 1) > 1) && (
           <div className="ob-group">
             <div className="ob-group-head">
               <span>
@@ -544,7 +620,7 @@ export function BookingSheet({
               <li className="now">
                 <i>1</i>
                 <span>
-                  20% token · after {firstName} accepts<small>Once you both confirm the final details. Held by Orbitly.</small>
+                  Now · 20% token<small>Held by Orbitly, refunded if {firstName} declines</small>
                 </span>
                 <b>{formatInr(token)}</b>
               </li>
@@ -583,10 +659,15 @@ export function BookingSheet({
         <div className="bk2-bar">
           <div className="bk2-bar-sum">
             <small>Pay now</small>
-            <strong>₹0</strong>
+            <strong>{formatInr(token)}</strong>
           </div>
-          <button type="button" className="bk2-cta" disabled={submitting || Boolean(blocker)} onClick={() => void submit()}>
-            {submitting ? "Sending…" : blocker || "Send request"} {!submitting && !blocker && <Icon name="arrow" size={16} />}
+          <button
+            type="button"
+            className="bk2-cta"
+            disabled={submitting || Boolean(blocker)}
+            onClick={() => (token ? setPaying(true) : void submit())}
+          >
+            {submitting ? "Sending…" : blocker || (token ? "Reserve" : "Send request")} {!submitting && !blocker && <Icon name="arrow" size={16} />}
           </button>
         </div>
       </div>
@@ -597,6 +678,19 @@ export function BookingSheet({
           subtitle="The creator checks in against this pin, so set the exact building or street."
           onSave={setSpot}
           onClose={() => setSpotOpen(false)}
+        />
+      )}
+      {paying && (
+        <DemoCheckout
+          amount={token}
+          title="Reserve with a 20% token"
+          subtitle={
+            remote
+              ? `Held in escrow. The ${formatInr(total - token)} balance is charged only after you approve the content.`
+              : `Held in escrow. ${formatInr(shootPart)} is due when the shoot ends and the last ${formatInr(total - token - shootPart)} only after you approve the content.`
+          }
+          onCancel={() => setPaying(false)}
+          onPaid={(m) => void submit(m)}
         />
       )}
     </div>,
