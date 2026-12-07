@@ -36,6 +36,8 @@ function metres(a: { lat: number; lon: number }, b: { lat: number; lon: number }
  */
 export function TripPanel({ booking, role, onBooking }: { booking: Booking; role: Role; onBooking: (b: Booking) => void }) {
   if (booking.status !== "accepted" || isRemoteBooking(booking) || !booking.geo) return null;
+  // The trip opens once the details are confirmed and the token is paid.
+  if (booking.confirm && !booking.confirm.paidAt) return null;
   return role === "creator" ? <CreatorTrip booking={booking} onBooking={onBooking} /> : <BrandTrip booking={booking} />;
 }
 

@@ -118,6 +118,10 @@ export type Creator = {
   /** True when Instagram/YouTube (or similar) is connected on their account. */
   socialVerified?: boolean;
   platforms?: string[];
+  /** Details brands can filter by. */
+  gender?: "female" | "male" | "other";
+  languages?: string[];
+  audienceCities?: string[];
 };
 
 export type BookingType = "instant" | "scheduled";
@@ -241,6 +245,13 @@ export type Booking = {
   /** When the creator said the content would be ready. */
   contentDueAt?: string;
   dueExtensions?: number;
+  /** Everything the brand asked for, with how many of each. */
+  deliverables?: BookingDeliverable[];
+  paymentType?: PaymentType;
+  barterDetails?: string;
+  references?: BookingReference[];
+  /** Pay-after-acceptance bookings: final details sent, agreed, then the token paid. */
+  confirm?: BookingConfirm;
   delivery?: { at: string; link?: string; note?: string };
   deliveredAt?: string;
   autoApproveAt?: string;
@@ -310,9 +321,54 @@ export type BookingPayment = {
 
 export type ContentPlan = "creator" | "brand" | "raw";
 
+export type DeliverableType =
+  | "brand_video"
+  | "collab_reel"
+  | "promotion"
+  | "story"
+  | "business_visit"
+  | "product_review"
+  | "content_creation"
+  | "other";
+export type BookingDeliverable = { type: DeliverableType; qty: number };
+export type PaymentType = "paid" | "barter" | "paid_barter";
+export type BookingReference = { kind: "link" | "image" | "video"; url?: string; fileId?: string; name?: string };
+export type Party = "brand" | "creator";
+export type BookingTerms = {
+  deliverables: BookingDeliverable[];
+  publishOn: "brand" | "creator" | "both" | "none";
+  script: Party;
+  shooting: Party;
+  editing: Party;
+  equipment: Party;
+  rawFootage: boolean;
+  revisions: number;
+  deliveryDate?: string;
+  publishDate?: string;
+  approvalRequired: boolean;
+  usageRights: "none" | "organic" | "ads" | "full";
+  usageMonths: number;
+  travel: "none" | "brand" | "creator";
+  travelAmount?: number;
+  barterDetails?: string;
+  notes?: string;
+};
+export type BookingConfirm = {
+  terms?: BookingTerms;
+  version: number;
+  sentAt?: string;
+  creatorAgreedAt?: string;
+  changesNote?: string;
+  changesAt?: string;
+  paidAt?: string;
+  deadlineAt?: string;
+};
+
 export type BookingMoney = {
   creatorFee: number;
   brandFee: number;
+  /** GST included in the platform fee. */
+  gst?: number;
   total: number;
   token: number;
   balance: number;
@@ -338,6 +394,7 @@ export type BookingMoney = {
 export type BookingQuote = {
   creatorFee: number;
   brandFee: number;
+  gst?: number;
   total: number;
   token: number;
   balance: number;

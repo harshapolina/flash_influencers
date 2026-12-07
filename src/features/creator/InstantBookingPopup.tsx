@@ -394,7 +394,7 @@ export function InstantBookingPopup({
             )}
             <p className="ibp-trust">
               <Icon name="shield" size={12} />
-              <span>The brand's token is already secured in escrow.</span>
+              <span>{booking.confirm ? "You confirm the final details together before anything is paid." : "The brand's token is already secured in escrow."}</span>
             </p>
           </>
         ) : (
@@ -430,7 +430,9 @@ export function InstantBookingPopup({
                   ? shootDone
                     ? `Ask ${brand} for the end code.`
                     : `Shooting with ${brand}.`
-                  : `You're booked with ${brand}.`}
+                  : booking.confirm && !booking.confirm.paidAt
+                    ? `Confirm the details with ${brand}.`
+                    : `You're booked with ${brand}.`}
             </h2>
             <p className="ibp-accepted-copy">
               {done
@@ -445,7 +447,9 @@ export function InstantBookingPopup({
                   ? shootDone
                     ? `Type it below — ${formatInr(booking.money?.tokenRelease ?? 0)} is released to you as soon as it matches.`
                     : "You're live. Take your time to get the shots right."
-                  : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
+                  : booking.confirm && !booking.confirm.paidAt
+                    ? `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Check ${brand}'s final details below.`
+                    : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
             </p>
             {progress}
             {!done && (

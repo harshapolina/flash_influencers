@@ -58,6 +58,22 @@ function nextStep(b: Booking, role: Role) {
         : { icon: "clock" as const, text: `Waiting for ${peer} to accept`, tone: "" };
     }
     case "accepted":
+      if (b.confirm && !b.confirm.paidAt) {
+        const c = b.confirm;
+        if (role === "brand")
+          return c.creatorAgreedAt
+            ? { icon: "wallet" as const, text: `${peer} agreed · pay the token to confirm`, tone: "warn" }
+            : c.changesNote
+              ? { icon: "message" as const, text: `${peer} asked for changes · open to update`, tone: "warn" }
+              : c.sentAt
+                ? { icon: "clock" as const, text: `Details sent · waiting for ${peer} to agree`, tone: "" }
+                : { icon: "check" as const, text: `${peer} accepted · send the final details`, tone: "warn" };
+        return c.creatorAgreedAt
+          ? { icon: "clock" as const, text: `You agreed · waiting for ${peer} to pay`, tone: "" }
+          : c.sentAt && !c.changesNote
+            ? { icon: "check" as const, text: `${peer} sent the final details · open to agree`, tone: "warn" }
+            : { icon: "clock" as const, text: `Waiting for ${peer}'s final details`, tone: "" };
+      }
       if (j?.arrivedAt)
         return { icon: "check" as const, text: role === "brand" ? `${peer} has arrived · read them your start code` : `You've arrived · type ${peer}'s start code`, tone: "go" };
       if (j?.startedAt)
@@ -180,7 +196,7 @@ export function LiveBookingCard({ role, creators = [] }: { role: Role; creators?
                 </p>
                 <span className="live-amount">
                   <b>{formatInr(amount)}</b>
-                  <em className={`live-pill p-${b.status}`}>{b.status === "in_progress" && b.shotAt ? "Content" : STATUS_PILL[b.status] || b.status}</em>
+                  <em className={`live-pill p-${b.status}`}>{b.status === "in_progress" && b.shotAt ? "Content" : b.status === "accepted" && b.confirm && !b.confirm.paidAt ? "Confirming" : STATUS_PILL[b.status] || b.status}</em>
                 </span>
               </header>
 
@@ -208,6 +224,10 @@ export function LiveBookingCard({ role, creators = [] }: { role: Role; creators?
                       ? "Send content"
                       : b.status === "delivered" && role === "brand"
                         ? "Review content"
+                        : b.status === "accepted" && b.confirm && !b.confirm.paidAt
+                          ? role === "brand"
+                            ? b.confirm.creatorAgreedAt ? "Pay to confirm" : "Confirm details"
+                            : b.confirm.version > 0 && !b.confirm.creatorAgreedAt ? "Review details" : "Open booking"
                         : b.status === "accepted"
                           ? role === "brand" ? "Show start code" : "Enter start code"
                           : b.status === "in_progress" && !b.shotAt

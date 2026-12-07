@@ -10,6 +10,7 @@ import {
   validateAgainstAvailability,
 } from "../services/availability.js";
 import * as escrow from "../services/escrow.js";
+import { DELIVERABLE_TYPES, cleanDeliverables, defaultTerms, deliverableSummary, priceMultiplier } from "../services/deliverables.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { ensurePairThread } from "../services/threads.js";
 import { duesFor } from "../services/wallet.js";
@@ -100,7 +101,13 @@ async function withTimeRules(b: Booking) {
     if (handed !== b) next = escrow.applyTimeRules(handed, Date.now());
   }
   const saved = await save(b, next);
-  if (saved.status === "expired") {
+  if (saved.status === "expired" && b.status === "accepted") {
+    await announce(saved, {
+      brand: `The booking with ${saved.creatorName || "the creator"} lapsed — the details weren't confirmed and paid in time. Nothing was charged.`,
+      creator: `${saved.brandName || "The brand"}'s booking lapsed before it was confirmed.`,
+      work: { status: "Lapsed", progress: 100, bucket: "completed", needsAccept: false },
+    });
+  } else if (saved.status === "expired") {
     await announce(saved, {
       brand: `${saved.creatorName || "The creator"} didn't respond in time — your ${escrow.formatInr(escrow.moneyOf(saved).refunded)} token is refunded.`,
       creator: `${saved.brandName || "The brand"}'s request expired.`,
@@ -386,6 +393,23 @@ export async function creatorAccept(booking: Booking, creatorUserId: string) {
   }
   const typeLabel = booking.bookingType === "instant" ? "instant" : "scheduled";
   const price = escrow.formatInr(saved.creatorFee ?? saved.price);
+  if (escrow.awaitingConfirm(saved)) {
+    const who = (booking.creatorName || "The creator").split(" ")[0];
+    await announce(saved, {
+      brand: `${who} accepted your ${typeLabel} request at ${price}. Send the final details, then pay the token to confirm.`,
+      creator: `You accepted ${booking.brandName || "Brand"}'s ${typeLabel} request. They'll send the final details for you to confirm.`,
+      work: { status: "Confirming details", progress: 25, bucket: "active", threadId, needsAccept: false, location: saved.location, pay: escrow.formatInr(escrow.moneyOf(saved).payout) },
+    });
+    await postToChat(saved, creatorUserId, "deal", `Accepted at ${price} · confirming details`, { amount: saved.creatorFee });
+    void notifyUser(booking.brandUserId, {
+      kind: "booking_accepted",
+      title: "Request accepted · confirm details",
+      body: `${who} accepted ${booking.deliverable} at ${price}. Send the final details and pay the token to lock it in.`,
+      bookingId: booking.id,
+      threadId,
+    });
+    return saved;
+  }
   await announce(saved, {
     brand: `${booking.creatorName || "Creator"} accepted your ${typeLabel} booking at ${price}.`,
     creator: `You accepted ${booking.brandName || "Brand"}'s ${typeLabel} booking. Shoot spot: ${saved.location}.`,
@@ -471,7 +495,8 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         creatorId: z.number().int().positive(),
         /** Extra creators to send the same request to — the first to accept gets it. */
         creatorIds: z.array(z.number().int().positive()).max(5).optional().default([]),
-        deliverable: z.string().min(2),
+        /** Optional when `deliverables` is sent: the server names it from the list. */
+        deliverable: z.string().max(200).optional().default(""),
         price: z.number().positive().optional(),
         date: z.string().min(2),
         time: z.string().regex(/^\d{2}:\d{2}$/, "Pick a time like 14:30").optional(),
@@ -485,8 +510,31 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         contentPlan: z.enum(["creator", "brand", "raw"]).optional().default("creator"),
         /** How long the brand needs the creator on the shoot. */
         durationMins: z.number().int().min(15).max(720).optional(),
+        /** Everything the brand needs, with quantities. Sets the deliverable name and the price. */
+        deliverables: z.array(z.object({ type: z.enum(DELIVERABLE_TYPES as [string, ...string[]]), qty: z.number().int().min(1).max(20) })).max(8).optional(),
+        paymentType: z.enum(["paid", "barter", "paid_barter"]).optional().default("paid"),
+        barterDetails: z.string().max(500).optional(),
+        references: z
+          .array(
+            z.object({
+              kind: z.enum(["link", "image", "video"]),
+              url: z.string().url().max(500).optional(),
+              fileId: z.string().regex(/^[\w-]{8,40}$/).optional(),
+              name: z.string().max(120).optional(),
+            }),
+          )
+          .max(10)
+          .optional(),
+        /** Pay the token after the creator accepts and both sides confirm the details. */
+        payAfterConfirm: z.boolean().optional().default(false),
       })
       .parse(req.body);
+    const deliverables = body.deliverables?.length ? cleanDeliverables(body.deliverables as NonNullable<Booking["deliverables"]>) : undefined;
+    if (deliverables) body.deliverable = deliverableSummary(deliverables);
+    if (body.deliverable.trim().length < 2) return fail(res, new Error("Say what you need"), 400);
+    const barter = body.paymentType === "barter";
+    if (body.paymentType !== "paid" && !body.barterDetails?.trim()) return fail(res, new Error("Say what you're offering in barter"), 400);
+    const references = (body.references || []).filter((r) => (r.kind === "link" ? Boolean(r.url) : Boolean(r.fileId)));
 
     const targets = [...new Set([body.creatorId, ...body.creatorIds])];
     const bookingDate = parseBookingDate(body.date, body.bookingType);
@@ -515,10 +563,13 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
       let money;
       try {
         validateAgainstAvailability(body.bookingType, dateIso, creator, await store.listBookings({ creatorId: creator.id }));
+        const multiplier = deliverables ? priceMultiplier(deliverables, creator) : body.multiplier || 1;
         money = escrow.newBookingMoney({
-          listPrice: Math.round(creator.priceValue * (body.multiplier || 1)),
-          minPrice: creator.minPrice ? Math.round(creator.minPrice * (body.multiplier || 1)) : null,
-          offerAmount: body.offerAmount ?? null,
+          // Barter only: no money changes hands for the work itself.
+          listPrice: barter ? 0 : Math.round(creator.priceValue * multiplier),
+          minPrice: barter ? null : creator.minPrice ? Math.round(creator.minPrice * multiplier) : null,
+          offerAmount: barter ? null : body.offerAmount ?? null,
+          payLater: body.payAfterConfirm,
           completedTogether: await completedTogether(req.user!.id, creator.id),
           now,
           bookingType: body.bookingType,
@@ -552,6 +603,10 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         brief: body.brief?.trim() || undefined,
         contentPlan: body.contentPlan,
         durationMins: body.durationMins,
+        ...(deliverables ? { deliverables } : {}),
+        ...(body.paymentType !== "paid" || body.payAfterConfirm ? { paymentType: body.paymentType } : {}),
+        ...(body.barterDetails?.trim() && body.paymentType !== "paid" ? { barterDetails: body.barterDetails.trim() } : {}),
+        ...(references.length ? { references } : {}),
         status: "pending",
         brandName: req.user!.name,
         creatorName: creator.name,
@@ -570,7 +625,9 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
       const brandInbox = await store.findMessageByThread(req.user!.id, threadId);
       if (brandInbox) {
         await store.updateMessage(brandInbox.id, {
-          preview: `${typeLabel} request sent for ${when}${offerText}. Token held safely until the work is done.`,
+          preview: body.payAfterConfirm
+            ? `${typeLabel} request sent for ${when}${offerText}. You pay after they accept and you both confirm the details.`
+            : `${typeLabel} request sent for ${when}${offerText}. Token held safely until the work is done.`,
           campaign: body.deliverable,
           time: "now",
           unread: 0,
@@ -582,7 +639,7 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         const creatorInbox = await store.findMessageByThread(creator.userId, threadId);
         if (creatorInbox) {
           await store.updateMessage(creatorInbox.id, {
-            preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${when}${offerText}. Token secured.`,
+            preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${when}${offerText}.${body.payAfterConfirm ? "" : " Token secured."}`,
             campaign: `${req.user!.name} · ${body.deliverable}`,
             time: "now",
             unread: 1,
@@ -994,6 +1051,153 @@ bookingsRouter.post("/:id/check-in", requireCapability("bookings.progress"), asy
 });
 
 /** One side types the code the other read out. Both start codes → the shoot starts (older bookings may still finish with end codes). */
+// ── confirm the details, then pay (bookings made with payAfterConfirm) ──
+
+const party = z.enum(["brand", "creator"]);
+const termsSchema = z.object({
+  deliverables: z.array(z.object({ type: z.enum(DELIVERABLE_TYPES as [string, ...string[]]), qty: z.number().int().min(1).max(20) })).min(1).max(8),
+  publishOn: z.enum(["brand", "creator", "both", "none"]),
+  script: party,
+  shooting: party,
+  editing: party,
+  equipment: party,
+  rawFootage: z.boolean(),
+  revisions: z.number().int().min(0).max(5),
+  deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  publishDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  approvalRequired: z.boolean(),
+  usageRights: z.enum(["none", "organic", "ads", "full"]),
+  usageMonths: z.number().int().min(0).max(60),
+  travel: z.enum(["none", "brand", "creator"]),
+  travelAmount: z.number().int().min(0).max(1_000_000).optional(),
+  barterDetails: z.string().max(500).optional(),
+  notes: z.string().max(1000).optional(),
+});
+
+/** Starting terms for the brand's confirmation form, built from the request. */
+bookingsRouter.get("/:id/terms/draft", async (req: AuthedRequest, res) => {
+  try {
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    return ok(res, { terms: a.booking.confirm?.terms || defaultTerms(a.booking) });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+bookingsRouter.post("/:id/terms", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
+    const parsed = termsSchema.parse(req.body);
+    const terms = { ...parsed, deliverables: cleanDeliverables(parsed.deliverables as NonNullable<Booking["deliverables"]>) };
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const before = a.booking;
+    const resend = Boolean(before.confirm?.sentAt);
+    const saved = await save(before, escrow.sendTerms(before, terms, Date.now()));
+    const brand = saved.brandName || "The brand";
+    await announce(saved, {
+      brand: `Final details sent to ${(saved.creatorName || "the creator").split(" ")[0]}. You pay the token once they agree.`,
+      creator: `${brand} ${resend ? "updated" : "sent"} the final details. Check them and agree to confirm the booking.`,
+      work: { status: "Check final details", progress: 28, bucket: "active" },
+    }, "creator");
+    void notifyUser(saved.creatorUserId, {
+      kind: "booking_update",
+      title: resend ? "Details updated" : "Final details to confirm",
+      body: `${brand} ${resend ? "updated" : "sent"} the details for ${saved.deliverable}. Tap to review and agree.`,
+      bookingId: saved.id,
+      threadId: saved.threadId,
+    });
+    return ok(res, { booking: present(saved, "brand") });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+bookingsRouter.post("/:id/terms/agree", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z.object({ version: z.number().int().min(1) }).parse(req.body);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const saved = await save(a.booking, escrow.agreeTerms(a.booking, body.version, Date.now()));
+    const creator = (saved.creatorName || "The creator").split(" ")[0];
+    const token = escrow.formatInr(escrow.moneyOf(saved).token);
+    await announce(saved, {
+      brand: `${creator} agreed to the details. Pay the ${token} token to confirm the booking.`,
+      creator: `You agreed to the details. The booking is confirmed once ${saved.brandName || "the brand"} pays the token.`,
+      work: { status: "Waiting for payment", progress: 30, bucket: "active" },
+    }, "brand");
+    void notifyUser(saved.brandUserId, {
+      kind: "booking_update",
+      title: "Details agreed · pay to confirm",
+      body: `${creator} agreed to the details for ${saved.deliverable}. Pay the ${token} token to lock it in.`,
+      bookingId: saved.id,
+      threadId: saved.threadId,
+    });
+    return ok(res, { booking: present(saved, "creator") });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+bookingsRouter.post("/:id/terms/changes", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z.object({ note: z.string().min(2).max(500) }).parse(req.body);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const saved = await save(a.booking, escrow.askTermChanges(a.booking, escrow.maskContactInfo(body.note).text, Date.now()));
+    const creator = (saved.creatorName || "The creator").split(" ")[0];
+    await announce(saved, {
+      brand: `${creator} asked for changes: “${saved.confirm?.changesNote}”`,
+      creator: `You asked ${saved.brandName || "the brand"} to change the details.`,
+      work: { status: "Changes requested", progress: 26, bucket: "active" },
+    }, "brand");
+    void notifyUser(saved.brandUserId, {
+      kind: "booking_update",
+      title: "Changes requested",
+      body: `${creator}: ${saved.confirm?.changesNote}`,
+      bookingId: saved.id,
+      threadId: saved.threadId,
+    });
+    return ok(res, { booking: present(saved, "creator") });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
+/** The brand pays the token once the creator agreed: the booking is confirmed and the start code issued. */
+bookingsRouter.post("/:id/pay", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "brand") return fail(res, new Error("Brands only"), 403);
+    z.object({ paymentMethod: z.enum(["upi", "card", "netbanking"]).optional() }).parse(req.body || {});
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const held = await counterpartOnHold(a.booking, "brand");
+    if (held) return fail(res, new Error(held), 409);
+    const saved = await save(a.booking, escrow.payToken(a.booking, Date.now()));
+    const m = escrow.moneyOf(saved);
+    const price = escrow.formatInr(saved.creatorFee ?? saved.price);
+    await announce(saved, {
+      brand: m.token > 0 ? `Booking confirmed — your ${escrow.formatInr(m.token)} token is held safely.` : "Booking confirmed.",
+      creator: `${saved.brandName || "The brand"} confirmed the booking${m.token > 0 ? " and paid the token" : ""}. Shoot spot: ${saved.location}.`,
+      work: { status: "Confirmed", progress: 35, bucket: "active", location: saved.location },
+    });
+    await postToChat(saved, req.user!.id, "deal", `Deal confirmed at ${price}`, { amount: saved.creatorFee });
+    void notifyUser(saved.creatorUserId, {
+      kind: "booking_update",
+      title: "Booking confirmed",
+      body: `${saved.brandName || "The brand"} confirmed ${saved.deliverable}. You can start the trip when it's time.`,
+      bookingId: saved.id,
+      threadId: saved.threadId,
+    });
+    return ok(res, { booking: present(saved, "brand") });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
+
 bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), async (req: AuthedRequest, res) => {
   try {
     const body = z.object({ code: z.string().min(4).max(12) }).parse(req.body);

@@ -1,5 +1,7 @@
 import { Icon, type IconName } from "../../lib/icons";
 import type { Booking, ContentPlan } from "../../types";
+import { deliverableLabel, hasSocialDeliverable, paymentTypeLabel } from "./deliverables";
+import { ReferenceList } from "./BriefFields";
 
 /** "1 hr", "1 hr 30 min", "Half day · 4 hrs" */
 export function durationLabel(mins?: number) {
@@ -39,9 +41,13 @@ export function BookingBrief({ booking: b, compact = false }: { booking: Booking
   const brand = b.brandName || "The brand";
   const plan = PLAN_FOR_CREATOR[b.contentPlan || "creator"];
   const length = durationLabel(b.durationMins);
+  const social = !b.deliverables?.length || hasSocialDeliverable(b.deliverables);
+  const pay = b.paymentType && b.paymentType !== "paid" ? paymentTypeLabel(b.paymentType) : "";
   const tiles: { icon: IconName; label: string; value: string; note?: string; wide?: boolean }[] = [
     { icon: "camera", label: "Deliverable", value: b.deliverable || "Content", note: b.revisionsIncluded ? `${b.revisionsIncluded} revision included` : "1 revision included" },
-    { icon: "instagram", label: "Where it's posted", value: plan.title, note: plan.note(brand) },
+    social
+      ? { icon: "instagram", label: "Where it's posted", value: plan.title, note: plan.note(brand) }
+      : { icon: "briefcase", label: "Where it goes", value: "To the brand", note: `You hand the content to ${brand}` },
     { icon: "clock", label: "Shoot length", value: length || "Not set", note: length ? `${brand} needs you for this long` : "Ask in chat if it matters" },
     { icon: "calendar", label: "When", value: whenText(b) || "To be confirmed" },
     {
@@ -51,6 +57,7 @@ export function BookingBrief({ booking: b, compact = false }: { booking: Booking
       note: isRemote(b) ? "Shoot on your own and send the content" : "You go to the brand's spot",
     },
   ];
+  if (pay) tiles.push({ icon: "wallet", label: "Payment", value: pay, note: b.barterDetails || undefined, wide: true });
   const lines = (b.brief || "")
     .split(/\n+/)
     .map((l) => l.replace(/^[•\-*]\s*/, "").trim())
@@ -58,9 +65,18 @@ export function BookingBrief({ booking: b, compact = false }: { booking: Booking
 
   return (
     <section className={`bbrief${compact ? " compact" : ""}`} aria-label="What the brand needs">
+      {b.deliverables && b.deliverables.length > 1 && (
+        <ul className="bbrief-items" aria-label="Deliverables">
+          {b.deliverables.map((d) => (
+            <li key={d.type}>
+              <b>{d.qty}×</b> {deliverableLabel(d.type)}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="bbrief-grid">
         {tiles.map((t) => (
-          <div key={t.label} className="bbrief-tile">
+          <div key={t.label} className={`bbrief-tile${t.wide ? " wide" : ""}`}>
             <span className="bbrief-icon" aria-hidden>
               <Icon name={t.icon} size={14} />
             </span>
@@ -83,6 +99,7 @@ export function BookingBrief({ booking: b, compact = false }: { booking: Booking
         ) : (
           <p>No special requirements — ask in chat if you need anything.</p>
         )}
+        {b.references?.length ? <ReferenceList refs={b.references} from={brand} /> : null}
       </div>
     </section>
   );

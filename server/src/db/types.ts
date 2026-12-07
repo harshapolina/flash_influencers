@@ -119,6 +119,11 @@ export type CreatorProfile = {
   category: "influencer" | "ugc" | "affiliate";
   tags: string[];
   availability?: CreatorAvailability;
+  /** Details brands can filter by. */
+  gender?: "female" | "male" | "other";
+  languages?: string[];
+  /** Cities where most of the creator's audience is. */
+  audienceCities?: string[];
   /** Shared live location for Instant / map matching. */
   lat?: number;
   lon?: number;
@@ -235,6 +240,67 @@ export type Booking = {
   dueReminderSentAt?: string;
   /** Times the brand gave more time after the due date. */
   dueExtensions?: number;
+  /** Everything the brand asked for, with how many of each. */
+  deliverables?: BookingDeliverable[];
+  /** Paid, barter (product or service instead of money) or both. */
+  paymentType?: PaymentType;
+  barterDetails?: string;
+  /** Reference links, images and videos from the brand. */
+  references?: BookingReference[];
+  /**
+   * Set on bookings that are paid after acceptance: the brand sends the final details, the creator
+   * agrees, then the brand pays the token. Older bookings (token paid on request) don't have it.
+   */
+  confirm?: BookingConfirm;
+};
+
+export type DeliverableType =
+  | "brand_video"
+  | "collab_reel"
+  | "promotion"
+  | "story"
+  | "business_visit"
+  | "product_review"
+  | "content_creation"
+  | "other";
+export type BookingDeliverable = { type: DeliverableType; qty: number };
+export type PaymentType = "paid" | "barter" | "paid_barter";
+export type BookingReference = { kind: "link" | "image" | "video"; url?: string; fileId?: string; name?: string };
+
+export type Party = "brand" | "creator";
+/** The detailed terms both sides confirm after the creator accepts and before the brand pays. */
+export type BookingTerms = {
+  deliverables: BookingDeliverable[];
+  /** Whose account the content goes up on. */
+  publishOn: "brand" | "creator" | "both" | "none";
+  script: Party;
+  shooting: Party;
+  editing: Party;
+  equipment: Party;
+  rawFootage: boolean;
+  revisions: number;
+  deliveryDate?: string;
+  publishDate?: string;
+  approvalRequired: boolean;
+  usageRights: "none" | "organic" | "ads" | "full";
+  usageMonths: number;
+  /** Who covers travel: nobody (none needed), the brand or the creator. */
+  travel: "none" | "brand" | "creator";
+  travelAmount?: number;
+  barterDetails?: string;
+  notes?: string;
+};
+export type BookingConfirm = {
+  terms?: BookingTerms;
+  /** Goes up every time the brand sends the terms, so the creator agrees to a specific version. */
+  version: number;
+  sentAt?: string;
+  creatorAgreedAt?: string;
+  changesNote?: string;
+  changesAt?: string;
+  paidAt?: string;
+  /** If the details aren't confirmed and paid by then, the booking lapses. */
+  deadlineAt?: string;
 };
 
 export type ContentPlan = "creator" | "brand" | "raw";

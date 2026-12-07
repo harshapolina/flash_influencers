@@ -1,13 +1,14 @@
 // Orbitly payment protection — pure rules shared by the booking routes (no I/O here, fully unit-tested).
 //
 // Money model (demo payments until Razorpay is wired):
-//   Brand pays a 20% token when booking → held in escrow, never sent to the creator up front.
+//   Brand pays a 20% token → held in escrow, never sent to the creator up front. New bookings pay it after
+//   the creator accepts and both sides confirm the final details (see "confirmation" below).
 //   The balance is paid when the brand approves the delivered content (or auto-approved after 72h).
 //   The platform keeps the brand fee + the creator commission, both taken from what it already holds,
 //   so paying the creator outside the app saves nobody money.
 import { randomInt } from "node:crypto";
 import { nanoid } from "nanoid";
-import type { Booking, BookingOffer, BookingPayment, Handshake, Role } from "../db/types.js";
+import type { Booking, BookingOffer, BookingPayment, BookingTerms, Handshake, Role } from "../db/types.js";
 
 export const TOKEN_RATE = 0.2;
 /** Paid in three parts: 20% token on booking, 40% when the shoot ends, the last 40% when the content is approved. */
@@ -28,6 +29,10 @@ export const DUE_REMINDER_MS = 3 * HOUR;
 export const MAX_DUE_MS = 7 * 24 * HOUR;
 export const EXTEND_DUE_MS = 24 * HOUR;
 export const MAX_DUE_EXTENSIONS = 3;
+/** After the creator accepts: time to confirm the details and pay the token before the booking lapses. */
+export const CONFIRM_DEADLINE_MS = { instant: 30 * 60 * 1000, scheduled: 48 * HOUR } as const;
+/** GST on the platform fee, which is quoted GST-inclusive. */
+export const GST_RATE = 0.18;
 
 export class EscrowError extends Error {
   status = 400;
@@ -51,7 +56,9 @@ export function quote(creatorFee: number, rates: { brandFeeRate: number; commiss
   const total = fee + brandFee;
   const token = Math.round(total * TOKEN_RATE);
   const commission = Math.round(fee * rates.commissionRate);
-  return { creatorFee: fee, brandFee, total, token, balance: total - token, commission, payout: fee - commission };
+  // The platform fee already includes GST; this is the tax part of it, shown on receipts.
+  const gst = Math.round((brandFee * GST_RATE) / (1 + GST_RATE));
+  return { creatorFee: fee, brandFee, gst, total, token, balance: total - token, commission, payout: fee - commission };
 }
 
 export const formatInr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -75,6 +82,11 @@ export function heldInEscrow(b: Booking) {
 
 /** Keeps exactly 20% of the current total in escrow (demo top-up or refund of the difference). */
 export function trueUpToken(b: Booking, now: number, label = "agreed price"): Booking {
+  if (awaitingConfirm(b)) {
+    // Nothing is paid yet: only the price changes.
+    const q0 = quote(b.creatorFee ?? b.price, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
+    return { ...b, price: q0.total };
+  }
   const q = quote(b.creatorFee ?? b.price, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
   const held = heldInEscrow(b);
   const payments = [...(b.payments || [])];
@@ -127,6 +139,8 @@ export function newBookingMoney(input: {
   role?: Role;
   /** The creator's own minimum for this package. */
   minPrice?: number | null;
+  /** Pay the token after acceptance and confirmed details instead of with the request. */
+  payLater?: boolean;
 }) {
   const { listPrice, offerAmount, completedTogether, now } = input;
   const minOffer = minOfferFor(listPrice, input.minPrice);
@@ -146,7 +160,8 @@ export function newBookingMoney(input: {
     commissionRate: rates.commissionRate,
     price: q.total,
     offers,
-    payments: [pay("token", q.token, `Booking token (${TOKEN_RATE * 100}%) · held in escrow`, now)],
+    payments: input.payLater ? [] : [pay("token", q.token, `Booking token (${TOKEN_RATE * 100}%) · held in escrow`, now)],
+    ...(input.payLater ? { confirm: { version: 0 } } : {}),
     revisionsUsed: 0,
     revisionsIncluded: REVISIONS_INCLUDED,
     expiresAt: new Date(now + RESPONSE_WINDOW_MS[input.bookingType]).toISOString(),
@@ -213,7 +228,8 @@ export function acceptOffer(b: Booking, by: Role, now: number): Booking {
     offers: (b.offers || []).map((o) => (o.id === offer!.id ? { ...o, status: "accepted" as const } : o)),
     status: "accepted",
     acceptedAt: b.acceptedAt || new Date(now).toISOString(),
-    handshake: b.handshake ?? newHandshake("start", now),
+    ...(b.status === "pending" ? confirmWindow(b, now) : {}),
+    handshake: awaitingConfirm(b) ? b.handshake : b.handshake ?? newHandshake("start", now),
   };
 }
 
@@ -244,7 +260,73 @@ export function accept(b: Booking, now: number): Booking {
   if (openOffer(b)?.by === "creator") deny("You have a counter-offer out — wait for the brand to respond");
   if (openOffer(b)?.by === "brand") return acceptOffer(b, "creator", now);
   const offers = (b.offers || []).map((o) => (o.status === "open" ? { ...o, status: "accepted" as const } : o));
+  if (awaitingConfirm(b)) return { ...b, offers, status: "accepted", acceptedAt: new Date(now).toISOString(), ...confirmWindow(b, now) };
   return { ...b, offers, status: "accepted", acceptedAt: new Date(now).toISOString(), handshake: newHandshake("start", now) };
+}
+
+// ── confirmation (after acceptance, before payment) ──
+//
+// The creator accepts → the brand sends the final details → the creator agrees (or asks for changes)
+// → the brand pays the token → the booking is confirmed and the shoot can start.
+
+/** True while a pay-after-acceptance booking still needs its details confirmed and token paid. */
+export const awaitingConfirm = (b: Pick<Booking, "confirm">) => Boolean(b.confirm && !b.confirm.paidAt);
+
+function confirmWindow(b: Booking, now: number): Partial<Booking> {
+  if (!b.confirm) return {};
+  return { confirm: { ...b.confirm, deadlineAt: new Date(now + CONFIRM_DEADLINE_MS[b.bookingType === "instant" ? "instant" : "scheduled"]).toISOString() } };
+}
+
+const needsConfirmStep = (b: Booking) => {
+  if (!awaitingConfirm(b)) deny("This booking is already confirmed");
+  if (b.status !== "accepted") deny("The creator hasn't accepted this booking yet");
+};
+
+/** The brand sends (or re-sends) the final details. Any earlier agreement is cleared. */
+export function sendTerms(b: Booking, terms: BookingTerms, now: number): Booking {
+  needsConfirmStep(b);
+  if (!terms.deliverables.length) deny("Add at least one deliverable");
+  const c = b.confirm!;
+  return {
+    ...b,
+    revisionsIncluded: terms.revisions,
+    confirm: { ...c, terms, version: c.version + 1, sentAt: new Date(now).toISOString(), creatorAgreedAt: undefined, changesNote: undefined, changesAt: undefined },
+  };
+}
+
+/** The creator agrees to the version they were shown. */
+export function agreeTerms(b: Booking, version: number, now: number): Booking {
+  needsConfirmStep(b);
+  const c = b.confirm!;
+  if (!c.sentAt || !c.terms) deny("The brand hasn't sent the final details yet");
+  if (version !== c.version) deny("The brand changed the details — check them again");
+  return { ...b, confirm: { ...c, creatorAgreedAt: new Date(now).toISOString(), changesNote: undefined, changesAt: undefined } };
+}
+
+/** The creator asks for changes; the brand edits and sends again. */
+export function askTermChanges(b: Booking, note: string, now: number): Booking {
+  needsConfirmStep(b);
+  const c = b.confirm!;
+  if (!c.sentAt) deny("The brand hasn't sent the final details yet");
+  if (!note.trim()) deny("Say what should change");
+  return { ...b, confirm: { ...c, creatorAgreedAt: undefined, changesNote: note.trim().slice(0, 500), changesAt: new Date(now).toISOString() } };
+}
+
+/** Both sides agreed: the brand pays the token, which confirms the booking and issues the start code. */
+export function payToken(b: Booking, now: number): Booking {
+  needsConfirmStep(b);
+  const c = b.confirm!;
+  if (!c.creatorAgreedAt) deny("Wait for the creator to agree to the details");
+  const q = quote(b.creatorFee ?? b.price, { brandFeeRate: b.brandFeeRate ?? 0, commissionRate: b.commissionRate ?? 0 });
+  const payments = [...(b.payments || [])];
+  if (q.token > 0) payments.push(pay("token", q.token, `Booking token (${TOKEN_RATE * 100}%) · held in escrow`, now));
+  return { ...b, price: q.total, payments, confirm: { ...c, paidAt: new Date(now).toISOString() }, handshake: newHandshake("start", now) };
+}
+
+/** Accepted but never confirmed and paid in time: the booking lapses (nothing was charged). */
+export function expireUnconfirmed(b: Booking, now: number): Booking {
+  if (b.status !== "accepted" || !awaitingConfirm(b) || !b.confirm?.deadlineAt || Date.parse(b.confirm.deadlineAt) > now) return b;
+  return { ...b, status: "expired", closedReason: "The details weren't confirmed and paid in time" };
 }
 
 const refundAll = (b: Booking, label: string, now: number): BookingPayment[] => {
@@ -280,6 +362,7 @@ export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon
 /** Creator proves they're at the shoot spot. GPS error (capped at 500 m) widens the window. */
 export function checkIn(b: Booking, fix: { lat: number; lon: number; accuracy: number }, now: number): Booking {
   if (b.status !== "accepted") deny("Check-in opens once the booking is accepted");
+  if (awaitingConfirm(b)) deny("Confirm the details and pay the token first");
   if (!b.geo) return { ...b, checkIn: { at: new Date(now).toISOString(), ...fix, distanceM: 0 } };
   const d = Math.round(distanceM(fix, b.geo));
   const allowed = CHECKIN_RADIUS_M + Math.min(Math.max(0, fix.accuracy), 500);
@@ -299,7 +382,7 @@ const CITY_KMH = 22;
 const ROAD_FACTOR = 1.35;
 
 export function startJourney(b: Booking, now: number): Booking {
-  if (b.status !== "accepted") deny("You can start the trip once the booking is confirmed");
+  if (b.status !== "accepted" || awaitingConfirm(b)) deny("You can start the trip once the booking is confirmed");
   if (b.journey?.arrivedAt) return b;
   return { ...b, journey: { ...(b.journey || {}), startedAt: b.journey?.startedAt || new Date(now).toISOString() } };
 }
@@ -347,6 +430,7 @@ export function newHandshake(phase: Handshake["phase"], now: number): Handshake 
 
 /** Makes sure an accepted booking has a start code, and a shoot marked done has an end code. */
 export function ensureHandshake(b: Booking, now: number): Booking {
+  if (b.status === "accepted" && awaitingConfirm(b)) return b;
   if (b.status === "accepted" && b.handshake?.phase !== "start") return { ...b, handshake: newHandshake("start", now) };
   if (b.status === "in_progress" && b.wrappedAt && !b.shotAt && b.handshake?.phase !== "end")
     return { ...b, handshake: newHandshake("end", now) };
@@ -644,7 +728,7 @@ export function resolveDispute(b: Booking, outcome: "refund" | "release", now: n
 
 /** Time-based rules; call whenever bookings are read. */
 export function applyTimeRules(b: Booking, now: number): Booking {
-  return ensureHandshake(dueReminderIfDue(autoConfirmIfDue(autoApproveIfDue(expireIfDue(b, now), now), now), now), now);
+  return ensureHandshake(dueReminderIfDue(autoConfirmIfDue(autoApproveIfDue(expireUnconfirmed(expireIfDue(b, now), now), now), now), now), now);
 }
 
 // ── chat safety ──────────────────────────────────────

@@ -154,18 +154,24 @@ export function BookingDetailSheet({
     if (b.status === "pending")
       next = (
         <NextCard tone="act" title={theirOffer ? `${peer} offered ${inr(openOffer!.amount)}` : `New request from ${peer}`}
-          body={`Token of ${inr(m?.token)} is already secured in escrow. Respond within ${hoursLeft(b.expiresAt)}.`}>
+          body={`${b.confirm ? "Nothing is charged yet — you confirm the final details together after you accept." : `Token of ${inr(m?.token)} is already secured in escrow.`} Respond within ${hoursLeft(b.expiresAt)}.`}>
           <div className="ob-row-btns">
             <button className="apply-button" disabled={!!busy} type="button"
-              onClick={() => run("accept", () => (theirOffer ? api.bookingAction(b.id, "offer/accept") : api.acceptBooking(b.id)), "You're booked!")}>
+              onClick={() => run("accept", () => (theirOffer ? api.bookingAction(b.id, "offer/accept") : api.acceptBooking(b.id)), b.confirm ? "Accepted — check the final details next" : "You're booked!")}>
               {busy === "accept" ? "Accepting…" : `Accept ${inr(theirOffer ? openOffer!.amount : b.creatorFee)}`}
             </button>
             <button className="ob-ghost" type="button" onClick={() => setPanel("offer")}>Counter</button>
           </div>
           <button className="ob-link danger" type="button" disabled={!!busy}
-            onClick={() => run("decline", () => api.declineBooking(b.id), "Declined — the brand was refunded.")}>
+            onClick={() => run("decline", () => api.declineBooking(b.id), b.confirm ? "Declined." : "Declined — the brand was refunded.")}>
             Decline request
           </button>
+        </NextCard>
+      );
+    else if (b.status === "accepted" && b.confirm && !b.confirm.paidAt)
+      next = (
+        <NextCard tone="act" title="Confirm the details" body={`${peer} sends the final details. Agree to them — the booking is confirmed once ${peer} pays the token.`}>
+          {shoot}
         </NextCard>
       );
     else if (b.status === "accepted")
@@ -224,7 +230,13 @@ export function BookingDetailSheet({
           </div>
         </NextCard>
       ) : (
-        <NextCard tone="wait" title={`Waiting for ${peer}`} body={`Your ${inr(m?.held)} token is held safely. If ${peer} doesn't respond in ${hoursLeft(b.expiresAt)}, it's refunded in full.`} />
+        <NextCard tone="wait" title={`Waiting for ${peer}`} body={b.confirm ? `Nothing is charged yet. If ${peer} doesn't respond in ${hoursLeft(b.expiresAt)}, the request closes.` : `Your ${inr(m?.held)} token is held safely. If ${peer} doesn't respond in ${hoursLeft(b.expiresAt)}, it's refunded in full.`} />
+      );
+    else if (b.status === "accepted" && b.confirm && !b.confirm.paidAt)
+      next = (
+        <NextCard tone="act" title={`${peer} accepted · confirm the details`} body={`Send the final details. Once ${peer} agrees, pay the token to lock it in.`}>
+          {shoot}
+        </NextCard>
       );
     else if (b.status === "accepted")
       next = (

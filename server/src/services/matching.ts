@@ -134,7 +134,34 @@ export type MatchRequest = {
   count: number;
   niches: string[];
   platforms: string[];
+  /** Creator preferences. Missing creator data never excludes anyone; a clear mismatch does. */
+  gender?: string;
+  languages?: string[];
+  minFollowers?: number;
+  minEngagement?: number;
+  audienceCity?: string;
 };
+
+/** Hard preference filters: drops creators whose profile clearly doesn't fit. */
+export function passesPreferences(
+  c: Pick<CreatorProfile, "followersCount" | "engagement" | "gender" | "languages" | "audienceCities" | "city">,
+  r: Pick<MatchRequest, "gender" | "languages" | "minFollowers" | "minEngagement" | "audienceCity">,
+) {
+  if (r.minFollowers && (c.followersCount || 0) < r.minFollowers) return false;
+  if (r.minEngagement) {
+    const rate = parseFloat(String(c.engagement || "").replace(/[^d.]/g, "")) || 0;
+    if (rate < r.minEngagement) return false;
+  }
+  if (r.gender && c.gender && c.gender !== r.gender) return false;
+  const langs = (r.languages || []).map((l) => l.toLowerCase());
+  if (langs.length && c.languages?.length && !c.languages.some((l) => langs.includes(l.toLowerCase()))) return false;
+  const city = r.audienceCity?.trim().toLowerCase();
+  if (city) {
+    const places = [...(c.audienceCities || []), c.city || ""].map((p) => p.toLowerCase());
+    if ((c.audienceCities?.length || c.city) && !places.some((p) => p && (p.includes(city) || city.includes(p)))) return false;
+  }
+  return true;
+}
 
 export async function scoreCreators<T extends CreatorProfile & { lat?: number; lon?: number }>(
   creators: T[],
@@ -185,6 +212,9 @@ export async function scoreCreators<T extends CreatorProfile & { lat?: number; l
     if (platformHit) reasons.push("On your platform");
 
     const reliabilityScore = reliability === null ? 3 : (reliability / 100) * 5;
+    const langs = (request.languages || []).map((l) => l.toLowerCase());
+    if (langs.length && creator.languages?.some((l) => langs.includes(l.toLowerCase()))) reasons.push("Speaks your language");
+    if (request.audienceCity && creator.audienceCities?.length) reasons.push("Audience in your city");
 
     const match = Math.min(
       99,

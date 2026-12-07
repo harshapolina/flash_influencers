@@ -12,7 +12,7 @@ import {
 } from "../services/availability.js";
 import { optionalAuth, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { fail, ok } from "../utils/http.js";
-import { scoreCreators, loadCreatorUsers, withLiveSocial } from "../services/matching.js";
+import { scoreCreators, loadCreatorUsers, withLiveSocial, passesPreferences } from "../services/matching.js";
 import type { CreatorProfile } from "../db/types.js";
 import { can, requireCapability, restrictionMessage } from "../services/accessPolicy.js";
 import { creatorEligible, filterEligibleCreators } from "../services/eligibility.js";
@@ -156,8 +156,20 @@ creatorsRouter.get("/match", requireAuth, requireCapability("marketplace.search"
         lon: z.coerce.number().optional(),
         niches: z.string().optional(),
         platforms: z.string().optional(),
+        gender: z.enum(["female", "male", "other"]).optional(),
+        languages: z.string().max(200).optional(),
+        minFollowers: z.coerce.number().min(0).max(100_000_000).optional(),
+        minEngagement: z.coerce.number().min(0).max(100).optional(),
+        audienceCity: z.string().max(80).optional(),
       })
       .parse(req.query);
+    const prefs = {
+      gender: q.gender,
+      languages: list(q.languages),
+      minFollowers: q.minFollowers,
+      minEngagement: q.minEngagement,
+      audienceCity: q.audienceCity,
+    };
 
     const saved = (req.user?.profile as { location?: { lat?: number; lon?: number; city?: string; label?: string } } | undefined)
       ?.location;
@@ -193,9 +205,10 @@ creatorsRouter.get("/match", requireAuth, requireCapability("marketplace.search"
       count: q.count,
       niches: list(q.niches),
       platforms: list(q.platforms),
+      ...prefs,
     });
     // Live profiles only: a creator must have connected Instagram or YouTube to be found.
-    scored = scored.filter((c) => c.socialVerified);
+    scored = scored.filter((c) => c.socialVerified && passesPreferences(c, prefs));
     const byMatchThenDistance = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
       b.match - a.match || (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9);
     // The brand's radius is a hard limit. Creators without a known location can't be
@@ -312,6 +325,32 @@ creatorsRouter.patch("/me/pricing", requireAuth, async (req: AuthedRequest, res)
         await store.updateUser(user.id, { profile: { ...user.profile, fields }, updatedAt: new Date().toISOString() });
       }
     }
+    return ok(res, { creator: updated });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Details brands filter by: gender, languages and where the audience is. */
+creatorsRouter.patch("/me/details", requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const body = z
+      .object({
+        gender: z.enum(["female", "male", "other"]).nullable().optional(),
+        languages: z.array(z.string().min(2).max(30)).max(10).optional(),
+        audienceCities: z.array(z.string().min(2).max(60)).max(5).optional(),
+      })
+      .parse(req.body);
+    const creator = await store.findCreatorByUserId(req.user!.id);
+    if (!creator) return fail(res, new Error("Creator profile not found"), 404);
+    const set: Partial<typeof creator> = {};
+    const unset: string[] = [];
+    if (body.gender === null) unset.push("gender");
+    else if (body.gender) set.gender = body.gender;
+    if (body.languages) set.languages = [...new Set(body.languages.map((l) => l.trim()))];
+    if (body.audienceCities) set.audienceCities = [...new Set(body.audienceCities.map((c) => c.trim()))];
+    const updated = await store.updateCreatorPricing(creator.id, set, unset);
     return ok(res, { creator: updated });
   } catch (error) {
     return fail(res, error);

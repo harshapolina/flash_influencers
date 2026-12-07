@@ -1,4 +1,5 @@
 import { ContentLink } from "./ContentViewer";
+import { ConfirmTerms } from "./ConfirmTerms";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
@@ -135,6 +136,9 @@ export function ShootPanel({
   }, [startReady, b?.id]);
 
   if (!b) return <p className="ob-small center">Loading shoot codes…</p>;
+
+  // Accepted but not confirmed yet: final details, agreement and the token come before the shoot.
+  if (b.status === "accepted" && b.confirm && !b.confirm.paidAt) return <ConfirmTerms booking={b} role={role} onBooking={update} />;
 
   const peer = role === "brand" ? (b.creatorName || "the creator").split(" ")[0] : b.brandName || "the brand";
   const m = b.money;

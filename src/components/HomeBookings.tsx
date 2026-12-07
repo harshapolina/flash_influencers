@@ -190,7 +190,7 @@ function BookingCard({
       <header className="hb-head">
         <span className={`hb-chip${isLive ? " live" : ""}`}>
           <i aria-hidden="true" />
-          {isLive ? "Live now" : "Booked"}
+          {isLive ? "Live now" : booking.confirm && !booking.confirm.paidAt ? "Confirming" : "Booked"}
         </span>
         <small>{booking.id}</small>
       </header>

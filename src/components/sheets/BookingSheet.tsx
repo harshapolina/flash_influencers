@@ -7,12 +7,14 @@ import { addIstDays, formatIstLabel, startOfIstDay, toIstIsoDate } from "../../l
 import { distanceKm, formatDistance, type AppLocation } from "../../lib/location";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
-import { DemoCheckout, type PayMethod } from "../../features/bookings/DemoCheckout";
+import type { PayMethod } from "../../features/bookings/DemoCheckout";
 import { AccuracyChip, PreciseLocationSheet } from "../../features/bookings/PreciseLocationSheet";
-import { durationLabel } from "../../features/bookings/BookingBrief";
+import { DeliverablePicker, DurationPicker, PaymentTypePicker, ReferencesField } from "../../features/bookings/BriefFields";
+import { deliverableSummary, hasSocialDeliverable, priceMultiplier } from "../../features/bookings/deliverables";
+import { loadDraft, rememberSpot } from "../../features/bookings/bookingDraft";
 import type { IconName } from "../../lib/icons";
 import "../../features/bookings/bookings.css";
-import type { BookingQuote, BookingType, ContentPlan, Creator } from "../../types";
+import type { BookingDeliverable, BookingQuote, BookingReference, BookingType, ContentPlan, Creator, PaymentType } from "../../types";
 
 function scheduledDateChoices() {
   const today = startOfIstDay();
@@ -38,6 +40,11 @@ export type BookingSheetPayload = {
   paymentMethod?: PayMethod;
   contentPlan?: ContentPlan;
   durationMins?: number;
+  deliverables?: BookingDeliverable[];
+  paymentType?: PaymentType;
+  barterDetails?: string;
+  references?: BookingReference[];
+  payAfterConfirm?: boolean;
 };
 
 /** Where the finished content goes: the brand picks this when booking. */
@@ -46,8 +53,6 @@ const CONTENT_PLANS: { id: ContentPlan; title: string; note: string; icon: IconN
   { id: "brand", title: "Brand's page", note: "Edited video for you", icon: "briefcase", detail: (n) => `${n} sends you an edited video to post yourself` },
   { id: "raw", title: "Raw footage", note: "You edit it", icon: "camera", detail: (n) => `${n} hands over the raw clips — you edit them` },
 ];
-/** How long the brand needs the creator, in minutes. */
-const DURATIONS = [30, 60, 120, 180, 240];
 
 const FALLBACK_FEE_RATE = 0.08;
 const TIME_CHOICES = ["10:00", "12:00", "15:00", "17:30"];
@@ -78,26 +83,47 @@ export function BookingSheet({
   const { state } = useAppStore();
   const dateChoices = useMemo(() => scheduledDateChoices(), []);
   const todayIso = useMemo(() => toIstIsoDate(), []);
-  const [deliverable, setDeliverable] = useState<"reel" | "bundle">("reel");
-  const [contentPlan, setContentPlan] = useState<ContentPlan>("creator");
-  const [dateIso, setDateIso] = useState(
-    bookingType === "instant" ? todayIso : dateChoices[0]?.iso || todayIso,
+  // Whatever the brand filled in on the Find Creators form carries over, so nothing is asked twice.
+  const [draft] = useState(() => loadDraft());
+  const [deliverables, setDeliverables] = useState<BookingDeliverable[]>(() =>
+    draft?.deliverables?.length ? draft.deliverables : [{ type: "collab_reel", qty: 1 }],
   );
-  const [remote, setRemote] = useState(false);
-  const [spot, setSpot] = useState<AppLocation | null>(state.location);
+  const [paymentType, setPaymentType] = useState<PaymentType>(draft?.paymentType || "paid");
+  const [barter, setBarter] = useState(draft?.barterDetails || "");
+  const [references, setReferences] = useState<BookingReference[]>(draft?.references || []);
+  const [contentPlan, setContentPlan] = useState<ContentPlan>(draft?.contentPlan || "creator");
+  const draftDate = draft?.date && draft.date > todayIso ? draft.date : "";
+  const dateOptions = useMemo(
+    () =>
+      draftDate && !dateChoices.some((c) => c.iso === draftDate)
+        ? [{ iso: draftDate, label: formatIstLabel(new Date(`${draftDate}T00:00:00+05:30`)) }, ...dateChoices]
+        : dateChoices,
+    [draftDate, dateChoices],
+  );
+  const [dateIso, setDateIso] = useState(bookingType === "instant" ? todayIso : draftDate || dateChoices[0]?.iso || todayIso);
+  const [remote, setRemote] = useState(Boolean(draft?.remote));
+  const [spot, setSpot] = useState<AppLocation | null>(draft?.spot || state.location);
   const [spotOpen, setSpotOpen] = useState(false);
-  const [time, setTime] = useState(bookingType === "instant" ? "" : "12:00");
-  const [brief, setBrief] = useState("");
-  const [duration, setDuration] = useState(60);
+  const [time, setTime] = useState(bookingType === "instant" ? "" : draft?.time || "12:00");
+  const [brief, setBrief] = useState(draft?.brief || "");
+  const [duration, setDuration] = useState(draft?.durationMins || 60);
   const [extraIds, setExtraIds] = useState<number[]>([]);
-  const [offerOn, setOfferOn] = useState(false);
-  const [offer, setOffer] = useState("");
+
+  const barterOnly = paymentType === "barter";
+  const multiplier = priceMultiplier(deliverables, creator);
+  const listPrice = barterOnly ? 0 : Math.round(creator.priceValue * multiplier);
+  // The creator's own minimum if they set one, otherwise half the listed price (matches the server).
+  const minOffer = creator.minPrice ? Math.min(Math.round(creator.minPrice * multiplier), listPrice) : Math.ceil(listPrice * 0.5);
+  // A per-creator budget below the list price starts as an opening offer (never below the creator's minimum).
+  const perCreatorBudget = draft && draft.budget > 0 ? Math.round(draft.budget / Math.max(1, draft.count)) : 0;
+  const [offerOn, setOfferOn] = useState(() => Boolean(perCreatorBudget && perCreatorBudget < listPrice));
+  const [offer, setOffer] = useState(() => (perCreatorBudget && perCreatorBudget < listPrice ? String(Math.max(perCreatorBudget, minOffer)) : ""));
   const [quote, setQuote] = useState<BookingQuote | null>(null);
-  const [paying, setPaying] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const firstName = creator.name.split(" ")[0];
+  const social = hasSocialDeliverable(deliverables);
   // Similar creators the brand can add to the same request: same niche first, then same city.
   const similar = useMemo(() => {
     const others = state.creatorsCache.filter((c) => c.id !== creator.id && c.priceValue > 0);
@@ -111,26 +137,16 @@ export function BookingSheet({
     setExtraIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length < MAX_EXTRA_CREATORS ? [...ids, id] : ids));
   const addChip = (chip: string) =>
     setBrief((b) => (b.toLowerCase().includes(chip.toLowerCase()) ? b : b.trim() ? `${b.trim()}\n• ${chip}` : `• ${chip}`));
-  const multiplier = deliverable === "bundle" ? 1.5 : 1;
-  const listPrice = Math.round(creator.priceValue * multiplier);
-  const offerAmount = offerOn ? Number(offer.replace(/\D/g, "")) || 0 : 0;
-  // The creator's own minimum if they set one, otherwise half the listed price (matches the server).
-  const minOffer = creator.minPrice
-    ? Math.min(Math.round(creator.minPrice * multiplier), listPrice)
-    : Math.ceil(listPrice * 0.5);
-  const offerError = offerOn && offerAmount < minOffer ? `Minimum offer is ${formatInr(minOffer)}` : "";
-  const deliverableTitle = deliverable === "reel" ? "Instagram Reel" : "Reel + 3 Stories";
-  const dateLabel =
-    bookingType === "instant"
-      ? "Today"
-      : dateChoices.find((choice) => choice.iso === dateIso)?.label || formatIstLabel(startOfIstDay());
+  const offerAmount = offerOn && !barterOnly ? Number(offer.replace(/\D/g, "")) || 0 : 0;
+  const offerError = offerOn && !barterOnly && offerAmount < minOffer ? `Minimum offer is ${formatInr(minOffer)}` : "";
+  const deliverableTitle = deliverableSummary(deliverables) || "Content";
   const creatorKm =
     spot && typeof creator.lat === "number" && typeof creator.lon === "number"
       ? distanceKm(spot, { lat: creator.lat, lon: creator.lon })
       : null;
 
   // The fee tier depends on how many bookings this brand already completed with the creator, so ask the server.
-  const fee = offerOn ? offerAmount : listPrice;
+  const fee = offerOn && !barterOnly ? offerAmount : listPrice;
   useEffect(() => {
     if (!fee) return;
     let live = true;
@@ -148,23 +164,29 @@ export function BookingSheet({
 
   const fresh = quote && quote.creatorFee === fee ? quote : null;
   const feeRate = fresh?.brandFeeRate ?? FALLBACK_FEE_RATE;
-  const total = fresh ? fresh.total : fee + Math.round(fee * feeRate);
-  const token = fresh ? fresh.token : Math.round(total * 0.2);
+  const total = fee ? (fresh ? fresh.total : fee + Math.round(fee * feeRate)) : 0;
+  const token = fee ? (fresh ? fresh.token : Math.round(total * 0.2)) : 0;
+  const gst = fresh?.gst ?? Math.round(((total - fee) * 0.18) / 1.18);
   /** Second of the three parts: 40%, held when the brand confirms the shoot (same rounding as the server). */
   const shootPart = Math.max(0, Math.round(total * 0.6) - token);
-  // Say why Reserve can't be tapped instead of leaving a silently disabled button.
-  const blocker = offerOn && !offerAmount
-    ? "Enter your offer"
-    : offerError
-      ? `Offer at least ${formatInr(minOffer)}`
-      : !remote && !spot
-        ? "Set the shoot spot to continue"
-        : "";
+  // Say why the button can't be tapped instead of leaving a silently disabled button.
+  const blocker = !deliverables.length
+    ? "Pick what you need"
+    : paymentType !== "paid" && !barter.trim()
+      ? "Describe the barter"
+      : offerOn && !barterOnly && !offerAmount
+        ? "Enter your offer"
+        : offerError
+          ? `Offer at least ${formatInr(minOffer)}`
+          : !remote && !spot
+            ? "Set the shoot spot to continue"
+            : "";
 
-  const submit = async (paymentMethod: PayMethod) => {
+  const submit = async () => {
     setSubmitting(true);
     setError("");
     try {
+      if (!remote && spot) rememberSpot(spot);
       await onSuccess({
         deliverable: deliverableTitle,
         price: total,
@@ -177,17 +199,20 @@ export function BookingSheet({
           : [spot?.street, spot?.city].filter(Boolean).join(", ") || creator.city || "On-site",
         bookingType,
         multiplier,
-        offerAmount: offerOn ? offerAmount : undefined,
+        offerAmount: offerOn && !barterOnly ? offerAmount : undefined,
         geo: !remote && spot ? { lat: spot.lat, lon: spot.lon } : undefined,
-        paymentMethod,
-        contentPlan,
+        contentPlan: social ? contentPlan : contentPlan === "creator" ? "brand" : contentPlan,
         durationMins: duration,
+        deliverables,
+        paymentType,
+        barterDetails: paymentType !== "paid" ? barter.trim() : undefined,
+        references: references.length ? references : undefined,
+        payAfterConfirm: true,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send booking");
     } finally {
       setSubmitting(false);
-      setPaying(false);
     }
   };
 
@@ -201,8 +226,8 @@ export function BookingSheet({
           <h2>{offerOn ? "Offer sent" : "Request sent"}</h2>
           <p>
             {extraIds.length ? `Sent to ${firstName} and ${extraIds.length} more — the first to accept gets it. ` : ""}
-            {extraIds.length ? "They have" : `${firstName} has`} {bookingType === "instant" ? "15 minutes" : "24 hours"} to respond. Your {formatInr(token)}{" "}
-            token is held safely and refunded in full if they decline or don't reply.
+            {extraIds.length ? "They have" : `${firstName} has`} {bookingType === "instant" ? "15 minutes" : "24 hours"} to respond. Nothing is
+            charged yet — once they accept, you confirm the final details together and then pay the token.
           </p>
           <div>
             <span>BOOKING ID</span>
@@ -235,6 +260,8 @@ export function BookingSheet({
       </section>
     );
   };
+  const unitPrice = (type: BookingDeliverable["type"]) =>
+    barterOnly ? "Barter" : formatInr(Math.round(creator.priceValue * priceMultiplier([{ type, qty: 1 }], creator)));
 
   return createPortal(
     <div className="sheet-layer" onClick={onClose}>
@@ -243,7 +270,7 @@ export function BookingSheet({
         <header className="bk2-head">
           <div>
             <span>{bookingType === "instant" ? "INSTANT BOOKING" : "SCHEDULED BOOKING"}</span>
-            <h2>Build your booking</h2>
+            <h2>{draft ? "Check your request" : "Build your booking"}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Close">
             <Icon name="close" />
@@ -269,54 +296,33 @@ export function BookingSheet({
 
         {section(
           `What should ${firstName} make?`,
-          null,
-          <div className="bk2-deliverables" role="radiogroup" aria-label="Deliverable">
-            {[
-              { id: "reel" as const, icon: "camera" as const, title: "Instagram Reel", sub: "Up to 60 sec · 1 revision", price: Math.round(creator.priceValue) },
-              { id: "bundle" as const, icon: "sparkles" as const, title: "Reel + 3 Stories", sub: "Campaign bundle · 1 revision", price: Math.round(creator.priceValue * 1.5) },
-            ].map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                role="radio"
-                aria-checked={deliverable === d.id}
-                className={`bk2-deliv ${deliverable === d.id ? "on" : ""}`}
-                onClick={() => setDeliverable(d.id)}
-              >
-                <span className="bk2-deliv-icon">
-                  <Icon name={d.icon} size={16} />
-                </span>
-                <strong>{d.title}</strong>
-                <small>{d.sub}</small>
-                <b>{formatInr(d.price)}</b>
-                <em aria-hidden>{deliverable === d.id ? <Icon name="check" size={11} /> : null}</em>
-              </button>
-            ))}
-          </div>,
+          "Pick everything you need, with how many of each",
+          <DeliverablePicker value={deliverables} onChange={setDeliverables} priceOf={unitPrice} />,
         )}
 
-        {section(
-          "Where will it be posted?",
-          planNote,
-          <div className="bk2-plans" role="radiogroup" aria-label="Where the content is posted">
-            {CONTENT_PLANS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={contentPlan === p.id}
-                className={`bk2-plan ${contentPlan === p.id ? "on" : ""}`}
-                onClick={() => setContentPlan(p.id)}
-              >
-                <span className="bk2-plan-icon">
-                  <Icon name={p.icon} size={16} />
-                </span>
-                <strong>{p.title}</strong>
-                <small>{p.note}</small>
-              </button>
-            ))}
-          </div>,
-        )}
+        {social &&
+          section(
+            "Where will it be posted?",
+            planNote,
+            <div className="bk2-plans" role="radiogroup" aria-label="Where the content is posted">
+              {CONTENT_PLANS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={contentPlan === p.id}
+                  className={`bk2-plan ${contentPlan === p.id ? "on" : ""}`}
+                  onClick={() => setContentPlan(p.id)}
+                >
+                  <span className="bk2-plan-icon">
+                    <Icon name={p.icon} size={16} />
+                  </span>
+                  <strong>{p.title}</strong>
+                  <small>{p.note}</small>
+                </button>
+              ))}
+            </div>,
+          )}
 
         {section(
           "When, and for how long?",
@@ -326,7 +332,7 @@ export function BookingSheet({
               <div className="bk2-field">
                 <span>DATE</span>
                 <div className="bk2-chips" role="radiogroup" aria-label="Date">
-                  {dateChoices.map((c) => (
+                  {dateOptions.map((c) => (
                     <button key={c.iso} type="button" role="radio" aria-checked={dateIso === c.iso} className={dateIso === c.iso ? "on" : ""} onClick={() => setDateIso(c.iso)}>
                       {c.label}
                     </button>
@@ -355,13 +361,7 @@ export function BookingSheet({
             </div>
             <div className="bk2-field">
               <span>SHOOT LENGTH</span>
-              <div className="bk2-chips" role="radiogroup" aria-label="Shoot length">
-                {DURATIONS.map((d) => (
-                  <button key={d} type="button" role="radio" aria-checked={duration === d} className={duration === d ? "on" : ""} onClick={() => setDuration(d)}>
-                    {durationLabel(d)}
-                  </button>
-                ))}
-              </div>
+              <DurationPicker value={duration} onChange={setDuration} />
             </div>
             <div className="bk2-field">
               <span>FORMAT</span>
@@ -423,68 +423,77 @@ export function BookingSheet({
                 );
               })}
             </div>
+            <div className="bk2-field fc-gap">
+              <span>REFERENCES</span>
+              <ReferencesField value={references} onChange={setReferences} />
+            </div>
           </>,
         )}
 
         {section(
-          "Price",
-          null,
-          <section className={`ob-offer ${offerOn ? "on" : ""}`}>
-            <button
-              type="button"
-              className="ob-offer-head"
-              role="switch"
-              aria-checked={offerOn}
-              onClick={() => {
-                if (!offerOn && !offer) setOffer(String(Math.round(listPrice * 0.9)));
-                setOfferOn((v) => !v);
-              }}
-            >
-              <span className="ob-offer-icon">
-                <Icon name="message" size={15} />
-              </span>
-              <span className="ob-offer-title">
-                <strong>Make an offer</strong>
-                <small>{offerOn ? `${firstName} can accept or counter` : `Or book at the listed ${formatInr(listPrice)}`}</small>
-              </span>
-              <span className="ob-switch" aria-hidden="true">
-                <i />
-              </span>
-            </button>
-            {offerOn && (
-              <div className="ob-offer-body">
-                <div className={`ob-offer-field ${offerError ? "invalid" : ""}`}>
-                  <span>₹</span>
-                  <input
-                    inputMode="numeric"
-                    aria-label="Your offer"
-                    aria-invalid={Boolean(offerError)}
-                    value={offerAmount ? offerAmount.toLocaleString("en-IN") : ""}
-                    onChange={(e) => setOffer(e.target.value.replace(/\D/g, "").slice(0, 7))}
-                  />
-                  {offerAmount && offerAmount !== listPrice ? (
-                    <em className={offerError ? "bad" : offerAmount < listPrice ? "down" : "up"}>
-                      {offerAmount < listPrice ? "−" : "+"}
-                      {Math.round((Math.abs(listPrice - offerAmount) / listPrice) * 100)}% vs list
-                    </em>
-                  ) : null}
-                </div>
-                <div className="ob-offer-quick" role="group" aria-label="Quick offer">
-                  {OFFER_STEPS.map((pct) => {
-                    const value = Math.round((listPrice * (100 - pct)) / 100);
-                    return (
-                      <button key={pct} type="button" className={offerAmount === value ? "on" : ""} onClick={() => setOffer(String(value))}>
-                        {pct ? `−${pct}%` : "List price"}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className={`ob-offer-hint ${offerError ? "error" : ""}`}>
-                  {offerError ? `${offerError} — half the listed price` : `Listed at ${formatInr(listPrice)} · minimum ${formatInr(minOffer)}`}
-                </p>
-              </div>
+          "Payment",
+          barterOnly ? `${firstName} is paid in kind — no money changes hands for the work` : null,
+          <>
+            <PaymentTypePicker value={paymentType} onChange={setPaymentType} barter={barter} onBarter={setBarter} />
+            {!barterOnly && (
+              <section className={`ob-offer fc-gap ${offerOn ? "on" : ""}`}>
+                <button
+                  type="button"
+                  className="ob-offer-head"
+                  role="switch"
+                  aria-checked={offerOn}
+                  onClick={() => {
+                    if (!offerOn && !offer) setOffer(String(Math.round(listPrice * 0.9)));
+                    setOfferOn((v) => !v);
+                  }}
+                >
+                  <span className="ob-offer-icon">
+                    <Icon name="message" size={15} />
+                  </span>
+                  <span className="ob-offer-title">
+                    <strong>Make an offer</strong>
+                    <small>{offerOn ? `${firstName} can accept or counter` : `Or book at the listed ${formatInr(listPrice)}`}</small>
+                  </span>
+                  <span className="ob-switch" aria-hidden="true">
+                    <i />
+                  </span>
+                </button>
+                {offerOn && (
+                  <div className="ob-offer-body">
+                    <div className={`ob-offer-field ${offerError ? "invalid" : ""}`}>
+                      <span>₹</span>
+                      <input
+                        inputMode="numeric"
+                        aria-label="Your offer"
+                        aria-invalid={Boolean(offerError)}
+                        value={offerAmount ? offerAmount.toLocaleString("en-IN") : ""}
+                        onChange={(e) => setOffer(e.target.value.replace(/\D/g, "").slice(0, 7))}
+                      />
+                      {offerAmount && offerAmount !== listPrice ? (
+                        <em className={offerError ? "bad" : offerAmount < listPrice ? "down" : "up"}>
+                          {offerAmount < listPrice ? "−" : "+"}
+                          {Math.round((Math.abs(listPrice - offerAmount) / listPrice) * 100)}% vs list
+                        </em>
+                      ) : null}
+                    </div>
+                    <div className="ob-offer-quick" role="group" aria-label="Quick offer">
+                      {OFFER_STEPS.map((pct) => {
+                        const value = Math.round((listPrice * (100 - pct)) / 100);
+                        return (
+                          <button key={pct} type="button" className={offerAmount === value ? "on" : ""} onClick={() => setOffer(String(value))}>
+                            {pct ? `−${pct}%` : "List price"}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className={`ob-offer-hint ${offerError ? "error" : ""}`}>
+                      {offerError ? `${offerError} — half the listed price` : `Listed at ${formatInr(listPrice)} · minimum ${formatInr(minOffer)}`}
+                    </p>
+                  </div>
+                )}
+              </section>
             )}
-          </section>,
+          </>,
         )}
 
         {similar.length > 0 && (
@@ -492,7 +501,7 @@ export function BookingSheet({
             <div className="ob-group-head">
               <span>
                 <strong>Send to more creators</strong>
-                <small>Same request, one token. The first to accept gets the booking — the rest close automatically.</small>
+                <small>Same request to all of them. The first to accept gets the booking — the rest close automatically.</small>
               </span>
               {extraIds.length > 0 && <em>+{extraIds.length}</em>}
             </div>
@@ -510,16 +519,16 @@ export function BookingSheet({
                   >
                     {c.image ? <img src={c.image} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} /> : <span className="ob-group-initial">{c.name.slice(0, 1).toUpperCase()}</span>}
                     <b>{c.name.split(" ")[0]}</b>
-                    <small>{formatInr(Math.round(c.priceValue * multiplier))}</small>
+                    <small>{barterOnly ? "Barter" : formatInr(Math.round(c.priceValue * priceMultiplier(deliverables, c)))}</small>
                     <i>{on ? <Icon name="check" size={10} /> : "+"}</i>
                   </button>
                 );
               })}
             </div>
-            {extraIds.length > 0 && (
+            {extraIds.length > 0 && !barterOnly && (
               <p className="ob-small">
-                {offerOn ? `Your ${formatInr(offerAmount)} offer goes to everyone.` : "Each creator is booked at their own listed price."} The token
-                is trued up to the price of whoever accepts.
+                {offerOn ? `Your ${formatInr(offerAmount)} offer goes to everyone.` : "Each creator is booked at their own listed price."} You pay for
+                whoever accepts.
               </p>
             )}
           </div>
@@ -527,42 +536,46 @@ export function BookingSheet({
 
         <div className="bk2-pay">
           <div className="bk2-pay-head">
-            <span>You pay in {remote ? "2" : "3"} parts</span>
+            <span>{barterOnly ? "No payment for the work" : `You pay in ${remote ? "2" : "3"} parts`}</span>
             <b>{formatInr(total)}</b>
           </div>
-          <ol className="bk2-parts">
-            <li className="now">
-              <i>1</i>
-              <span>
-                Now · 20% token<small>Held by Orbitly, refunded if {firstName} declines</small>
-              </span>
-              <b>{formatInr(token)}</b>
-            </li>
-            {remote ? (
-              <li>
-                <i>2</i>
-                <span>After you approve the content</span>
-                <b>{formatInr(total - token)}</b>
+          {!barterOnly && (
+            <ol className="bk2-parts">
+              <li className="now">
+                <i>1</i>
+                <span>
+                  20% token · after {firstName} accepts<small>Once you both confirm the final details. Held by Orbitly.</small>
+                </span>
+                <b>{formatInr(token)}</b>
               </li>
-            ) : (
-              <>
+              {remote ? (
                 <li>
                   <i>2</i>
-                  <span>When the shoot ends · 40%</span>
-                  <b>{formatInr(shootPart)}</b>
+                  <span>After you approve the content</span>
+                  <b>{formatInr(total - token)}</b>
                 </li>
-                <li>
-                  <i>3</i>
-                  <span>After you approve the content · 40%</span>
-                  <b>{formatInr(total - token - shootPart)}</b>
-                </li>
-              </>
-            )}
-          </ol>
+              ) : (
+                <>
+                  <li>
+                    <i>2</i>
+                    <span>When the shoot ends · 40%</span>
+                    <b>{formatInr(shootPart)}</b>
+                  </li>
+                  <li>
+                    <i>3</i>
+                    <span>After you approve the content · 40%</span>
+                    <b>{formatInr(total - token - shootPart)}</b>
+                  </li>
+                </>
+              )}
+            </ol>
+          )}
           <p className="bk2-fee">
-            Creator fee {formatInr(fee)}
-            {offerOn ? " (your offer)" : ""} + platform fee {formatInr(total - fee)} ({Math.round(feeRate * 100)}%
-            {fresh && fresh.completedTogether > 0 ? " · repeat discount" : ""})
+            {barterOnly
+              ? `You give: ${barter.trim() || "your barter offer"}`
+              : `Creator fee ${formatInr(fee)}${offerOn ? " (your offer)" : ""} + platform fee ${formatInr(total - fee)} (${Math.round(feeRate * 100)}%${
+                  fresh && fresh.completedTogether > 0 ? " · repeat discount" : ""
+                }, incl. ${formatInr(gst)} GST)${paymentType === "paid_barter" ? ` + barter: ${barter.trim()}` : ""}`}
           </p>
         </div>
         {error ? <p className="booking-error">{error}</p> : null}
@@ -570,10 +583,10 @@ export function BookingSheet({
         <div className="bk2-bar">
           <div className="bk2-bar-sum">
             <small>Pay now</small>
-            <strong>{formatInr(token)}</strong>
+            <strong>₹0</strong>
           </div>
-          <button type="button" className="bk2-cta" disabled={submitting || Boolean(blocker)} onClick={() => setPaying(true)}>
-            {submitting ? "Sending…" : blocker || "Reserve"} {!submitting && !blocker && <Icon name="arrow" size={16} />}
+          <button type="button" className="bk2-cta" disabled={submitting || Boolean(blocker)} onClick={() => void submit()}>
+            {submitting ? "Sending…" : blocker || "Send request"} {!submitting && !blocker && <Icon name="arrow" size={16} />}
           </button>
         </div>
       </div>
@@ -584,19 +597,6 @@ export function BookingSheet({
           subtitle="The creator checks in against this pin, so set the exact building or street."
           onSave={setSpot}
           onClose={() => setSpotOpen(false)}
-        />
-      )}
-      {paying && (
-        <DemoCheckout
-          amount={token}
-          title="Reserve with a 20% token"
-          subtitle={
-            remote
-              ? `Held in escrow. The ${formatInr(total - token)} balance is charged only after you approve the content.`
-              : `Held in escrow. ${formatInr(shootPart)} is due when the shoot ends and the last ${formatInr(total - token - shootPart)} only after you approve the content.`
-          }
-          onCancel={() => setPaying(false)}
-          onPaid={submit}
         />
       )}
     </div>,

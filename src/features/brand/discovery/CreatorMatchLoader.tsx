@@ -250,6 +250,11 @@ export function CreatorMatchLoader({
           count: prefs.count,
           niches: prefs.niches,
           platforms: prefs.platforms,
+          gender: prefs.gender,
+          languages: prefs.languages,
+          minFollowers: prefs.minFollowers,
+          minEngagement: prefs.minEngagement,
+          audienceCity: prefs.audienceCity,
           lat: center?.lat,
           lon: center?.lon,
         })

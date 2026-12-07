@@ -93,6 +93,9 @@ const CreatorSchema = new Schema(
     available: Boolean,
     category: { type: String, enum: ["influencer", "ugc", "affiliate"] },
     tags: [String],
+    gender: String,
+    languages: { type: [String], default: undefined },
+    audienceCities: { type: [String], default: undefined },
     availability: {
       workingDays: [Number],
       startTime: String,
@@ -231,6 +234,11 @@ const BookingSchema = new Schema(
     contentDueAt: String,
     dueReminderSentAt: String,
     dueExtensions: Number,
+    deliverables: { type: [Schema.Types.Mixed], default: undefined },
+    paymentType: String,
+    barterDetails: String,
+    references: { type: [Schema.Types.Mixed], default: undefined },
+    confirm: { type: Schema.Types.Mixed, default: undefined },
   },
   { versionKey: false },
 );

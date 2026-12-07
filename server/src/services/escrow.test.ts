@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Booking } from "../db/types.js";
 import * as E from "./escrow.js";
+import { cleanDeliverables, defaultTerms, deliverableSummary, priceMultiplier } from "./deliverables.js";
 
 const NOW = Date.parse("2026-12-03T06:30:00Z"); // 12:00 IST
 const H = E.HOUR;
@@ -551,5 +552,107 @@ describe("creator's minimum price", () => {
     const b = { ...make(), minPrice: 3000 };
     expect(E.makeOffer(b, "brand", 3500, "", NOW).offers!.at(-1)!.amount).toBe(3500);
     expect(() => E.makeOffer(b, "brand", 2500, "", NOW)).toThrow(/₹3,000/);
+  });
+});
+
+describe("confirm the details, then pay (payAfterConfirm)", () => {
+  const later = (over: Partial<Booking> = {}, type: "instant" | "scheduled" = "scheduled") => {
+    const money = E.newBookingMoney({ listPrice: 10000, offerAmount: null, completedTogether: 0, now: NOW, bookingType: type, payLater: true });
+    return make({ ...money, ...over }, { type });
+  };
+  const terms = defaultTerms({ deliverable: "Collab Reel", date: "2026-12-06", location: "Bandra West", deliverables: [{ type: "collab_reel", qty: 2 }] });
+
+  it("charges nothing with the request", () => {
+    const b = later();
+    expect(b.payments).toEqual([]);
+    expect(E.moneyOf(b).held).toBe(0);
+    expect(E.awaitingConfirm(b)).toBe(true);
+  });
+
+  it("accepting gives no start code and a confirm deadline", () => {
+    const b = E.accept(later(), NOW);
+    expect(b.status).toBe("accepted");
+    expect(b.handshake).toBeUndefined();
+    expect(Date.parse(b.confirm!.deadlineAt!) - NOW).toBe(E.CONFIRM_DEADLINE_MS.scheduled);
+    expect(E.applyTimeRules(b, NOW + 60_000).handshake).toBeUndefined();
+    expect(() => E.startJourney(b, NOW)).toThrow(/confirmed/);
+    expect(() => E.checkIn(b, { lat: 0, lon: 0, accuracy: 5 }, NOW)).toThrow(/pay the token/);
+    expect(() => E.verifyHandshake(b, "creator", "123456", NOW)).toThrow();
+  });
+
+  it("brand sends → creator agrees → brand pays → start code", () => {
+    let b = E.accept(later(), NOW);
+    expect(() => E.payToken(b, NOW)).toThrow(/agree/);
+    expect(() => E.agreeTerms(b, 1, NOW)).toThrow(/hasn't sent/);
+    b = E.sendTerms(b, { ...terms, revisions: 2 }, NOW);
+    expect(b.confirm!.version).toBe(1);
+    expect(b.revisionsIncluded).toBe(2);
+    b = E.agreeTerms(b, 1, NOW);
+    b = E.payToken(b, NOW);
+    expect(E.awaitingConfirm(b)).toBe(false);
+    expect(E.moneyOf(b).held).toBe(2160);
+    expect(b.handshake?.phase).toBe("start");
+    const started = E.verifyHandshake(b, "creator", b.handshake!.codes.brand, NOW).booking;
+    expect(started.status).toBe("in_progress");
+  });
+
+  it("changing the details clears the creator's agreement", () => {
+    let b = E.agreeTerms(E.sendTerms(E.accept(later(), NOW), terms, NOW), 1, NOW);
+    b = E.sendTerms(b, { ...terms, usageMonths: 12 }, NOW);
+    expect(b.confirm!.creatorAgreedAt).toBeUndefined();
+    expect(() => E.agreeTerms(b, 1, NOW)).toThrow(/changed/);
+    b = E.askTermChanges(b, "Make it one reel", NOW);
+    expect(b.confirm!.changesNote).toBe("Make it one reel");
+  });
+
+  it("a price change before payment moves nothing", () => {
+    let b = E.accept(later(), NOW);
+    b = E.makeOffer(b, "brand", 8000, "", NOW);
+    b = E.acceptOffer(b, "creator", NOW);
+    expect(b.payments).toEqual([]);
+    expect(b.price).toBe(8640);
+    expect(b.handshake).toBeUndefined();
+  });
+
+  it("lapses if not confirmed and paid in time; nothing to refund", () => {
+    const b = E.accept(later({}, "instant"), NOW);
+    expect(E.applyTimeRules(b, NOW + 29 * 60_000).status).toBe("accepted");
+    const lapsed = E.applyTimeRules(b, NOW + 31 * 60_000);
+    expect(lapsed.status).toBe("expired");
+    expect(E.moneyOf(lapsed).refunded).toBe(0);
+  });
+
+  it("barter-only bookings carry no money", () => {
+    const money = E.newBookingMoney({ listPrice: 0, offerAmount: null, completedTogether: 0, now: NOW, bookingType: "scheduled", payLater: true });
+    let b = E.accept(make(money), NOW);
+    b = E.payToken(E.agreeTerms(E.sendTerms(b, terms, NOW), 1, NOW), NOW);
+    expect(E.moneyOf(b).total).toBe(0);
+    expect(b.payments).toEqual([]);
+    expect(b.handshake?.phase).toBe("start");
+  });
+
+  it("shows the GST inside the platform fee", () => {
+    const q = E.quote(10000, { brandFeeRate: 0.08, commissionRate: 0.15 });
+    expect(q.brandFee).toBe(800);
+    expect(q.gst).toBe(122);
+    expect(q.total).toBe(10800);
+  });
+});
+
+describe("deliverables", () => {
+  it("prices several deliverables as reels' worth of work", () => {
+    expect(priceMultiplier([{ type: "collab_reel", qty: 2 }, { type: "story", qty: 3 }])).toBe(2.75);
+    expect(priceMultiplier([{ type: "story", qty: 1 }], { priceValue: 10000, storyPrice: 4000 })).toBe(0.4);
+    expect(deliverableSummary([{ type: "collab_reel", qty: 2 }, { type: "story", qty: 1 }])).toBe("2× Collab Reel + Story");
+    expect(cleanDeliverables([{ type: "story", qty: 1 }, { type: "story", qty: 2 }, { type: "other", qty: 0 }])).toEqual([{ type: "story", qty: 3 }]);
+  });
+
+  it("starts the terms from the request", () => {
+    const t = defaultTerms({ deliverable: "x", date: "2026-12-06", location: "Remote", contentPlan: "raw", deliverables: [{ type: "brand_video", qty: 1 }] });
+    expect(t.publishOn).toBe("none");
+    expect(t.rawFootage).toBe(true);
+    expect(t.editing).toBe("brand");
+    expect(t.travel).toBe("none");
+    expect(t.deliveryDate).toBe("2026-12-09");
   });
 });

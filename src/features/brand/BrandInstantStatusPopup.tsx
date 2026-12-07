@@ -249,7 +249,11 @@ export function BrandInstantStatusPopup({
             : `Read them the end code below. The content comes next.`
           : `You're live with ${firstName}. Take your time to get it right.`
         : accepted
-          ? booking?.journey?.arrivedAt
+          ? booking?.confirm && !booking.confirm.paidAt
+            ? booking.confirm.creatorAgreedAt
+              ? `${firstName} agreed to the details. Pay the token below to confirm.`
+              : `${firstName} accepted. Send the final details below — you pay once they agree.`
+            : booking?.journey?.arrivedAt
             ? `${firstName} has arrived. Swap start codes to begin the shoot.`
             : booking?.journey?.startedAt
               ? `${firstName} is on the way. Follow them live below.`
@@ -257,8 +261,12 @@ export function BrandInstantStatusPopup({
           : declinedPrice
             ? `Your offer of ${formatInr(booking?.creatorFee ?? 0)} still stands. ${firstName} can accept it${priceRound < MAX_PRICE_ROUNDS ? " or suggest one more price" : ""}.`
             : groupWaiting > 0
-            ? "The first creator to accept gets the booking. Your one token is held safely until then."
-            : "We'll update this the moment they respond. Your token is held safely until then.";
+            ? booking?.confirm
+              ? "The first creator to accept gets the booking. Nothing is charged until you confirm the details."
+              : "The first creator to accept gets the booking. Your one token is held safely until then."
+            : booking?.confirm
+              ? "We'll update this the moment they respond. Nothing is charged until you both confirm the details."
+              : "We'll update this the moment they respond. Your token is held safely until then.";
 
   const step = (label: string, on: boolean, icon: "check" | "clock" | "camera" | "wallet" | "link") => (
     <div className={on ? "done" : "waiting"}>
@@ -313,7 +321,9 @@ export function BrandInstantStatusPopup({
               <span>{formatInr(counterQuote.total)}</span>
             </div>
             <p>
-              {counterQuote.topUp > 0
+              {booking?.confirm
+                ? "Nothing is charged until you confirm the details."
+                : counterQuote.topUp > 0
                 ? `Accepting adds ${formatInr(counterQuote.topUp)} to your token now; the rest is charged after the shoot.`
                 : counterQuote.topUp < 0
                   ? `Accepting refunds ${formatInr(-counterQuote.topUp)} of your token straight away.`

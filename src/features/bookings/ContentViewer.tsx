@@ -43,7 +43,7 @@ const sourceName = (link: string) => {
 };
 
 /** The delivered link as a tappable card. Tapping plays the content in the app when we can, otherwise opens the link. */
-export function ContentLink({ link, from }: { link: string; from: string }) {
+export function ContentLink({ link, from, title = "View content" }: { link: string; from: string; title?: string }) {
   const [open, setOpen] = useState(false);
   const embed = embedFor(link);
   if (!embed)
@@ -60,7 +60,7 @@ export function ContentLink({ link, from }: { link: string; from: string }) {
           <Icon name="arrow" size={13} />
         </span>
         <span>
-          <b>View content</b>
+          <b>{title}</b>
           <small>{embed.source} · {sourceName(link)}</small>
         </span>
         <em>Open</em>

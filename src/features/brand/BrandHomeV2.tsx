@@ -245,7 +245,8 @@ export function BrandHomeV2({
 
   const runMatch = (prefs: SearchPrefs, override?: { mode: "instant" | "schedule"; date?: string }) => {
     const mode = override?.mode ?? searchMode;
-    const date = override?.date ?? scheduledDay;
+    const date = override?.date ?? (mode === "schedule" && prefs.date ? prefs.date : scheduledDay);
+    if (!override && mode === "schedule" && prefs.date && prefs.date !== scheduledDay) setScheduledDay(prefs.date);
     if (override) {
       setSearchMode(override.mode);
       if (override.date) setScheduledDay(override.date);
@@ -266,6 +267,11 @@ export function BrandHomeV2({
         count: prefs.count,
         niches: prefs.niches,
         platforms: prefs.platforms,
+        gender: prefs.gender,
+        languages: prefs.languages,
+        minFollowers: prefs.minFollowers,
+        minEngagement: prefs.minEngagement,
+        audienceCity: prefs.audienceCity,
         lat: state.location?.lat,
         lon: state.location?.lon,
       })
@@ -917,6 +923,7 @@ export function BrandHomeV2({
         <CreatorSearchPreferences
           mode={searchMode}
           scheduledDay={scheduledLabel}
+          scheduledIso={scheduledDay}
           onClose={() => setPreferencesOpen(false)}
           onSearch={(prefs) => {
             setPreferencesOpen(false);

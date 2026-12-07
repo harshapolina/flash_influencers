@@ -6,6 +6,7 @@ import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { Creator } from "../../types";
 import { CreatorAvailabilityStudio } from "./CreatorAvailabilityStudio";
+import "../bookings/bookings.css";
 
 export type CreatorProfilePageId =
   | "Public profile"
@@ -143,6 +144,7 @@ export function CreatorProfilePage({
           </p>
         </section>
       )}
+      {page === "Public profile" && <MatchDetailsCard />}
 
       {page === "Portfolio" && (
         <section className="creator-page-card">
@@ -737,6 +739,83 @@ function PackagePricesCard({ creator, onSaved }: { creator: Creator; onSaved: (c
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+const DETAIL_LANGUAGES = ["English", "Hindi", "Telugu", "Tamil", "Kannada", "Malayalam", "Marathi", "Bengali", "Gujarati"];
+
+/** Gender, languages and audience cities: what brands filter by on the Find Creators form. */
+function MatchDetailsCard() {
+  const [creator, setCreator] = useState<Creator | null>(null);
+  const [gender, setGender] = useState<Creator["gender"] | null>(null);
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [cities, setCities] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useEffect(() => {
+    api
+      .myCreatorProfile()
+      .then(({ creator: c }) => {
+        setCreator(c);
+        setGender(c.gender ?? null);
+        setLanguages(c.languages || []);
+        setCities((c.audienceCities || []).join(", "));
+      })
+      .catch(() => setMessage({ tone: "bad", text: "Couldn't load your details" }));
+  }, []);
+  if (!creator) return message ? <p className="page-note">{message.text}</p> : null;
+  const save = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const audienceCities = cities
+        .split(",")
+        .map((c) => c.trim())
+        .filter((c) => c.length >= 2)
+        .slice(0, 5);
+      const { creator: c } = await api.updateMyDetails({ gender, languages, audienceCities });
+      setCreator(c);
+      setMessage({ tone: "ok", text: "Saved. Brands filtering by these will find you." });
+    } catch (err) {
+      setMessage({ tone: "bad", text: err instanceof Error ? err.message : "Couldn't save" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="creator-page-card md-card">
+      <h2>Details brands filter by</h2>
+      <small className="price-card-sub">Brands can search by gender, language and where your audience is.</small>
+      <span className="md-label">GENDER</span>
+      <div className="bk2-chips">
+        {([[null, "Prefer not to say"], ["female", "Female"], ["male", "Male"], ["other", "Other"]] as const).map(([g, label]) => (
+          <button type="button" key={label} className={gender === g ? "on" : ""} onClick={() => setGender(g)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <span className="md-label">LANGUAGES YOU CREATE IN</span>
+      <div className="bk2-chips">
+        {DETAIL_LANGUAGES.map((l) => (
+          <button
+            type="button"
+            key={l}
+            className={languages.includes(l) ? "on" : ""}
+            onClick={() => setLanguages((list) => (list.includes(l) ? list.filter((x) => x !== l) : [...list, l]))}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      <label className="bf-input">
+        <span>Where most of your audience is</span>
+        <input value={cities} maxLength={200} onChange={(e) => setCities(e.target.value)} placeholder="Hyderabad, Bengaluru" />
+      </label>
+      {message && <p className={`md-msg ${message.tone}`}>{message.text}</p>}
+      <button type="button" className="md-save" disabled={busy} onClick={() => void save()}>
+        {busy ? "Saving…" : "Save details"}
+      </button>
     </section>
   );
 }

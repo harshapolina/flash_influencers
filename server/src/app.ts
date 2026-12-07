@@ -13,6 +13,7 @@ import { notificationsRouter } from "./routes/notifications.js";
 import { onboardingRouter } from "./routes/onboarding.js";
 import { placesRouter } from "./routes/places.js";
 import { socialRouter } from "./routes/social.js";
+import { referencesRouter } from "./routes/references.js";
 import { apiCsp, corsOrigin, rateLimit, requestId, securityHeaders } from "./middleware/security.js";
 
 /** The HTTP app, without listening or connecting (so tests can mount it). */
@@ -46,6 +47,7 @@ export function createApp() {
   app.use("/api/creators", creatorsRouter);
   app.use("/api/campaigns", campaignsRouter);
   app.use("/api/bookings", bookingsRouter);
+  app.use("/api/references", referencesRouter);
   app.use("/api/messages", messagesRouter);
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/earnings", earningsRouter);

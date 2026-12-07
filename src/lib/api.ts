@@ -121,6 +121,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+/** Loads a private reference file with the signed-in user's token and returns a local object URL. */
+export async function referenceObjectUrl(fileId: string) {
+  const token = getToken();
+  for (const base of API_BASES) {
+    try {
+      const res = await fetch(`${base}/references/${encodeURIComponent(fileId)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error(res.status === 404 ? "File not found" : `Could not load file (${res.status})`);
+      return URL.createObjectURL(await res.blob());
+    } catch (error) {
+      if (base === API_BASES[API_BASES.length - 1]) throw error;
+    }
+  }
+  throw new Error("Could not load file");
+}
+
 export const api = {
   health: () => request<{ ok: boolean }>("/health"),
   register: (body: { name: string; email: string; password: string; role: "brand" | "creator" }) =>
@@ -316,11 +331,35 @@ export const api = {
     paymentMethod?: "upi" | "card" | "netbanking";
     contentPlan?: import("../types").ContentPlan;
     durationMins?: number;
+    deliverables?: import("../types").BookingDeliverable[];
+    paymentType?: import("../types").PaymentType;
+    barterDetails?: string;
+    references?: import("../types").BookingReference[];
+    payAfterConfirm?: boolean;
   }) =>
     request<{ booking: import("../types").Booking; bookings?: import("../types").Booking[]; skipped?: string[] }>("/bookings", {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  /** Starting terms for the brand's confirmation form. */
+  bookingTermsDraft: (id: string) => request<{ terms: import("../types").BookingTerms }>(`/bookings/${id}/terms/draft`),
+  sendBookingTerms: (id: string, terms: import("../types").BookingTerms) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/terms`, { method: "POST", body: JSON.stringify(terms) }),
+  agreeBookingTerms: (id: string, version: number) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/terms/agree`, { method: "POST", body: JSON.stringify({ version }) }),
+  askBookingTermChanges: (id: string, note: string) =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/terms/changes`, { method: "POST", body: JSON.stringify({ note }) }),
+  payBooking: (id: string, paymentMethod?: "upi" | "card" | "netbanking") =>
+    request<{ booking: import("../types").Booking }>(`/bookings/${id}/pay`, { method: "POST", body: JSON.stringify({ paymentMethod }) }),
+  /** Uploads a reference image or video for a booking request (sent as raw bytes). */
+  uploadReference: (file: File) =>
+    request<{ file: { id: string; kind: "image" | "video"; name: string; size: number } }>("/references", {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name.slice(0, 80)) },
+      body: file,
+    }),
+  updateMyDetails: (body: { gender?: "female" | "male" | "other" | null; languages?: string[]; audienceCities?: string[] }) =>
+    request<{ creator: import("../types").Creator }>("/creators/me/details", { method: "PATCH", body: JSON.stringify(body) }),
   listBookings: () => request<{ bookings: import("../types").Booking[] }>("/bookings"),
   getBooking: (id: string) => request<{ booking: import("../types").Booking }>(`/bookings/${id}`),
   bookingQuote: (creatorId: number, amount?: number) =>
@@ -496,6 +535,11 @@ export type MatchParams = {
   lon?: number;
   niches?: string[];
   platforms?: string[];
+  gender?: "female" | "male" | "other";
+  languages?: string[];
+  minFollowers?: number;
+  minEngagement?: number;
+  audienceCity?: string;
 };
 
 export type MatchedCreator = import("../types").Creator & {

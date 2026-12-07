@@ -117,6 +117,11 @@ type AppStoreValue = {
     paymentMethod?: "upi" | "card" | "netbanking";
     contentPlan?: import("../types").ContentPlan;
     durationMins?: number;
+    deliverables?: import("../types").BookingDeliverable[];
+    paymentType?: import("../types").PaymentType;
+    barterDetails?: string;
+    references?: import("../types").BookingReference[];
+    payAfterConfirm?: boolean;
   }) => Promise<Booking>;
   updateBookingStatus: (
     id: string,

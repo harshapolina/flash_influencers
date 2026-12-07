@@ -19,6 +19,7 @@ process.env.ALLOW_UNSCANNED_DOCUMENTS = "true";
 process.env.ALLOW_DEMO_LOGIN = "false";
 process.env.CLAMAV_HOST = "";
 process.env.DOCUMENT_STORAGE_DIR = mkdtempSync(path.join(tmpdir(), "orbitly-docs-"));
+process.env.REFERENCE_DIR = mkdtempSync(path.join(tmpdir(), "orbitly-refs-"));
 process.env.SMTP_HOST = "";
 process.env.ADMIN_LOGIN_RATE_MAX = "1000";
 process.env.MAIL_TRANSPORT = "none";
