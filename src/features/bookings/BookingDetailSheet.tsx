@@ -1,3 +1,5 @@
+import { ContentLink } from "./ContentViewer";
+import { durationLabel } from "./BookingBrief";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,7 +33,7 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
 
 type Step = { key: string; label: string; done: (b: Booking) => boolean };
 const confirmed = (b: Booking) => Boolean(b.acceptedAt) || ["accepted", "in_progress", "delivered", "completed"].includes(b.status);
-/** On-site: start codes → Shoot done + brand confirms → content approved. Remote: content is delivered and reviewed instead. */
+/** On-site: start code → Shoot done + end code → content approved. Remote: content is delivered and reviewed instead. */
 const ONSITE_STEPS: Step[] = [
   { key: "req", label: "Requested", done: () => true },
   { key: "ok", label: "Accepted", done: confirmed },
@@ -168,11 +170,11 @@ export function BookingDetailSheet({
       );
     else if (b.status === "accepted")
       next = remote ? (
-        <NextCard tone="act" title="You're booked" body={`Swap start codes with ${peer} (on a call is fine) to begin.`}>
+        <NextCard tone="act" title="You're booked" body={`Ask ${peer} for the start code (on a call is fine) and type it in to begin.`}>
           {shoot}
         </NextCard>
       ) : (
-        <NextCard tone="act" title={`Go to ${peer}'s location`} body="When you meet, swap start codes — the shoot starts once both match.">
+        <NextCard tone="act" title={`Go to ${peer}'s location`} body={`When you meet, type ${peer}'s start code — the shoot starts once it matches.`}>
           <ShootSpot booking={b} role="creator" />
           <TripPanel booking={b} role="creator" onBooking={(nb) => { setB(nb); onChanged?.(nb); }} />
           {shoot}
@@ -186,7 +188,7 @@ export function BookingDetailSheet({
       );
     else if (b.status === "in_progress" && !remote)
       next = (
-        <NextCard tone="act" title="Shoot in progress" body={`Done shooting? Tap Shoot done — ${inr(m?.tokenRelease)} is released when ${peer} confirms.`}>
+        <NextCard tone="act" title="Shoot in progress" body={`Done shooting? Tap Shoot done, then type ${peer}'s end code — ${inr(m?.tokenRelease)} is released to you.`}>
           {shoot}
         </NextCard>
       );
@@ -226,7 +228,7 @@ export function BookingDetailSheet({
       );
     else if (b.status === "accepted")
       next = (
-        <NextCard tone="act" title={`${peer} is booked`} body={remote ? "Swap start codes to begin." : `${peer} can see your location now. Swap start codes when you meet.`}>
+        <NextCard tone="act" title={`${peer} is booked`} body={remote ? `Read your start code to ${peer} to begin.` : `${peer} can see your location now. Read them your start code when you meet.`}>
           <TripPanel booking={b} role="brand" onBooking={setB} />
           {shoot}
         </NextCard>
@@ -241,7 +243,7 @@ export function BookingDetailSheet({
       next = remote ? (
         <NextCard tone="wait" title="Shoot in progress" body={`${peer} will submit the content here for your review.`} />
       ) : (
-        <NextCard tone="act" title="Shoot in progress" body={`When ${peer} taps Shoot done, you confirm. The ${inr(m?.shootPayment)} shoot payment is held until you approve the content.`}>
+        <NextCard tone="act" title="Shoot in progress" body={`When ${peer} taps Shoot done, read them your end code. The ${inr(m?.shootPayment)} shoot payment is held until you approve the content.`}>
           {shoot}
         </NextCard>
       );
@@ -249,9 +251,7 @@ export function BookingDetailSheet({
       next = (
         <NextCard tone="act" title="Review the content" body={`Approve to pay the ${inr(m?.balanceDue)} balance. Auto-approves in ${hoursLeft(b.autoApproveAt)}.`}>
           {b.delivery?.link && (
-            <a className="ob-delivery" href={b.delivery.link} target="_blank" rel="noreferrer">
-              <Icon name="link" size={14} /> {b.delivery.link}
-            </a>
+            <ContentLink link={b.delivery.link} from={role === "brand" ? peer : "you"} />
           )}
           {b.delivery?.note && <p className="ob-quote">“{b.delivery.note}”</p>}
           <button className="apply-button" type="button" onClick={() => setPanel("pay")}>
@@ -364,7 +364,9 @@ export function BookingDetailSheet({
           <Line label="When" value={`${b.date}${b.time ? ` · ${b.time}` : ""}`} />
           <Line label="Where" value={b.locationHidden ? `${b.location} · exact spot after you accept` : b.location} />
           {b.checkIn && <Line label="Checked in" value={`${when(b.checkIn.at)} · ${formatDistance((b.checkIn.distanceM || 0) / 1000)} from pin`} />}
-          {b.brief && <Line label="Brief" value={b.brief} />}
+          {b.durationMins ? <Line label="Shoot length" value={durationLabel(b.durationMins)} /> : null}
+          <Line label="Where it's posted" value={b.contentPlan === "brand" ? "Edited video for the brand's page" : b.contentPlan === "raw" ? "Raw footage" : "Creator's page · collab"} />
+          {b.brief && <Line label="Requirements" value={b.brief} />}
           {(b.offers?.length ?? 0) > 0 && (
             <div className="ob-offers">
               {b.offers!.map((o) => (

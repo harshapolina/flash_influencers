@@ -1,3 +1,4 @@
+import { ContentLink } from "./ContentViewer";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
@@ -70,8 +71,8 @@ export function ShootSpot({ booking, role }: { booking: Booking; role: Role }) {
 }
 
 /**
- * Two-way shoot codes. Each side reads its own code out loud and types the other side's code.
- * Both start codes → shoot starts. "Shoot done" + the brand's confirm → 40% held, the creator's token share paid; content follows.
+ * Shoot codes: the brand reads its code out loud, the creator types it in.
+ * Start code → shoot starts. "Shoot done" + the end code → 40% held, the creator's token share paid; content follows.
  *
  * Pass `booking` when the parent already polls; otherwise the panel loads and polls `bookingId` itself.
  */
@@ -88,10 +89,7 @@ export function ShootPanel({
 }) {
   const [own, setOwn] = useState<Booking | null>(null);
   const b = controlled ?? own;
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"" | "enter" | "refresh" | "done">("");
-  const [error, setError] = useState("");
-  // Start codes stay hidden until the creator reaches the spot; "Already together?" shows them anyway.
+  // The start code stays hidden until the creator reaches the spot; "Already together?" shows it anyway.
   const [showCodesAnyway, setShowCodesAnyway] = useState(false);
   // Start codes live in a sheet that slides up on arrival, not inline on the page.
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -119,12 +117,6 @@ export function ShootPanel({
     const t = window.setInterval(() => void load(), 5000);
     return () => window.clearInterval(t);
   }, [controlled, load]);
-
-  const phase = b?.handshake?.phase;
-  useEffect(() => {
-    setCode("");
-    setError("");
-  }, [phase, b?.status]);
 
   const startReady =
     !!b &&
@@ -183,7 +175,7 @@ export function ShootPanel({
       </section>
     );
 
-  // Shooting, then "Shoot done" → the brand confirms. No end codes.
+  // Shooting, then "Shoot done" → the creator types the brand's end code.
   if (b.status === "in_progress" && !b.shotAt) return <LiveStage booking={b} role={role} peer={peer} onBooking={update} />;
 
   // Shoot confirmed: the content is delivered and approved here — part 3 of the payment.
@@ -193,11 +185,8 @@ export function ShootPanel({
   const h = b.handshake;
   if (!h || !["accepted", "in_progress"].includes(b.status)) return null;
 
-  const isEnd = h.phase === "end";
-
-  // In person: the start codes appear once the creator has arrived at the brand's spot.
+  // In person: the start code appears once the creator has arrived at the brand's spot.
   const awaitingArrival =
-    !isEnd &&
     b.status === "accepted" &&
     !isRemoteBooking(b) &&
     Boolean(b.geo) &&
@@ -213,13 +202,13 @@ export function ShootPanel({
           <Icon name="shield" size={16} />
         </span>
         <div>
-          <strong>Start codes unlock on arrival</strong>
+          <strong>Start code unlocks on arrival</strong>
           <small>
             {role === "creator"
               ? started
-                ? `They appear here when you reach ${peer}.`
-                : `Tap Start trip, then your codes appear when you reach ${peer}.`
-              : `They appear here when ${peer} reaches your spot.`}
+                ? `Type ${peer}'s code here when you reach them.`
+                : `Tap Start trip. When you reach ${peer}, type their code here.`
+              : `It appears here when ${peer} reaches your spot.`}
           </small>
         </div>
         <button
@@ -230,157 +219,41 @@ export function ShootPanel({
             setSheetOpen(true);
           }}
         >
-          Already together? Show codes
+          Already together? {role === "creator" ? "Enter code" : "Show code"}
         </button>
       </section>
     );
   }
 
-  const submitCode = async (value: string) => {
-    setBusy("enter");
-    setError("");
-    try {
-      const { booking } = await api.enterShootCode(b.id, value);
-      update(booking);
-      setCode("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "That code didn't work");
-      setCode("");
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const refresh = async () => {
-    setBusy("refresh");
-    setError("");
-    try {
-      const { booking } = await api.refreshShootCode(b.id);
-      update(booking);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't make a new code");
-    } finally {
-      setBusy("");
-    }
-  };
-
-  // One thing at a time. The creator asks for the brand's code first, then reads theirs back.
-  const creatorEntered = role === "creator" ? h.iEntered : h.theyEntered;
-  const brandEntered = role === "brand" ? h.iEntered : h.theyEntered;
-  const myTurnToType = role === "creator" ? !creatorEntered : creatorEntered && !brandEntered;
-  const stage = !creatorEntered ? "first" : "second";
-  const doneCount = (creatorEntered ? 1 : 0) + (brandEntered ? 1 : 0);
-  const label = isEnd ? "END CODES" : "START CODES";
-
-  const digits = (
-    <div className="hs3-digits" aria-label={`Your code ${h.myCode.split("").join(" ")}`}>
-      {h.myCode.split("").map((d, i) => (
-        <span key={`${h.myCode}-${i}`} style={{ animationDelay: `${i * 35}ms` }}>
-          {d}
-        </span>
-      ))}
-    </div>
-  );
-
-  const entry = (
-    <>
-      <label className={`hs3-boxes ${error ? "bad" : ""}`}>
-        <input
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          value={code}
-          aria-label={`${peer}'s ${isEnd ? "end" : "start"} code`}
-          onChange={(e) => {
-            const next = e.target.value.replace(/\D/g, "").slice(0, 6);
-            setCode(next);
-            setError("");
-            if (next.length === 6 && !busy) void submitCode(next);
-          }}
-        />
-        {Array.from({ length: 6 }, (_, i) => (
-          <span key={i} className={i === code.length ? "caret" : code[i] ? "filled" : ""}>
-            {code[i] || ""}
-          </span>
-        ))}
-      </label>
-      <p className={`hs3-hint ${error ? "bad" : ""}`}>
-        {error ||
-          (busy === "enter"
-            ? "Checking…"
-            : h.attemptsLeft < 5
-              ? `${h.attemptsLeft} ${h.attemptsLeft === 1 ? "try" : "tries"} left`
-              : "The code is checked as soon as you type the 6th digit")}
-      </p>
-    </>
-  );
-
-  let body: ReactNode;
-  if (myTurnToType) {
-    body = (
-      <div className="hs3-stage" key={`${stage}-type`}>
-        <p className="hs3-ask">
-          Ask {peer} for their {isEnd ? "end" : "start"} code
-        </p>
-        <p className="hs3-copy">
-          {isEnd
-            ? role === "brand"
-              ? `Typing it in wraps the shoot and pays the ${formatInr(m?.shootPayment ?? 0)} shoot payment. It's held until you approve the content.`
-              : `Typing it in wraps the shoot and releases ${formatInr(m?.tokenRelease ?? 0)} to you.`
-            : `They'll find it on their phone. Type it here once you've met.`}
-        </p>
-        {entry}
-      </div>
-    );
-  } else {
-    const waitingOnThem = role === "creator" ? creatorEntered && !brandEntered : !creatorEntered;
-    body = (
-      <div className="hs3-stage" key={`${stage}-show`}>
-        {role === "creator" && creatorEntered && (
-          <p className="hs3-confirmed">
-            <Icon name="check" size={12} /> {peer}'s code matched
-          </p>
-        )}
-        <p className="hs3-ask">Read your code to {peer}</p>
-        <p className="hs3-copy">
-          {waitingOnThem && role === "brand"
-            ? `${peer} types it on their phone${isEnd ? " to finish the shoot" : ""}.`
-            : `${peer} types it on their phone${isEnd ? ". That wraps the shoot" : ". The shoot starts when it matches"}.`}
-        </p>
-        {digits}
-        <button type="button" className="hs3-link" disabled={!!busy} onClick={() => void refresh()}>
-          <Icon name="clock" size={12} /> {busy === "refresh" ? "Making a new code…" : "Get a new code"}
-        </button>
-        {isEnd && role === "brand" && <PayParts booking={b} />}
-      </div>
-    );
-  }
-
+  const enterNote = role === "creator" ? `Ask ${peer} for the start code` : `Read this code to ${peer}`;
   const panel = (
-    <section className={`hs3 ${isEnd ? "end" : "start"}`} aria-live="polite">
-      {(
-        <header className="hs3-head">
-          <small>{label}</small>
-          <div className="hs3-progress" aria-label={`${doneCount} of 2 codes matched`}>
-            <i className={doneCount > 0 ? "on" : stage === "first" ? "now" : ""} />
-            <i className={doneCount > 1 ? "on" : stage === "second" ? "now" : ""} />
-          </div>
-        </header>
-      )}
-      {body}
-      {error && !myTurnToType && <p className="booking-error">{error}</p>}
-      {(
-        <p className="hs3-foot">
-          <Icon name="shield" size={11} />
-          <span>Codes prove you met in person. Never share them in chat.</span>
+    <section className="hs3 start" aria-live="polite">
+      <header className="hs3-head">
+        <small>START CODE</small>
+      </header>
+      <div className="hs3-stage" key={`start-${role}`}>
+        <p className="hs3-ask">{enterNote}</p>
+        <p className="hs3-copy">
+          {role === "creator"
+            ? `${peer} has it on their phone. The shoot starts as soon as it matches.`
+            : `${peer} types it on their phone. The shoot starts as soon as it matches.`}
         </p>
-      )}
+        {role === "creator" ? (
+          <CodeEntry booking={b} label={`${peer}'s start code`} onBooking={update} />
+        ) : (
+          <BrandCode booking={b} onBooking={update} />
+        )}
+      </div>
+      <p className="hs3-foot">
+        <Icon name="shield" size={11} />
+        <span>The code proves you met in person. Never share it in chat.</span>
+      </p>
     </section>
   );
 
-  if (isEnd || b.status !== "accepted") return panel;
+  if (b.status !== "accepted") return panel;
 
-  // Before the shoot: a small card here, the code boxes in a sheet that slides up from the bottom.
+  // Before the shoot: a small card here, the code in a sheet that slides up from the bottom.
   const arrivedText = b.journey?.arrivedAt
     ? role === "brand"
       ? `${peer} has arrived`
@@ -394,19 +267,19 @@ export function ShootPanel({
         </span>
         <span className="hs3-ready-text">
           <strong>{arrivedText}</strong>
-          <small>{doneCount ? `${doneCount} of 2 start codes matched` : "Swap start codes to begin the shoot"}</small>
+          <small>{role === "creator" ? `Type ${peer}'s start code to begin` : `Read your start code to ${peer}`}</small>
         </span>
-        <span className="hs3-ready-go">Open codes</span>
+        <span className="hs3-ready-go">{role === "creator" ? "Enter code" : "Show code"}</span>
       </button>
       {sheetOpen &&
         createPortal(
-          <div className="code-sheet-layer" role="dialog" aria-modal="true" aria-label="Start codes" onClick={() => setSheetOpen(false)}>
+          <div className="code-sheet-layer" role="dialog" aria-modal="true" aria-label="Start code" onClick={() => setSheetOpen(false)}>
             <section className="code-sheet" onClick={(e) => e.stopPropagation()}>
               <span className="code-sheet-grabber" aria-hidden />
               <header className="code-sheet-head">
                 <div>
                   <small>{arrivedText.toUpperCase()}</small>
-                  <h3>Swap start codes</h3>
+                  <h3>Start code</h3>
                 </div>
                 <button type="button" className="code-sheet-close" aria-label="Close" onClick={() => setSheetOpen(false)}>
                   <Icon name="close" size={15} />
@@ -417,6 +290,94 @@ export function ShootPanel({
           </div>,
           document.body,
         )}
+    </>
+  );
+}
+
+/** The brand's code, big enough to read out, with a way to get a new one if the creator runs out of tries. */
+function BrandCode({ booking: b, onBooking }: { booking: Booking; onBooking: (b: Booking) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const code = b.handshake?.myCode || "";
+  const refresh = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      onBooking((await api.refreshShootCode(b.id)).booking);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't make a new code");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!code) return <p className="hs3-hint">Loading your code…</p>;
+  const locked = (b.handshake?.attemptsLeft ?? 5) <= 0;
+  return (
+    <>
+      <div className="hs3-digits" aria-label={`Your code ${code.split("").join(" ")}`}>
+        {code.split("").map((d, i) => (
+          <span key={`${code}-${i}`} style={{ animationDelay: `${i * 35}ms` }}>
+            {d}
+          </span>
+        ))}
+      </div>
+      {locked && <p className="hs3-hint bad">Too many wrong tries — get a new code and read it again.</p>}
+      <button type="button" className="hs3-link" disabled={busy} onClick={() => void refresh()}>
+        <Icon name="clock" size={12} /> {busy ? "Making a new code…" : "Get a new code"}
+      </button>
+      {error && <p className="booking-error">{error}</p>}
+    </>
+  );
+}
+
+/** Six boxes the creator types the brand's code into; it's checked on the 6th digit. */
+function CodeEntry({ booking: b, label, onBooking }: { booking: Booking; label: string; onBooking: (b: Booking) => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const attemptsLeft = b.handshake?.attemptsLeft ?? 5;
+  const submit = async (value: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      onBooking((await api.enterShootCode(b.id, value)).booking);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That code didn't work");
+    } finally {
+      setCode("");
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <label className={`hs3-boxes ${error ? "bad" : ""}`}>
+        <input
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          aria-label={label}
+          onChange={(e) => {
+            const next = e.target.value.replace(/\D/g, "").slice(0, 6);
+            setCode(next);
+            setError("");
+            if (next.length === 6 && !busy) void submit(next);
+          }}
+        />
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} className={i === code.length ? "caret" : code[i] ? "filled" : ""}>
+            {code[i] || ""}
+          </span>
+        ))}
+      </label>
+      <p className={`hs3-hint ${error ? "bad" : ""}`}>
+        {error ||
+          (busy
+            ? "Checking…"
+            : attemptsLeft < 5
+              ? `${attemptsLeft} ${attemptsLeft === 1 ? "try" : "tries"} left`
+              : "Checked as soon as you type the 6th digit")}
+      </p>
     </>
   );
 }
@@ -458,7 +419,7 @@ function PayParts({ booking: b }: { booking: Booking }) {
   if (!m) return null;
   const parts = [
     { label: "Token · on booking", amount: m.token, done: true },
-    { label: "Shoot · when you confirm it", amount: m.shootPayment, done: Boolean(b.shotAt) },
+    { label: "Shoot · when the end code matches", amount: m.shootPayment, done: Boolean(b.shotAt) },
     { label: "Content · when you approve", amount: m.finalPayment, done: b.status === "completed" },
   ];
   const now = parts.findIndex((p) => !p.done);
@@ -559,39 +520,31 @@ function LiveStage({ booking: b, role, peer, onBooking }: { booking: Booking; ro
   const picked = choices.find((c) => c.id === choice) ?? (raw ? choices[0] : choices.find((c) => c.id === "d1") ?? choices[0]);
   const handedOver = raw && b.contentDueAt && wrappedAt && Date.parse(b.contentDueAt) - Date.parse(wrappedAt) < 5 * 60_000;
 
-  // Brand: confirm the shoot (raw footage can be approved on the spot).
+  // Brand: read the end code to the creator (raw footage already handed over can be approved on the spot).
   if (wrappedAt && role === "brand") {
     return (
       <section className="hs3 end content" aria-live="polite">
         <header className="hs3-head">
-          <small>SHOOT DONE · CONFIRM</small>
+          <small>SHOOT DONE · END CODE</small>
           <span className="hs4-duration">{timer}</span>
         </header>
         <div className="hs3-stage" key="confirm">
-          <p className="hs3-ask">{raw ? "Got the footage?" : "Confirm the shoot"}</p>
+          <p className="hs3-ask">Read this end code to {peer}</p>
           <p className="hs3-copy">
-            {raw
-              ? handedOver
-                ? `Approve to finish the booking and pay the rest.`
-                : `Footage due ${dueLabel(b.contentDueAt)}. If you already have it, approve now to finish.`
-              : `${plan.brandDue(peer)} by ${dueLabel(b.contentDueAt)}. Confirming pays ${formatInr(m?.shootPayment ?? 0)}, held until you approve the content.`}
+            {raw && handedOver
+              ? `When ${peer} types it, the shoot is confirmed. Got all the footage? Approve below to finish and pay the rest.`
+              : `${raw ? "Footage" : plan.brandDue(peer)} due ${dueLabel(b.contentDueAt)}. When ${peer} types it, ${formatInr(m?.shootPayment ?? 0)} is paid and held until you approve the content.`}
           </p>
+          <BrandCode booking={b} onBooking={onBooking} />
           {raw ? (
-            <>
-              <button type="button" className="hs3-primary" disabled={!!busy} onClick={() => void act("finish", () => api.bookingAction(b.id, "confirm-shoot", { finish: true }))}>
-                <Icon name="check" size={15} />
-                {busy === "finish" ? "Finishing…" : `Approve & pay ${formatInr(m?.balanceDue ?? 0)}`}
-              </button>
-              <button type="button" className="hs3-link" disabled={!!busy} onClick={() => void act("confirm", () => api.bookingAction(b.id, "confirm-shoot"))}>
-                {busy === "confirm" ? "Confirming…" : `Footage comes later · confirm the shoot`}
-              </button>
-            </>
-          ) : (
-            <button type="button" className="hs3-primary" disabled={!!busy} onClick={() => void act("confirm", () => api.bookingAction(b.id, "confirm-shoot"))}>
+            <button type="button" className="hs3-primary" disabled={!!busy} onClick={() => void act("finish", () => api.bookingAction(b.id, "confirm-shoot", { finish: true }))}>
               <Icon name="check" size={15} />
-              {busy === "confirm" ? "Confirming…" : "Confirm shoot"}
+              {busy === "finish" ? "Finishing…" : `Got the footage · approve & pay ${formatInr(m?.balanceDue ?? 0)}`}
             </button>
-          )}
+          ) : null}
+          <button type="button" className="hs3-link" disabled={!!busy} onClick={() => void act("confirm", () => api.bookingAction(b.id, "confirm-shoot"))}>
+            {busy === "confirm" ? "Confirming…" : "Confirm without the code"}
+          </button>
           <PayParts booking={b} />
         </div>
         {error && <p className="booking-error">{error}</p>}
@@ -606,14 +559,11 @@ function LiveStage({ booking: b, role, peer, onBooking }: { booking: Booking; ro
   let action: ReactNode;
   if (wrappedAt) {
     action = (
-      <div className="hs4-wait">
-        <span className="hs4-wait-dots" aria-hidden>
-          <i />
-          <i />
-          <i />
-        </span>
-        <span>
-          Waiting for {peer} to confirm · automatically at {autoAt}
+      <div className="hs4-endcode">
+        <small>TYPE {peer.toUpperCase()}'S END CODE</small>
+        <CodeEntry booking={b} label={`${peer}'s end code`} onBooking={onBooking} />
+        <span className="hs4-endcode-note">
+          Releases {formatInr(m?.tokenRelease ?? 0)} to you · confirms by itself at {autoAt}
         </span>
       </div>
     );
@@ -625,7 +575,7 @@ function LiveStage({ booking: b, role, peer, onBooking }: { booking: Booking; ro
           <i />
           <i />
         </span>
-        <span>{peer} taps Shoot done when finished, then you confirm</span>
+        <span>{peer} taps Shoot done when finished, then you read them the end code</span>
       </div>
     );
   } else if (picking) {
@@ -693,7 +643,7 @@ function LiveStage({ booking: b, role, peer, onBooking }: { booking: Booking; ro
           <ol className="hs4-next">
             <li className={wrappedAt ? "done" : "now"}>Tap Shoot done</li>
             <li className={wrappedAt ? "now" : ""}>
-              {peer} confirms · {formatInr(m?.tokenRelease ?? 0)} to you
+              Type {peer}'s end code · {formatInr(m?.tokenRelease ?? 0)} to you
             </li>
             <li>
               {plan.step} · rest of {formatInr(m?.payout ?? b.creatorFee ?? 0)}
@@ -827,9 +777,7 @@ function ContentStage({ booking: b, role, peer, onBooking }: { booking: Booking;
           The rest of your {formatInr(m?.payout ?? 0)} is released when {peer} approves — or automatically in {autoLeft}.
         </p>
         {b.delivery?.link && (
-          <a className="content-link" href={b.delivery.link} target="_blank" rel="noreferrer">
-            <Icon name="link" size={14} /> <span>{b.delivery.link}</span>
-          </a>
+          <ContentLink link={b.delivery.link} from="you" />
         )}
       </div>
     );
@@ -872,9 +820,7 @@ function ContentStage({ booking: b, role, peer, onBooking }: { booking: Booking;
         <p className="hs3-ask">Review the content</p>
         <p className="hs3-copy">Approve to pay the last {formatInr(m?.balanceDue ?? 0)}. It auto-approves in {autoLeft} if you don't respond.</p>
         {b.delivery?.link && (
-          <a className="content-link" href={b.delivery.link} target="_blank" rel="noreferrer">
-            <Icon name="link" size={14} /> <span>{b.delivery.link}</span>
-          </a>
+          <ContentLink link={b.delivery.link} from={peer} />
         )}
         {b.delivery?.note && <p className="content-quote">“{b.delivery.note}”</p>}
         <button type="button" className="hs3-primary" disabled={!!busy} onClick={() => void act("approve", () => api.bookingAction(b.id, "approve"))}>

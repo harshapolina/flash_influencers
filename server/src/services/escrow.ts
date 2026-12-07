@@ -327,13 +327,13 @@ export function setBalanceMode(b: Booking, mode: "app" | "direct"): Booking {
   return { ...b, balanceMode: mode };
 }
 
-// ── two-way shoot codes ──────────────────────────────
+// ── shoot codes ──────────────────────────────────────
 //
-// Start: the creator reads their code to the brand, the brand types it in; the brand reads theirs to the
-// creator, the creator types it in. When both match the shoot starts.
-// End: no codes. The creator taps "Shoot done" and says when the content will be ready; the brand confirms
-// (or it confirms itself after 2h). That holds the 40% shoot payment and releases the creator's token share.
-// The content follows on its due date (deliver → approve), where the last 40% is paid.
+// One code each time, always read out by the brand and typed in by the creator.
+// Start: the creator types the brand's start code → the shoot starts.
+// End: the creator taps "Shoot done" and says when the content will be ready, then types the brand's end
+// code → the shoot is confirmed (or it confirms itself after 2h). That holds the 40% shoot payment and
+// releases the creator's token share. The content follows on its due date (deliver → approve).
 
 const otherSide = (r: Role): Role => (r === "brand" ? "creator" : "brand");
 const shootCode = () => String(randomInt(100000, 1000000));
@@ -345,20 +345,22 @@ export function newHandshake(phase: Handshake["phase"], now: number): Handshake 
   return { phase, codes: { brand, creator }, enteredBy: {}, attempts: { brand: 0, creator: 0 }, issuedAt: new Date(now).toISOString() };
 }
 
-/** Makes sure an accepted booking has start codes. */
+/** Makes sure an accepted booking has a start code, and a shoot marked done has an end code. */
 export function ensureHandshake(b: Booking, now: number): Booking {
   if (b.status === "accepted" && b.handshake?.phase !== "start") return { ...b, handshake: newHandshake("start", now) };
+  if (b.status === "in_progress" && b.wrappedAt && !b.shotAt && b.handshake?.phase !== "end")
+    return { ...b, handshake: newHandshake("end", now) };
   return b;
 }
 
-/** What one side may see: its own code and who has entered what — never the other side's code. */
+/** The brand sees its code; the creator only sees whether they've entered it. */
 export function viewHandshake(h: Handshake, role: Role) {
   return {
     phase: h.phase,
-    myCode: h.codes[role],
+    myCode: role === "brand" ? h.codes.brand : "",
     iEntered: Boolean(h.enteredBy[role]),
     theyEntered: Boolean(h.enteredBy[otherSide(role)]),
-    attemptsLeft: Math.max(0, HANDSHAKE_MAX_ATTEMPTS - h.attempts[role]),
+    attemptsLeft: Math.max(0, HANDSHAKE_MAX_ATTEMPTS - h.attempts.creator),
     wrapAt: h.wrapAt,
   };
 }
@@ -377,6 +379,7 @@ export function markShootDone(b: Booking, now: number, dueAt?: number): Booking 
     wrappedAt: b.wrappedAt || new Date(now).toISOString(),
     contentDueAt: new Date(Math.max(due, now)).toISOString(),
     dueReminderSentAt: undefined,
+    handshake: b.handshake?.phase === "end" ? b.handshake : newHandshake("end", now),
   };
 }
 
@@ -417,51 +420,45 @@ export function dueReminderIfDue(b: Booking, now: number): Booking {
 }
 
 /**
- * `role` types the code the other side read out. Wrong codes count against a 5-try limit and come back
- * with `matched: false` so the caller can persist the attempt.
+ * The creator types the code the brand read out. Wrong codes count against a 5-try limit and come back
+ * with `matched: false` so the caller can persist the attempt. A match starts the shoot (start code) or
+ * confirms it (end code).
  */
 export function verifyHandshake(b: Booking, role: Role, code: string, now: number) {
   const ready = ensureHandshake(b, now);
   const h = ready.handshake;
-  const live = h && ((h.phase === "start" && ready.status === "accepted") || (h.phase === "end" && ready.status === "in_progress" && !ready.shotAt));
+  const live =
+    h &&
+    ((h.phase === "start" && ready.status === "accepted") ||
+      (h.phase === "end" && ready.status === "in_progress" && isWrapped(ready) && !ready.shotAt));
   if (!h || !live) deny("There's no shoot code to enter right now");
-  const other = otherSide(role);
-  const who = other === "brand" ? "the brand" : "the creator";
-  if (h!.enteredBy[role]) return { booking: ready, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
-  if (h!.attempts[role] >= HANDSHAKE_MAX_ATTEMPTS) deny(`Too many wrong codes. Ask ${who} to refresh their code.`);
-  if (code.replace(/\D/g, "") !== h!.codes[other]) {
-    const attempts = { ...h!.attempts, [role]: h!.attempts[role] + 1 };
-    return {
-      booking: { ...ready, handshake: { ...h!, attempts } },
-      matched: false,
-      attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - attempts[role],
-    };
+  if (role !== "creator") deny("Read your code to the creator — they type it in");
+  const left = (n: number) => HANDSHAKE_MAX_ATTEMPTS - n;
+  if (!h!.enteredBy.creator) {
+    if (h!.attempts.creator >= HANDSHAKE_MAX_ATTEMPTS) deny("Too many wrong codes. Ask the brand for a new code.");
+    if (code.replace(/\D/g, "") !== h!.codes.brand) {
+      const attempts = { ...h!.attempts, creator: h!.attempts.creator + 1 };
+      return { booking: { ...ready, handshake: { ...h!, attempts } }, matched: false, attemptsLeft: left(attempts.creator) };
+    }
   }
-  const at = new Date(now).toISOString();
-  const enteredBy = { ...h!.enteredBy, [role]: at };
-  let next: Booking = { ...ready, handshake: { ...h!, enteredBy } };
-  if (enteredBy.brand && enteredBy.creator) {
-    next =
-      h!.phase === "start"
-        ? { ...next, status: "in_progress", startedAt: at, handshake: next.handshake }
-        : finishShoot(next, now);
-  }
-  return { booking: next, matched: true, attemptsLeft: HANDSHAKE_MAX_ATTEMPTS - h!.attempts[role] };
+  const at = h!.enteredBy.creator || new Date(now).toISOString();
+  const next: Booking = { ...ready, handshake: { ...h!, enteredBy: { ...h!.enteredBy, creator: at } } };
+  const booking: Booking = h!.phase === "start" ? { ...next, status: "in_progress", startedAt: at } : finishShoot(next, now);
+  return {
+    booking,
+    matched: true,
+    attemptsLeft: left(h!.attempts.creator),
+  };
 }
 
-/** Issues a new code for `role` (e.g. after the other side used up their tries). */
+/** The brand gets a new code (e.g. after the creator used up their tries). */
 export function refreshHandshakeCode(b: Booking, role: Role, now: number): Booking {
   const ready = ensureHandshake(b, now);
   const h = ready.handshake;
   if (!h || !["accepted", "in_progress"].includes(ready.status) || ready.shotAt) deny("There's no shoot code to refresh");
-  const other = otherSide(role);
-  if (h!.enteredBy[other]) deny("Your code was already confirmed");
-  let code = shootCode();
-  while (code === h!.codes[other]) code = shootCode();
-  return {
-    ...ready,
-    handshake: { ...h!, codes: { ...h!.codes, [role]: code }, attempts: { ...h!.attempts, [other]: 0 } },
-  };
+  if (role !== "brand") deny("Ask the brand for a new code");
+  if (h!.enteredBy.creator) deny("Your code was already confirmed");
+  return { ...ready, handshake: { ...h!, codes: { ...h!.codes, brand: shootCode() }, attempts: { ...h!.attempts, creator: 0 } } };
 }
 
 /** "Bandra West, Mumbai" → "Mumbai": what the creator sees before accepting. */

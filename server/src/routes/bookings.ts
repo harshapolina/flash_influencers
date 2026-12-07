@@ -483,6 +483,8 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         geo: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).optional(),
         paymentMethod: z.enum(["upi", "card", "netbanking"]).optional(),
         contentPlan: z.enum(["creator", "brand", "raw"]).optional().default("creator"),
+        /** How long the brand needs the creator on the shoot. */
+        durationMins: z.number().int().min(15).max(720).optional(),
       })
       .parse(req.body);
 
@@ -549,6 +551,7 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         bookingType: body.bookingType,
         brief: body.brief?.trim() || undefined,
         contentPlan: body.contentPlan,
+        durationMins: body.durationMins,
         status: "pending",
         brandName: req.user!.name,
         creatorName: creator.name,
@@ -1007,7 +1010,7 @@ bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), as
         new Error(
           result.attemptsLeft > 0
             ? `That code doesn't match · ${result.attemptsLeft} ${result.attemptsLeft === 1 ? "try" : "tries"} left`
-            : `Too many wrong codes. Ask ${a.role === "brand" ? "the creator" : "the brand"} to refresh their code.`,
+            : "Too many wrong codes. Ask the brand for a new code.",
         ),
         400,
       );
@@ -1016,8 +1019,8 @@ bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), as
     const brand = saved.brandName || "The brand";
     if (before.status === "accepted" && saved.status === "in_progress") {
       await announce(saved, {
-        brand: `Both start codes matched — the shoot with ${creator} has started.`,
-        creator: `Both start codes matched — the shoot for ${brand} has started.`,
+        brand: `${creator} entered your start code — the shoot has started.`,
+        creator: `Start code matched — the shoot for ${brand} has started.`,
         work: { status: "Shoot in progress", progress: 60, bucket: "active" },
       });
       void notifyUser(saved.brandUserId, {
@@ -1029,16 +1032,6 @@ bookingsRouter.post("/:id/handshake", requireCapability("bookings.progress"), as
       });
     } else if (saved.shotAt && !before.shotAt) {
       await onShootConfirmed(saved, "brand");
-    } else {
-      const phase = saved.handshake?.phase === "end" ? "end" : "start";
-      await announce(
-        saved,
-        {
-          brand: a.role === "brand" ? `You entered ${creator}'s ${phase} code.` : `${creator} entered your ${phase} code — now enter theirs.`,
-          creator: a.role === "creator" ? `You entered ${brand}'s ${phase} code.` : `${brand} entered your ${phase} code — now enter theirs.`,
-        },
-        a.role === "brand" ? "creator" : "brand",
-      );
     }
     return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
@@ -1062,17 +1055,17 @@ bookingsRouter.post("/:id/shoot-done", requireCapability("bookings.progress"), a
         saved,
         {
           brand: raw
-            ? `${creator} finished the shoot. Got the footage? Approve & finish, or confirm and get it by ${formatDue(saved.contentDueAt)}.`
-            : `${creator} finished the shoot — content due ${formatDue(saved.contentDueAt)}. Confirm to continue.`,
-          creator: `You marked the shoot as done. ${saved.brandName || "The brand"} confirms next (automatically in 2 hours).`,
+            ? `${creator} finished the shoot. Got the footage? Approve & finish, or read your end code to ${creator} and get it by ${formatDue(saved.contentDueAt)}.`
+            : `${creator} finished the shoot — content due ${formatDue(saved.contentDueAt)}. Read your end code to ${creator} to confirm.`,
+          creator: `You marked the shoot as done. Ask ${saved.brandName || "the brand"} for the end code (it confirms by itself in 2 hours).`,
           work: { status: "Shoot done · confirming" },
         },
         "brand",
       );
       void notifyUser(saved.brandUserId, {
         kind: "booking_update",
-        title: "Confirm the shoot",
-        body: raw ? `${creator} finished the shoot. Got the footage?` : `${creator} finished the shoot. Content due ${formatDue(saved.contentDueAt)}.`,
+        title: "Shoot done · read your end code",
+        body: raw ? `${creator} finished the shoot. Got the footage?` : `${creator} finished the shoot. Read your end code to them · content due ${formatDue(saved.contentDueAt)}.`,
         bookingId: saved.id,
         threadId: saved.threadId,
       });

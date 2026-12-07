@@ -28,20 +28,24 @@ describe("three-part payment: Shoot done, confirm, content", () => {
     const c = as(creator);
     assert.equal((await call("PATCH", `/api/bookings/${id}`, { token: creator.token, body: { status: "accepted" } })).status, 200);
 
-    const swap = async () => {
-      const [bc, cc] = [(await b.get()).handshake.myCode, (await c.get()).handshake.myCode];
-      assert.equal((await c.post("/handshake", { code: bc })).status, 200);
-      return b.post("/handshake", { code: cc });
+    // The brand reads its code out; only the creator types one.
+    const typeBrandCode = async () => {
+      const code = (await b.get()).handshake.myCode;
+      assert.match(code, /^\d{6}$/);
+      assert.equal((await c.get()).handshake.myCode, "");
+      assert.equal((await b.post("/handshake", { code })).status, 400);
+      return c.post("/handshake", { code });
     };
-    assert.equal((await swap()).body.booking.status, "in_progress");
+    assert.equal((await typeBrandCode()).body.booking.status, "in_progress");
     const due = new Date(Date.now() + 24 * 3600_000).toISOString();
     const marked = await c.post("/shoot-done", { dueAt: due });
     assert.equal(marked.status, 200, JSON.stringify(marked.body));
     assert.equal(marked.body.booking.contentDueAt, due);
     assert.equal(marked.body.booking.money.paid, 2160);
-    // Only the brand confirms.
+    // Only the brand can confirm without a code; the creator confirms by typing the brand's end code.
     assert.equal((await c.post("/confirm-shoot")).status, 403);
-    const confirmed = await b.post("/confirm-shoot");
+    assert.equal(marked.body.booking.handshake.phase, "end");
+    const confirmed = await typeBrandCode();
     assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
     const wrapped = confirmed.body.booking;
     assert.equal(wrapped.status, "in_progress");

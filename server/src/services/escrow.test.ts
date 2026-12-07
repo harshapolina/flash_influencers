@@ -33,10 +33,9 @@ function make(over: Partial<Booking> = {}, opts: { offer?: number; together?: nu
 
 const started = (b: Booking): Booking => ({ ...b, status: "in_progress" });
 const codesOf = (b: Booking) => b.handshake!.codes;
-/** Accepted → start codes: the shoot is running. */
+/** Accepted → the creator types the brand's start code: the shoot is running. */
 function startedWithCodes(): Booking {
-  let b = E.accept(make(), NOW);
-  b = E.verifyHandshake(b, "brand", codesOf(b).creator, NOW).booking;
+  const b = E.accept(make(), NOW);
   return E.verifyHandshake(b, "creator", codesOf(b).brand, NOW).booking;
 }
 /** Shoot done (content due in 24h) and confirmed by the brand: content is next. */
@@ -156,31 +155,42 @@ describe("check-in", () => {
 
 });
 
-describe("two-way shoot codes", () => {
+describe("shoot codes", () => {
   const codes = (b: Booking) => b.handshake!.codes;
 
-  it("issues separate start codes on accept, each side sees only its own", () => {
+  it("issues a start code on accept that only the brand sees", () => {
     const b = E.accept(make(), NOW);
     expect(b.handshake?.phase).toBe("start");
     expect(codes(b).brand).toMatch(/^\d{6}$/);
-    expect(codes(b).creator).not.toBe(codes(b).brand);
-    const brandView = E.viewHandshake(b.handshake!, "brand");
-    expect(brandView.myCode).toBe(codes(b).brand);
-    expect(JSON.stringify(brandView)).not.toContain(codes(b).creator);
+    expect(E.viewHandshake(b.handshake!, "brand").myCode).toBe(codes(b).brand);
+    expect(JSON.stringify(E.viewHandshake(b.handshake!, "creator"))).not.toContain(codes(b).brand);
   });
 
-  it("starts the shoot only after both sides enter each other's code", () => {
+  it("starts the shoot when the creator types the brand's code; the brand never types one", () => {
     let b = E.accept(make(), NOW);
-    const start = codes(b);
-    const first = E.verifyHandshake(b, "brand", start.creator, NOW);
-    expect(first.matched).toBe(true);
-    expect(first.booking.status).toBe("accepted");
-    b = E.verifyHandshake(first.booking, "creator", start.brand, NOW).booking;
+    expect(() => E.verifyHandshake(b, "brand", codes(b).creator, NOW)).toThrow(/Read your code/);
+    b = E.verifyHandshake(b, "creator", codes(b).brand, NOW).booking;
     expect(b.status).toBe("in_progress");
     expect(b.startedAt).toBeDefined();
-    // No end codes any more: the shoot ends with "Shoot done" + the brand's confirm.
-    expect(b.handshake?.phase).toBe("start");
     expect(E.applyTimeRules(b, NOW).handshake?.phase).toBe("start");
+  });
+
+  it("Shoot done brings a new end code; typing it confirms the shoot", () => {
+    const live = startedWithCodes();
+    let b = E.markShootDone(live, NOW, NOW + 24 * H);
+    expect(b.handshake?.phase).toBe("end");
+    expect(b.shotAt).toBeUndefined();
+    expect(codes(b).brand).toMatch(/^\d{6}$/);
+    const wrong = E.verifyHandshake(b, "creator", codes(b).brand === "000000" ? "111111" : "000000", NOW);
+    expect(wrong.matched).toBe(false);
+    b = E.verifyHandshake(wrong.booking, "creator", codes(b).brand, NOW).booking;
+    expect(b.shotAt).toBeTruthy();
+    expect(E.moneyOf(b).paid).toBe(6480);
+  });
+
+  it("there is no end code to enter before Shoot done", () => {
+    const live = startedWithCodes();
+    expect(() => E.verifyHandshake(live, "creator", codes(live).brand, NOW)).toThrow(/no shoot code/);
   });
 
   it("rejects the wrong code, counts tries and locks after 5", () => {
@@ -190,7 +200,8 @@ describe("two-way shoot codes", () => {
       expect(r.matched).toBe(false);
       b = r.booking;
     }
-    expect(() => E.verifyHandshake(b, "creator", codes(b).brand, NOW)).toThrow(/refresh their code/);
+    expect(() => E.verifyHandshake(b, "creator", codes(b).brand, NOW)).toThrow(/new code/);
+    expect(() => E.refreshHandshakeCode(b, "creator", NOW)).toThrow(/Ask the brand/);
     b = E.refreshHandshakeCode(b, "brand", NOW);
     expect(E.verifyHandshake(b, "creator", codes(b).brand, NOW).matched).toBe(true);
   });
@@ -209,7 +220,7 @@ describe("two-way shoot codes", () => {
   it("the shoot can't be closed twice and there are no codes to enter after it", () => {
     const b = wrapped();
     expect(() => E.markShootDone(b, NOW)).toThrow(/already closed/);
-    expect(() => E.verifyHandshake(b, "brand", "123456", NOW)).toThrow(/no shoot code/);
+    expect(() => E.verifyHandshake(b, "creator", "123456", NOW)).toThrow(/no shoot code/);
   });
 
   it("Shoot done needs a due date within 7 days and waits for the brand", () => {
@@ -269,10 +280,8 @@ describe("three-part payment", () => {
     expect(m.token + m.shootPayment + m.finalPayment).toBe(m.total);
   });
 
-  it("content must follow the end codes, then approval pays the rest", () => {
-    let b = E.accept(make(), NOW);
-    b = E.verifyHandshake(b, "brand", codesOf(b).creator, NOW).booking;
-    b = E.verifyHandshake(b, "creator", codesOf(b).brand, NOW).booking;
+  it("content must follow the end code, then approval pays the rest", () => {
+    let b = startedWithCodes();
     expect(() => E.deliver(b, { note: "early" }, NOW)).toThrow(/Shoot done/);
     b = wrapped();
     b = E.deliver(b, { link: "https://instagram.com/reel/x" }, NOW + 3 * H);

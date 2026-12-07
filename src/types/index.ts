@@ -232,6 +232,8 @@ export type Booking = {
   balanceMode?: "app" | "direct";
   /** Where the content goes: creator's page (collab), edited video for the brand's page, or raw footage. */
   contentPlan?: ContentPlan;
+  /** How long the brand needs the creator on the shoot, in minutes. */
+  durationMins?: number;
   /** Shoot confirmed: shoot payment held, token share released, delivery is next. */
   shotAt?: string;
   /** Creator tapped "Shoot done"; the brand confirms (or it confirms itself after 2h). */

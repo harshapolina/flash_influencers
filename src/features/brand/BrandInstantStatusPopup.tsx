@@ -16,7 +16,7 @@ const CLOSED = ["rejected", "declined", "expired", "cancelled", "refunded", "fil
 
 /**
  * Brand-side status popup for a booking: waiting → accepted (swap start codes, chat) →
- * shoot running → Shoot done (brand confirms) → content → complete.
+ * shoot running → Shoot done (creator types the brand's end code) → content → complete.
  */
 
 /** Matches MAX_CREATOR_COUNTERS on the server. */
@@ -245,8 +245,8 @@ export function BrandInstantStatusPopup({
       : started
         ? shootDone
           ? booking?.contentPlan === "raw"
-            ? "If you have the footage, approve below to finish."
-            : "Confirm it below, then the content comes next."
+            ? `Read them the end code below — or approve now if you already have the footage.`
+            : `Read them the end code below. The content comes next.`
           : `You're live with ${firstName}. Take your time to get it right.`
         : accepted
           ? booking?.journey?.arrivedAt

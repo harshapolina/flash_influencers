@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
@@ -9,6 +9,8 @@ import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
 import { DemoCheckout, type PayMethod } from "../../features/bookings/DemoCheckout";
 import { AccuracyChip, PreciseLocationSheet } from "../../features/bookings/PreciseLocationSheet";
+import { durationLabel } from "../../features/bookings/BookingBrief";
+import type { IconName } from "../../lib/icons";
 import "../../features/bookings/bookings.css";
 import type { BookingQuote, BookingType, ContentPlan, Creator } from "../../types";
 
@@ -35,14 +37,17 @@ export type BookingSheetPayload = {
   geo?: { lat: number; lon: number };
   paymentMethod?: PayMethod;
   contentPlan?: ContentPlan;
+  durationMins?: number;
 };
 
 /** Where the finished content goes: the brand picks this when booking. */
-const CONTENT_PLANS: { id: ContentPlan; title: string; note: string }[] = [
-  { id: "creator", title: "Creator's page", note: "Posted as a collab" },
-  { id: "brand", title: "Brand's page", note: "Edited video for you" },
-  { id: "raw", title: "Raw footage", note: "You edit it" },
+const CONTENT_PLANS: { id: ContentPlan; title: string; note: string; icon: IconName; detail: (name: string) => string }[] = [
+  { id: "creator", title: "Creator's page", note: "Posted as a collab", icon: "instagram", detail: (n) => `${n} posts it on their page with you as collaborator` },
+  { id: "brand", title: "Brand's page", note: "Edited video for you", icon: "briefcase", detail: (n) => `${n} sends you an edited video to post yourself` },
+  { id: "raw", title: "Raw footage", note: "You edit it", icon: "camera", detail: (n) => `${n} hands over the raw clips — you edit them` },
 ];
+/** How long the brand needs the creator, in minutes. */
+const DURATIONS = [30, 60, 120, 180, 240];
 
 const FALLBACK_FEE_RATE = 0.08;
 const TIME_CHOICES = ["10:00", "12:00", "15:00", "17:30"];
@@ -83,6 +88,7 @@ export function BookingSheet({
   const [spotOpen, setSpotOpen] = useState(false);
   const [time, setTime] = useState(bookingType === "instant" ? "" : "12:00");
   const [brief, setBrief] = useState("");
+  const [duration, setDuration] = useState(60);
   const [extraIds, setExtraIds] = useState<number[]>([]);
   const [offerOn, setOfferOn] = useState(false);
   const [offer, setOffer] = useState("");
@@ -175,6 +181,7 @@ export function BookingSheet({
         geo: !remote && spot ? { lat: spot.lat, lon: spot.lon } : undefined,
         paymentMethod,
         contentPlan,
+        durationMins: duration,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send booking");
@@ -210,218 +217,274 @@ export function BookingSheet({
     );
   }
 
+  const planNote = CONTENT_PLANS.find((p) => p.id === contentPlan)?.detail(firstName) || "";
+  let step = 0;
+  const section = (title: string, hint: string | null, children: ReactNode, extra?: ReactNode) => {
+    step += 1;
+    return (
+      <section className="bk2-sec">
+        <div className="bk2-sec-head">
+          <i>{step}</i>
+          <div>
+            <h3>{title}</h3>
+            {hint ? <small>{hint}</small> : null}
+          </div>
+          {extra}
+        </div>
+        {children}
+      </section>
+    );
+  };
+
   return createPortal(
     <div className="sheet-layer" onClick={onClose}>
-      <div className="bottom-sheet booking-sheet ob-sheet" onClick={(e) => e.stopPropagation()}>
+      <div className="bottom-sheet booking-sheet ob-sheet bk2" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <header>
+        <header className="bk2-head">
           <div>
-            <span>BOOK CREATOR · 1 OF 2</span>
+            <span>{bookingType === "instant" ? "INSTANT BOOKING" : "SCHEDULED BOOKING"}</span>
             <h2>Build your booking</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Close">
             <Icon name="close" />
           </button>
         </header>
-        <div className="book-person">
+
+        <div className="bk2-creator">
           <img src={creator.image} alt="" />
-          <p>
+          <div>
             <strong>{creator.name}</strong>
-            <small>
-              {creator.handle}
-              {bookingType === "instant" ? " · Instant" : " · Scheduled"}
-            </small>
-          </p>
-          <span>
-            <Icon name="star" fill size={12} />
-            4.9
-          </span>
-        </div>
-        <label>SELECT DELIVERABLE</label>
-        <button
-          type="button"
-          className={`deliverable ${deliverable === "reel" ? "active" : ""}`}
-          onClick={() => setDeliverable("reel")}
-        >
-          <i />
-          <p>
-            <strong>Instagram Reel</strong>
-            <small>Up to 60 sec · 1 revision</small>
-          </p>
-          <b>{formatInr(Math.round(creator.priceValue))}</b>
-        </button>
-        <button
-          type="button"
-          className={`deliverable ${deliverable === "bundle" ? "active" : ""}`}
-          onClick={() => setDeliverable("bundle")}
-        >
-          <i />
-          <p>
-            <strong>Reel + 3 Stories</strong>
-            <small>Campaign bundle · 1 revision</small>
-          </p>
-          <b>{formatInr(Math.round(creator.priceValue * 1.5))}</b>
-        </button>
-        <label>WHERE IT'S POSTED</label>
-        <div className="post-plan" role="radiogroup" aria-label="Where the content is posted">
-          {CONTENT_PLANS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={contentPlan === p.id}
-              className={`post-plan-option ${contentPlan === p.id ? "active" : ""}`}
-              onClick={() => setContentPlan(p.id)}
-            >
-              <i />
-              <strong>{p.title}</strong>
-              <small>{p.note}</small>
-            </button>
-          ))}
+            <small>{creator.handle}</small>
+            <p>
+              <span className="bk2-pill star">
+                <Icon name="star" fill size={11} /> 4.9
+              </span>
+              {creatorKm != null && !remote ? <span className="bk2-pill">{formatDistance(creatorKm)} away</span> : null}
+              <span className={`bk2-pill ${bookingType === "instant" ? "live" : ""}`}>
+                {bookingType === "instant" ? "Available now" : creator.niche || "Creator"}
+              </span>
+            </p>
+          </div>
         </div>
 
-        <section className={`ob-offer ${offerOn ? "on" : ""}`}>
-          <button
-            type="button"
-            className="ob-offer-head"
-            role="switch"
-            aria-checked={offerOn}
-            onClick={() => {
-              if (!offerOn && !offer) setOffer(String(Math.round(listPrice * 0.9)));
-              setOfferOn((v) => !v);
-            }}
-          >
-            <span className="ob-offer-icon">
-              <Icon name="message" size={15} />
-            </span>
-            <span className="ob-offer-title">
-              <strong>Make an offer</strong>
-              <small>{offerOn ? `${firstName} can accept or counter in chat` : `Propose your own price instead of ${formatInr(listPrice)}`}</small>
-            </span>
-            <span className="ob-switch" aria-hidden="true">
-              <i />
-            </span>
-          </button>
-          {offerOn && (
-            <div className="ob-offer-body">
-              <div className={`ob-offer-field ${offerError ? "invalid" : ""}`}>
-                <span>₹</span>
-                <input
-                  inputMode="numeric"
-                  aria-label="Your offer"
-                  aria-invalid={Boolean(offerError)}
-                  value={offerAmount ? offerAmount.toLocaleString("en-IN") : ""}
-                  onChange={(e) => setOffer(e.target.value.replace(/\D/g, "").slice(0, 7))}
-                />
-                {offerAmount && offerAmount !== listPrice ? (
-                  <em className={offerError ? "bad" : offerAmount < listPrice ? "down" : "up"}>
-                    {offerAmount < listPrice ? "−" : "+"}
-                    {Math.round((Math.abs(listPrice - offerAmount) / listPrice) * 100)}% vs list
-                  </em>
-                ) : null}
-              </div>
-              <div className="ob-offer-quick" role="group" aria-label="Quick offer">
-                {OFFER_STEPS.map((pct) => {
-                  const value = Math.round((listPrice * (100 - pct)) / 100);
-                  return (
-                    <button key={pct} type="button" className={offerAmount === value ? "on" : ""} onClick={() => setOffer(String(value))}>
-                      {pct ? `−${pct}%` : "List price"}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className={`ob-offer-hint ${offerError ? "error" : ""}`}>
-                {offerError
-                  ? `${offerError} — half the listed price`
-                  : `Listed at ${formatInr(listPrice)} · minimum ${formatInr(minOffer)}`}
-              </p>
-            </div>
-          )}
-        </section>
+        {section(
+          `What should ${firstName} make?`,
+          null,
+          <div className="bk2-deliverables" role="radiogroup" aria-label="Deliverable">
+            {[
+              { id: "reel" as const, icon: "camera" as const, title: "Instagram Reel", sub: "Up to 60 sec · 1 revision", price: Math.round(creator.priceValue) },
+              { id: "bundle" as const, icon: "sparkles" as const, title: "Reel + 3 Stories", sub: "Campaign bundle · 1 revision", price: Math.round(creator.priceValue * 1.5) },
+            ].map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={deliverable === d.id}
+                className={`bk2-deliv ${deliverable === d.id ? "on" : ""}`}
+                onClick={() => setDeliverable(d.id)}
+              >
+                <span className="bk2-deliv-icon">
+                  <Icon name={d.icon} size={16} />
+                </span>
+                <strong>{d.title}</strong>
+                <small>{d.sub}</small>
+                <b>{formatInr(d.price)}</b>
+                <em aria-hidden>{deliverable === d.id ? <Icon name="check" size={11} /> : null}</em>
+              </button>
+            ))}
+          </div>,
+        )}
 
-        <div className="date-location">
-          <button
-            type="button"
-            onClick={() => {
-              if (bookingType === "instant") {
-                setDateIso(todayIso);
-                return;
-              }
-              setDateIso((current) => {
-                const index = dateChoices.findIndex((choice) => choice.iso === current);
-                const next = dateChoices[(index + 1) % dateChoices.length];
-                return next?.iso || current;
-              });
-            }}
-          >
-            <span>CAMPAIGN DATE</span>
-            <strong>
-              <Icon name="calendar" size={15} />
-              {dateLabel}
-            </strong>
-          </button>
-          <button type="button" onClick={() => setRemote((r) => !r)}>
-            <span>FORMAT</span>
-            <strong>
-              <Icon name={remote ? "briefcase" : "camera"} size={15} />
-              {remote ? "Remote" : "On-site"}
-            </strong>
-          </button>
-        </div>
+        {section(
+          "Where will it be posted?",
+          planNote,
+          <div className="bk2-plans" role="radiogroup" aria-label="Where the content is posted">
+            {CONTENT_PLANS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={contentPlan === p.id}
+                className={`bk2-plan ${contentPlan === p.id ? "on" : ""}`}
+                onClick={() => setContentPlan(p.id)}
+              >
+                <span className="bk2-plan-icon">
+                  <Icon name={p.icon} size={16} />
+                </span>
+                <strong>{p.title}</strong>
+                <small>{p.note}</small>
+              </button>
+            ))}
+          </div>,
+        )}
 
-        <label>{bookingType === "instant" ? "ARRIVAL TIME" : "SHOOT TIME"}</label>
-        <div className="ob-time-row" role="radiogroup" aria-label="Shoot time">
-          {bookingType === "instant" && (
-            <button type="button" role="radio" aria-checked={!time} className={!time ? "on" : ""} onClick={() => setTime("")}>
-              As soon as possible
-            </button>
-          )}
-          {TIME_CHOICES.map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={time === t} className={time === t ? "on" : ""} onClick={() => setTime(t)}>
-              {timeLabel(t)}
-            </button>
-          ))}
-          <label className={`ob-time-custom ${time && !TIME_CHOICES.includes(time) ? "on" : ""}`}>
-            <Icon name="clock" size={13} />
-            <input type="time" aria-label="Pick another time" value={TIME_CHOICES.includes(time) ? "" : time} onChange={(e) => setTime(e.target.value)} />
-          </label>
-        </div>
-
-        <label>CAMPAIGN REQUIREMENTS</label>
-        <textarea
-          className="ob-textarea"
-          rows={3}
-          maxLength={1000}
-          placeholder={`What should ${firstName} know? Look, script, product, dos and don'ts…`}
-          value={brief}
-          onChange={(e) => setBrief(e.target.value)}
-        />
-        <div className="ob-chip-row">
-          {REQUIREMENT_CHIPS.map((chip) => (
-            <button key={chip} type="button" className="ob-chip" onClick={() => addChip(chip)}>
-              + {chip}
-            </button>
-          ))}
-        </div>
-
-        {!remote && (
+        {section(
+          "When, and for how long?",
+          `${firstName} sees this before accepting`,
           <>
-            <label>SHOOT SPOT</label>
-            <button type="button" className="ob-spot" onClick={() => setSpotOpen(true)}>
-              <Icon name="pin" size={16} />
+            {bookingType !== "instant" && (
+              <div className="bk2-field">
+                <span>DATE</span>
+                <div className="bk2-chips" role="radiogroup" aria-label="Date">
+                  {dateChoices.map((c) => (
+                    <button key={c.iso} type="button" role="radio" aria-checked={dateIso === c.iso} className={dateIso === c.iso ? "on" : ""} onClick={() => setDateIso(c.iso)}>
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="bk2-field">
+              <span>{bookingType === "instant" ? "ARRIVAL TIME · TODAY" : "SHOOT TIME"}</span>
+              <div className="bk2-chips" role="radiogroup" aria-label="Shoot time">
+                {bookingType === "instant" && (
+                  <button type="button" role="radio" aria-checked={!time} className={!time ? "on" : ""} onClick={() => setTime("")}>
+                    As soon as possible
+                  </button>
+                )}
+                {TIME_CHOICES.map((t) => (
+                  <button key={t} type="button" role="radio" aria-checked={time === t} className={time === t ? "on" : ""} onClick={() => setTime(t)}>
+                    {timeLabel(t)}
+                  </button>
+                ))}
+                <label className={`bk2-time-custom ${time && !TIME_CHOICES.includes(time) ? "on" : ""}`}>
+                  <span>Other</span>
+                  <input type="time" aria-label="Pick another time" value={TIME_CHOICES.includes(time) ? "" : time} onChange={(e) => setTime(e.target.value)} />
+                </label>
+              </div>
+            </div>
+            <div className="bk2-field">
+              <span>SHOOT LENGTH</span>
+              <div className="bk2-chips" role="radiogroup" aria-label="Shoot length">
+                {DURATIONS.map((d) => (
+                  <button key={d} type="button" role="radio" aria-checked={duration === d} className={duration === d ? "on" : ""} onClick={() => setDuration(d)}>
+                    {durationLabel(d)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="bk2-field">
+              <span>FORMAT</span>
+              <div className="bk2-seg" role="radiogroup" aria-label="Format">
+                <button type="button" role="radio" aria-checked={!remote} className={!remote ? "on" : ""} onClick={() => setRemote(false)}>
+                  <Icon name="pin" size={14} /> On-site
+                  <small>{firstName} comes to you</small>
+                </button>
+                <button type="button" role="radio" aria-checked={remote} className={remote ? "on" : ""} onClick={() => setRemote(true)}>
+                  <Icon name="briefcase" size={14} /> Remote
+                  <small>{firstName} shoots it alone</small>
+                </button>
+              </div>
+            </div>
+          </>,
+        )}
+
+        {!remote &&
+          section(
+            "Where's the shoot?",
+            "Check-in works within 150 m of this pin",
+            <button type="button" className="bk2-spot" onClick={() => setSpotOpen(true)}>
+              <span className="bk2-spot-icon">
+                <Icon name="pin" size={16} />
+              </span>
               <p>
                 <strong>{spot ? spot.street || spot.label : "Set the exact shoot spot"}</strong>
                 <small>
                   {spot
                     ? creatorKm != null
-                      ? `${formatDistance(creatorKm)} from ${firstName} · check-in within 150 m`
-                      : `${spot.lat.toFixed(5)}, ${spot.lon.toFixed(5)} · check-in within 150 m`
-                    : "The creator checks in against this pin on the day"}
+                      ? `${formatDistance(creatorKm)} from ${firstName}`
+                      : `${spot.lat.toFixed(5)}, ${spot.lon.toFixed(5)}`
+                    : `${firstName} checks in against this pin on the day`}
                 </small>
               </p>
               {spot ? <AccuracyChip location={spot} /> : <em>Set</em>}
+            </button>,
+          )}
+
+        {section(
+          "What should they know?",
+          "Look, script, product, dos and don'ts",
+          <>
+            <textarea
+              className="bk2-textarea"
+              rows={3}
+              maxLength={1000}
+              placeholder={`e.g. Show the product in the first 3 seconds, keep it under 30 sec, bright natural light…`}
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
+            />
+            <div className="bk2-chips small">
+              {REQUIREMENT_CHIPS.map((chip) => {
+                const on = brief.toLowerCase().includes(chip.toLowerCase());
+                return (
+                  <button key={chip} type="button" className={on ? "on" : ""} onClick={() => addChip(chip)}>
+                    {on ? <Icon name="check" size={11} /> : "+"} {chip}
+                  </button>
+                );
+              })}
+            </div>
+          </>,
+        )}
+
+        {section(
+          "Price",
+          null,
+          <section className={`ob-offer ${offerOn ? "on" : ""}`}>
+            <button
+              type="button"
+              className="ob-offer-head"
+              role="switch"
+              aria-checked={offerOn}
+              onClick={() => {
+                if (!offerOn && !offer) setOffer(String(Math.round(listPrice * 0.9)));
+                setOfferOn((v) => !v);
+              }}
+            >
+              <span className="ob-offer-icon">
+                <Icon name="message" size={15} />
+              </span>
+              <span className="ob-offer-title">
+                <strong>Make an offer</strong>
+                <small>{offerOn ? `${firstName} can accept or counter` : `Or book at the listed ${formatInr(listPrice)}`}</small>
+              </span>
+              <span className="ob-switch" aria-hidden="true">
+                <i />
+              </span>
             </button>
-          </>
+            {offerOn && (
+              <div className="ob-offer-body">
+                <div className={`ob-offer-field ${offerError ? "invalid" : ""}`}>
+                  <span>₹</span>
+                  <input
+                    inputMode="numeric"
+                    aria-label="Your offer"
+                    aria-invalid={Boolean(offerError)}
+                    value={offerAmount ? offerAmount.toLocaleString("en-IN") : ""}
+                    onChange={(e) => setOffer(e.target.value.replace(/\D/g, "").slice(0, 7))}
+                  />
+                  {offerAmount && offerAmount !== listPrice ? (
+                    <em className={offerError ? "bad" : offerAmount < listPrice ? "down" : "up"}>
+                      {offerAmount < listPrice ? "−" : "+"}
+                      {Math.round((Math.abs(listPrice - offerAmount) / listPrice) * 100)}% vs list
+                    </em>
+                  ) : null}
+                </div>
+                <div className="ob-offer-quick" role="group" aria-label="Quick offer">
+                  {OFFER_STEPS.map((pct) => {
+                    const value = Math.round((listPrice * (100 - pct)) / 100);
+                    return (
+                      <button key={pct} type="button" className={offerAmount === value ? "on" : ""} onClick={() => setOffer(String(value))}>
+                        {pct ? `−${pct}%` : "List price"}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className={`ob-offer-hint ${offerError ? "error" : ""}`}>
+                  {offerError ? `${offerError} — half the listed price` : `Listed at ${formatInr(listPrice)} · minimum ${formatInr(minOffer)}`}
+                </p>
+              </div>
+            )}
+          </section>,
         )}
 
         {similar.length > 0 && (
@@ -462,53 +525,57 @@ export function BookingSheet({
           </div>
         )}
 
-        <div className="ob-breakdown">
-          <div className="ob-line">
-            <span>Creator fee{offerOn ? " (your offer)" : ""}</span>
-            <b>{formatInr(fee)}</b>
+        <div className="bk2-pay">
+          <div className="bk2-pay-head">
+            <span>You pay in {remote ? "2" : "3"} parts</span>
+            <b>{formatInr(total)}</b>
           </div>
-          <div className="ob-line">
-            <span>
-              Platform fee ({Math.round(feeRate * 100)}%)
-              {fresh && fresh.completedTogether > 0 ? " · repeat discount" : ""}
-            </span>
-            <b>{formatInr(total - fee)}</b>
-          </div>
-          <div className="ob-line strong">
-            <span>Pay now · 20% token</span>
-            <b>{formatInr(token)}</b>
-          </div>
-          {remote ? (
-            <div className="ob-line">
-              <span>Balance after you approve the content</span>
-              <b>{formatInr(total - token)}</b>
-            </div>
-          ) : (
-            <>
-              <div className="ob-line">
-                <span>When the shoot ends · 40%</span>
-                <b>{formatInr(shootPart)}</b>
-              </div>
-              <div className="ob-line">
-                <span>After you approve the content · 40%</span>
-                <b>{formatInr(total - token - shootPart)}</b>
-              </div>
-            </>
-          )}
+          <ol className="bk2-parts">
+            <li className="now">
+              <i>1</i>
+              <span>
+                Now · 20% token<small>Held by Orbitly, refunded if {firstName} declines</small>
+              </span>
+              <b>{formatInr(token)}</b>
+            </li>
+            {remote ? (
+              <li>
+                <i>2</i>
+                <span>After you approve the content</span>
+                <b>{formatInr(total - token)}</b>
+              </li>
+            ) : (
+              <>
+                <li>
+                  <i>2</i>
+                  <span>When the shoot ends · 40%</span>
+                  <b>{formatInr(shootPart)}</b>
+                </li>
+                <li>
+                  <i>3</i>
+                  <span>After you approve the content · 40%</span>
+                  <b>{formatInr(total - token - shootPart)}</b>
+                </li>
+              </>
+            )}
+          </ol>
+          <p className="bk2-fee">
+            Creator fee {formatInr(fee)}
+            {offerOn ? " (your offer)" : ""} + platform fee {formatInr(total - fee)} ({Math.round(feeRate * 100)}%
+            {fresh && fresh.completedTogether > 0 ? " · repeat discount" : ""})
+          </p>
         </div>
         {error ? <p className="booking-error">{error}</p> : null}
-        <button
-          className="apply-button"
-          type="button"
-          disabled={submitting || Boolean(blocker)}
-          onClick={() => setPaying(true)}
-        >
-          {submitting ? "Sending…" : blocker || `Reserve · pay ${formatInr(token)}`}{" "}
-          {!submitting && !blocker && <Icon name="arrow" size={16} />}
-        </button>
-        <p className="booking-note">
-          <Icon name="shield" size={13} /> Token held by Orbitly · full refund if {firstName} declines or doesn't reply
-        </p>
+
+        <div className="bk2-bar">
+          <div className="bk2-bar-sum">
+            <small>Pay now</small>
+            <strong>{formatInr(token)}</strong>
+          </div>
+          <button type="button" className="bk2-cta" disabled={submitting || Boolean(blocker)} onClick={() => setPaying(true)}>
+            {submitting ? "Sending…" : blocker || "Reserve"} {!submitting && !blocker && <Icon name="arrow" size={16} />}
+          </button>
+        </div>
       </div>
       {spotOpen && (
         <PreciseLocationSheet

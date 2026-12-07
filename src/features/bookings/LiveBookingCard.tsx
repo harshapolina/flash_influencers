@@ -37,7 +37,6 @@ function ongoing(list: Booking[]) {
 function nextStep(b: Booking, role: Role) {
   const peer = role === "brand" ? (b.creatorName || "The creator").split(" ")[0] : b.brandName || "The brand";
   const j = b.journey;
-  const codes = b.handshake ? (b.handshake.iEntered ? 1 : 0) + (b.handshake.theyEntered ? 1 : 0) : 0;
   if (b.closeRequest)
     return b.closeRequest.by === role
       ? { icon: "clock" as const, text: `You asked to close · waiting for ${peer}`, tone: "" }
@@ -60,7 +59,7 @@ function nextStep(b: Booking, role: Role) {
     }
     case "accepted":
       if (j?.arrivedAt)
-        return { icon: "check" as const, text: `${role === "brand" ? `${peer} has arrived` : "You've arrived"} · swap start codes${codes ? ` (${codes}/2)` : ""}`, tone: "go" };
+        return { icon: "check" as const, text: role === "brand" ? `${peer} has arrived · read them your start code` : `You've arrived · type ${peer}'s start code`, tone: "go" };
       if (j?.startedAt)
         return {
           icon: "pin" as const,
@@ -68,8 +67,8 @@ function nextStep(b: Booking, role: Role) {
           tone: "go",
         };
       return role === "creator"
-        ? { icon: "pin" as const, text: `Start your trip, then swap start codes with ${peer}`, tone: "" }
-        : { icon: "check" as const, text: `${peer} accepted · swap start codes when you meet`, tone: "" };
+        ? { icon: "pin" as const, text: `Start your trip, then type ${peer}'s start code there`, tone: "" }
+        : { icon: "check" as const, text: `${peer} accepted · read them your start code when you meet`, tone: "" };
     case "in_progress":
       if (b.shotAt) {
         const due = dueText(b.contentDueAt);
@@ -83,8 +82,8 @@ function nextStep(b: Booking, role: Role) {
       }
       if (b.wrappedAt || b.handshake?.wrapAt)
         return role === "brand"
-          ? { icon: "check" as const, text: `${peer} finished the shoot · confirm it`, tone: "warn" }
-          : { icon: "clock" as const, text: `Shoot done · waiting for ${peer} to confirm`, tone: "" };
+          ? { icon: "check" as const, text: `${peer} finished the shoot · read them your end code`, tone: "warn" }
+          : { icon: "clock" as const, text: `Shoot done · type ${peer}'s end code`, tone: "warn" };
       return { icon: "camera" as const, text: role === "creator" ? "Shoot running · tap Shoot done when you wrap up" : `Shoot running · ${peer} taps Shoot done when finished`, tone: "go" };
     case "delivered":
       return role === "brand"
@@ -210,7 +209,7 @@ export function LiveBookingCard({ role, creators = [] }: { role: Role; creators?
                       : b.status === "delivered" && role === "brand"
                         ? "Review content"
                         : b.status === "accepted"
-                          ? "Open shoot codes"
+                          ? role === "brand" ? "Show start code" : "Enter start code"
                           : b.status === "in_progress" && !b.shotAt
                             ? "Open shoot"
                             : "Open booking"}

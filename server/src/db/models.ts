@@ -225,6 +225,7 @@ const BookingSchema = new Schema(
     journey: { type: Schema.Types.Mixed, default: undefined },
     balanceMode: String,
     contentPlan: String,
+    durationMins: Number,
     shotAt: String,
     wrappedAt: String,
     contentDueAt: String,

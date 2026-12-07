@@ -216,7 +216,7 @@ function BookingCard({
         <div className="hb-otp">
           <div className="hb-otp-row">
             <p className="hb-otp-hint">
-              On the shoot day you and {counterpart} swap shoot codes to start. Open the booking to see yours.
+              On the shoot day the brand reads a start code and the creator types it in. Open the booking when you meet.
             </p>
             <button type="button" className="hb-btn primary" onClick={() => setSheetOpen(true)}>
               <Icon name="shield" size={15} />
@@ -230,7 +230,7 @@ function BookingCard({
         <div className="hb-live">
           <span className="hb-live-dot" aria-hidden="true" />
           {role === "brand"
-            ? `${counterpart} is shooting. You'll confirm in the booking when they tap Shoot done.`
+            ? `${counterpart} is shooting. When they tap Shoot done, read them your end code.`
             : `Shoot in progress for ${counterpart}. Tap Shoot done in the booking when you wrap up.`}
         </div>
       )}

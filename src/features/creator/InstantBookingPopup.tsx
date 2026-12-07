@@ -7,6 +7,7 @@ import { Icon } from "../../lib/icons";
 import { toIstIsoDate } from "../../lib/istDate";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
+import { BookingBrief } from "../bookings/BookingBrief";
 import { CloseBookingPanel } from "../bookings/CloseBookingPanel";
 import { ShootPanel, ShootSpot } from "../bookings/ShootPanel";
 import { TripPanel } from "../bookings/TripPanel";
@@ -39,7 +40,7 @@ const seenLive = new Set<string>();
  * Creator-side booking popup.
  *  1. A brand books you → request with the payout, date and area (the exact spot stays hidden).
  *  2. You accept → the same popup shows the brand's location, the shoot codes and chat.
- *  3. Start codes swapped → shoot runs; Shoot done → the brand confirms → content → you're paid.
+ *  3. You type the brand's start code → shoot runs; Shoot done → you type their end code → content → you're paid.
  */
 
 /** Matches MAX_CREATOR_COUNTERS on the server. */
@@ -205,7 +206,6 @@ export function InstantBookingPopup({
 
   const brand = booking.brandName || "A brand";
   const payout = booking.money?.payout ?? booking.creatorFee ?? booking.price;
-  const whenValue = [booking.date, booking.time].filter(Boolean).join(" · ");
   const pending = booking.status === "pending";
   const done = booking.status === "completed";
   const started = booking.status === "in_progress";
@@ -303,24 +303,7 @@ export function InstantBookingPopup({
                 Nothing changes for them unless they agree.
               </p>
             ) : null}
-            <dl className="ibp-facts">
-              <div className="ibp-fact">
-                <dt>Deliverable</dt>
-                <dd>{booking.deliverable || "—"}</dd>
-              </div>
-              {whenValue ? (
-                <div className="ibp-fact">
-                  <dt>When</dt>
-                  <dd>{whenValue}</dd>
-                </div>
-              ) : null}
-              {booking.brief ? (
-                <div className="ibp-fact ibp-fact-brief">
-                  <dt>Brief</dt>
-                  <dd>{booking.brief}</dd>
-                </div>
-              ) : null}
-            </dl>
+            <BookingBrief booking={booking} />
             <ShootSpot booking={booking} role="creator" />
             {error ? <p className="booking-error ibp-error">{error}</p> : null}
             {counterOpen && !myCounter ? (
@@ -445,7 +428,7 @@ export function InstantBookingPopup({
                       : "Now deliver the content."
                 : started
                   ? shootDone
-                    ? `Waiting for ${brand} to confirm.`
+                    ? `Ask ${brand} for the end code.`
                     : `Shooting with ${brand}.`
                   : `You're booked with ${brand}.`}
             </h2>
@@ -460,11 +443,20 @@ export function InstantBookingPopup({
                     : `${formatInr(booking.money?.tokenRelease ?? 0)} released to you. Send the content to get the rest.`
                 : started
                   ? shootDone
-                    ? `${formatInr(booking.money?.tokenRelease ?? 0)} is released to you as soon as they confirm.`
+                    ? `Type it below — ${formatInr(booking.money?.tokenRelease ?? 0)} is released to you as soon as it matches.`
                     : "You're live. Take your time to get the shots right."
                   : `Price agreed at ${formatInr(booking.creatorFee ?? payout)}. Head to the brand's location; questions go in chat.`}
             </p>
             {progress}
+            {!done && (
+              <details className="bbrief-more">
+                <summary>
+                  <Icon name="sparkles" size={13} /> What {brand} needs
+                  <Icon name="chevron" size={13} />
+                </summary>
+                <BookingBrief booking={booking} compact />
+              </details>
+            )}
 
             <div className="ibp-live">
             {booking.status === "accepted" && <ShootSpot booking={booking} role="creator" />}
