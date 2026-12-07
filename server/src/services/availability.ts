@@ -198,20 +198,6 @@ export function validateAgainstAvailability(
   }
 }
 
-/** Demo sync: mark a realistic mix of busy weekdays from Google Calendar. */
-export function buildGoogleBusyDates(reference = new Date(), seed = 1) {
-  const dates: string[] = [];
-  const start = startOfDay(reference);
-  for (let offset = 0; offset < 45; offset += 1) {
-    const day = new Date(start);
-    day.setDate(start.getDate() + offset);
-    const wd = weekdayNumber(day);
-    if (wd > 5) continue;
-    const hash = (day.getDate() * 17 + seed * 13 + offset) % 7;
-    if (hash === 0 || hash === 3) dates.push(toIsoDate(day));
-  }
-  return dates;
-}
 
 export function buildMonthAgenda(
   month: Date,

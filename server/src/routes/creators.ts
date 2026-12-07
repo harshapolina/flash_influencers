@@ -4,7 +4,6 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { store } from "../db/store.js";
 import {
-  buildGoogleBusyDates,
   buildMonthAgenda,
   isCreatorFreeOnDate,
   parseIsoDate,
@@ -469,7 +468,8 @@ creatorsRouter.patch("/me/availability", requireAuth, async (req: AuthedRequest,
         email: req.user!.email,
         connectedAt: new Date().toISOString(),
         lastSyncedAt: new Date().toISOString(),
-        busyDates: buildGoogleBusyDates(new Date(), existing.id),
+        // No real Google sync yet, so nothing is marked busy from the calendar.
+        busyDates: [],
       };
     } else if (body.googleCalendarAction === "disconnect") {
       googleCalendar = undefined;
@@ -480,7 +480,7 @@ creatorsRouter.patch("/me/availability", requireAuth, async (req: AuthedRequest,
       googleCalendar = {
         ...googleCalendar,
         lastSyncedAt: new Date().toISOString(),
-        busyDates: buildGoogleBusyDates(new Date(), existing.id + Math.floor(Date.now() / 60000)),
+        busyDates: [],
       };
     }
 
