@@ -17,7 +17,7 @@ async function pair() {
         priceValue: 10000,
         price: "₹10K",
         available: true,
-        availability: { workingDays: [0, 1, 2, 3, 4, 5, 6], startTime: "09:00", endTime: "20:00", leadTime: "1 day", sameDay: true, dayOverrides: {}, personalBlocks: [] },
+        availability: { workingDays: [1, 2, 3, 4, 5, 6, 7] /* Monday = 1 … Sunday = 7 */, startTime: "09:00", endTime: "20:00", leadTime: "1 day", sameDay: true, dayOverrides: {}, personalBlocks: [] },
       },
     },
     { new: true },
