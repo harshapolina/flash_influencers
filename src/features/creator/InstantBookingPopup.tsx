@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useSheetDrag } from "../../lib/useSheetDrag";
 import { createPortal } from "react-dom";
 import { formatInr } from "../../data";
 import { api } from "../../lib/api";
@@ -55,6 +56,8 @@ export function InstantBookingPopup({
   const { updateBookingStatus, refreshBookings } = useAppStore();
   const [booking, setBooking] = useState<Booking | null>(null);
   useOrbitOverlay(Boolean(booking));
+  const closeLatest = useRef<() => void>(() => {});
+  const drag = useSheetDrag<HTMLElement>(() => closeLatest.current());
   const [busy, setBusy] = useState<"" | "accept" | "decline" | "chat" | "counter" | "withdraw">("");
   const [counterOpen, setCounterOpen] = useState(false);
   const [counterAmount, setCounterAmount] = useState("");
@@ -132,6 +135,7 @@ export function InstantBookingPopup({
     setBooking(null);
     setError("");
   };
+  closeLatest.current = close;
 
   const respond = async (status: "accepted" | "rejected") => {
     setBusy(status === "accepted" ? "accept" : "decline");
@@ -255,7 +259,16 @@ export function InstantBookingPopup({
 
   return createPortal(
     <div className="request-status-layer" role="dialog" aria-label={pending ? "Booking request" : "Shoot day"}>
-      <section className={`request-status-popup instant-booking-popup${pending ? "" : " accepted"}`}>
+      <section
+        ref={drag.ref}
+        className={`request-status-popup instant-booking-popup${pending ? "" : " accepted"}${drag.expanded ? " rsp-full" : ""}`}
+      >
+        <button
+          type="button"
+          className="rsp-grabber"
+          aria-label={drag.expanded ? "Shrink" : "Expand to full screen"}
+          onClick={() => drag.setExpanded((v) => !v)}
+        />
         <button className="request-popup-close" type="button" aria-label="Dismiss" onClick={close}>
           <Icon name="close" size={16} />
         </button>

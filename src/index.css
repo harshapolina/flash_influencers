@@ -36693,3 +36693,72 @@ html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand
 html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .section-title > button {
   color: #a8721a;
 }
+
+/* Booking status pop-up (brand + creator): a proper bottom sheet. A clear gap at the top so the
+   rounded edges always show, an even blur behind it, a drag handle, and swipe up → full screen.
+   The gap is fixed: the WebView already sits below the status bar, but still reports it as a safe area. */
+.request-status-layer {
+  align-items: flex-end;
+  padding-top: 26px;
+  background: rgba(12, 17, 14, 0.5);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-sizing: border-box;
+}
+.request-status-layer:has(> .rsp-full) {
+  padding-top: 0;
+}
+.request-status-layer > .request-status-popup {
+  max-height: calc(100dvh - 26px);
+  border-radius: 28px 28px 0 0;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  box-shadow: 0 -18px 50px rgba(10, 16, 12, 0.28);
+  transition:
+    height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    max-height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-radius 0.32s ease,
+    padding-top 0.32s ease,
+    translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.request-status-layer > .request-status-popup::-webkit-scrollbar {
+  display: none;
+}
+.request-status-layer > .request-status-popup.rsp-full {
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding-top: 26px;
+}
+.request-status-popup.rsp-full .request-popup-close {
+  top: 16px;
+}
+.rsp-grabber {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 50%;
+  width: 132px;
+  height: 26px;
+  margin-left: -66px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.rsp-grabber::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  border-radius: 3px;
+  background: #c6cbc3;
+  transition: background 0.2s ease;
+}
+.rsp-grabber:active::before {
+  background: #9aa196;
+}

@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { onBookingChanged } from "../../lib/bookingEvents";
 import { Icon } from "../../lib/icons";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
+import { useSheetDrag } from "../../lib/useSheetDrag";
 import { useAppStore } from "../../store/AppStore";
 import { CloseBookingPanel } from "../bookings/CloseBookingPanel";
 import { ShootPanel } from "../bookings/ShootPanel";
@@ -35,6 +36,7 @@ export function BrandInstantStatusPopup({
   onOpenChat: (threadId: string) => void;
 }) {
   useOrbitOverlay();
+  const drag = useSheetDrag<HTMLElement>(onClose);
   const { state } = useAppStore();
   const [bookingId, setBookingId] = useState(initialBookingId);
   const [booking, setBooking] = useState<Booking | null>(null);
@@ -279,7 +281,13 @@ export function BrandInstantStatusPopup({
 
   const sheet = (
     <div className="request-status-layer" role="dialog" aria-label="Booking status">
-      <section className={`request-status-popup ${accepted ? "accepted" : ""}`}>
+      <section ref={drag.ref} className={`request-status-popup ${accepted ? "accepted" : ""}${drag.expanded ? " rsp-full" : ""}`}>
+        <button
+          type="button"
+          className="rsp-grabber"
+          aria-label={drag.expanded ? "Shrink" : "Expand to full screen"}
+          onClick={() => drag.setExpanded((v) => !v)}
+        />
         <button className="request-popup-close" type="button" aria-label="Dismiss" onClick={onClose}>
           <Icon name="close" size={15} />
         </button>
