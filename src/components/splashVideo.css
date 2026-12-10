@@ -18,6 +18,12 @@
   height: 100%;
   object-fit: cover;
   pointer-events: none;
+  /* Hidden until the first frame plays, so no player controls or placeholder ever flash. */
+  opacity: 0;
+}
+
+.splash-video video.started {
+  opacity: 1;
 }
 
 /* Wide screens (desktop web): show the whole portrait video instead of a cropped strip. */

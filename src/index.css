@@ -36610,3 +36610,86 @@ html[data-theme="dark"] .match-schedule-days button.best {
   font-variant-numeric: tabular-nums;
 }
 .price-row-input input::placeholder { color: #b3bbb7; font-weight: 700; }
+
+/* Brand home only: warm golden theme (the creator home stays blue). Light mode only; other screens keep their colours. */
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) {
+  background: linear-gradient(180deg, #fbf3e2 0, #fdfaf4 420px, #fdfcf9 100%);
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen)::before,
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-sticky {
+  background:
+    radial-gradient(circle at 86% 10%, #f8e2ad 0, transparent 46%),
+    linear-gradient(165deg, #cf952f 0%, #dca947 48%, #e9c375 100%);
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-sticky {
+  box-shadow: 0 10px 26px #a8721a2e;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-top header small,
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-top header strong span {
+  color: #fff6e3;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-avatar {
+  box-shadow: 0 6px 18px #8f5e1242;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-bell {
+  background: #ffffff2e;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-bell i {
+  border-color: #d6a03c;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-search {
+  box-shadow: 0 10px 24px #a8721a1f;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-search button {
+  background: #fbefd2;
+  color: #a8721a;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-banner {
+  border-color: #fbf3e2;
+  background:
+    radial-gradient(circle at 84% 16%, #f6dc9f6e 0, transparent 31%),
+    radial-gradient(circle at 74% 95%, #fbefd6 0, transparent 36%), #fff;
+  box-shadow: 0 14px 32px #a8721a1c;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-banner::before,
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-banner::after {
+  border-color: #dca9472e;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-banner-copy > span,
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .creator-market-banner .brand-market-banner-copy p b {
+  color: #a8721a;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-online-status {
+  border-color: #efe2c3;
+  background: #fcf7ea;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-online-status i {
+  background: #d6a03c;
+  box-shadow: 0 0 0 4px #d6a03c26;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-mode-actions .instant-avail-btn {
+  border-color: #efe2c3;
+  background: #fcf7ea;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-mode-actions .instant-avail-btn .instant-water::before {
+  background: linear-gradient(180deg, #fdebc0 0%, #e6b553 42%, #cf952f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -18px 28px rgba(130, 84, 12, 0.22);
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-mode-actions .instant-avail-btn .instant-water > i {
+  background: #fdebc0;
+  box-shadow: 0 6px 16px rgba(207, 149, 47, 0.3);
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-mode-actions > button:not(.instant-avail-btn) {
+  border-color: #efe2c3;
+  background: #fcf7ea;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .brand-market-mode-actions > button.active:not(.instant-avail-btn) {
+  border-color: #dca947;
+  background: #dca947;
+  color: #2b1d05;
+}
+html:not([data-theme="dark"]) .brand-home-enter:not(.creator-home-screen) .section-title > button {
+  color: #a8721a;
+}
