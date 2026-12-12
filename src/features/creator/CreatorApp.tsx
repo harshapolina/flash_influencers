@@ -5,6 +5,7 @@ import { useShareLiveLocation } from "./useShareLiveLocation";
 import type { CreatorTab } from "../../types";
 import { useChat } from "../chat/ChatProvider";
 import { useBackHandler } from "../../lib/backButton";
+import { applyDocumentTheme, loadPreferences } from "../../lib/preferences";
 import { CreatorOpportunitiesScreen } from "./CreatorOpportunities";
 import { CreatorWorkScreen } from "./CreatorWork";
 import { CreatorEarningsScreen } from "./CreatorEarnings";
@@ -22,7 +23,7 @@ import {
 } from "./screens";
 
 type Overlay =
-  | { kind: "notifications" }
+  | { kind: "notifications"; from?: "profile" }
   | { kind: "inbox" }
   | { kind: "profile-main" }
   | { kind: "profile-page"; page: CreatorProfilePageId; from?: "profile" | "home" }
@@ -38,8 +39,13 @@ export function CreatorApp() {
   // Lets portalled sheets pick up this side's theme.
   useEffect(() => {
     document.documentElement.dataset.role = "creator";
+    const prefs = loadPreferences();
+    applyDocumentTheme(prefs.theme, prefs.reduceMotion);
     return () => {
       delete document.documentElement.dataset.role;
+      // Leaving the creator side: put the saved theme back for whatever renders next.
+      const next = loadPreferences();
+      applyDocumentTheme(next.theme, next.reduceMotion);
     };
   }, []);
 
@@ -61,7 +67,13 @@ export function CreatorApp() {
 
   // Android back: a profile sub-page returns to where it came from; other screens close; other tabs go Home.
   useBackHandler(
-    () => setOverlay(overlay?.kind === "profile-page" && overlay.from !== "home" ? { kind: "profile-main" } : null),
+    () =>
+      setOverlay(
+        (overlay?.kind === "profile-page" && overlay.from !== "home") ||
+          (overlay?.kind === "notifications" && overlay.from === "profile")
+          ? { kind: "profile-main" }
+          : null,
+      ),
     Boolean(overlay),
   );
   useBackHandler(() => setTab("Home"), tab !== "Home", { root: true });
@@ -77,7 +89,7 @@ export function CreatorApp() {
       <div className="stage">
         <div className="mobile-app creator-app">
           <CreatorNotifications
-            onBack={() => setOverlay(null)}
+            onBack={() => setOverlay(overlay.from === "profile" ? { kind: "profile-main" } : null)}
             onOpenThread={(threadId) => openThread(threadId)}
             onOpenWork={() => {
               setOverlay(null);
@@ -112,7 +124,7 @@ export function CreatorApp() {
         <div className="mobile-app creator-app">
           <CreatorAppProfile
             onBack={() => setOverlay(null)}
-            onNotifications={() => setOverlay({ kind: "notifications" })}
+            onNotifications={() => setOverlay({ kind: "notifications", from: "profile" })}
             onOpenPage={(page) => setOverlay({ kind: "profile-page", page, from: "profile" })}
           />
         </div>
@@ -137,6 +149,7 @@ export function CreatorApp() {
               setOverlay(null);
               setTab("Work");
             }}
+            onOpenPage={(page) => setOverlay({ kind: "profile-page", page, from: overlay.from })}
           />
         </div>
       </div>

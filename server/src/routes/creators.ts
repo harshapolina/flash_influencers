@@ -11,11 +11,14 @@ import {
   toIsoDate,
 } from "../services/availability.js";
 import { optionalAuth, requireAuth, type AuthedRequest } from "../middleware/auth.js";
-import { fail, ok } from "../utils/http.js";
+import { fail, ok, publicUser } from "../utils/http.js";
 import { scoreCreators, loadCreatorUsers, withLiveSocial, passesPreferences } from "../services/matching.js";
 import type { CreatorProfile } from "../db/types.js";
 import { can, requireCapability, restrictionMessage } from "../services/accessPolicy.js";
 import { creatorEligible, filterEligibleCreators } from "../services/eligibility.js";
+import { readAvatar } from "../services/avatars.js";
+import { trackRecordFor } from "../services/trackRecord.js";
+import { priceLabel } from "../utils/price.js";
 
 export const creatorsRouter = Router();
 
@@ -302,7 +305,7 @@ creatorsRouter.patch("/me/pricing", requireAuth, async (req: AuthedRequest, res)
     const unset: string[] = [];
     if (body.priceValue != null) {
       set.priceValue = body.priceValue;
-      set.price = body.priceValue >= 1000 ? `₹${Math.round(body.priceValue / 1000)}K` : `₹${body.priceValue}`;
+      set.price = priceLabel(body.priceValue);
     }
     for (const key of ["storyPrice", "ugcPrice"] as const) {
       if (body[key] === null) unset.push(key);
@@ -326,6 +329,60 @@ creatorsRouter.patch("/me/pricing", requireAuth, async (req: AuthedRequest, res)
       }
     }
     return ok(res, { creator: updated });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Edit profile: display name, handle, city and portfolio link. Saved on the account (what the
+ * creator's own screens read) and on the creator card brands search. */
+creatorsRouter.patch("/me/profile", requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const parsed = z
+      .object({
+        name: z.string().trim().min(2, "Name needs at least 2 letters").max(60).optional(),
+        handle: z
+          .string()
+          .trim()
+          .max(31)
+          .regex(/^@?[a-zA-Z0-9._]{2,30}$/, "Handles use letters, numbers, dots and underscores")
+          .optional(),
+        city: z.string().trim().min(2, "City needs at least 2 letters").max(60).optional(),
+        portfolio: z.union([z.literal(""), z.string().trim().url("Portfolio must be a full link (https://…)").max(300)]).optional(),
+      })
+      .safeParse(req.body);
+    // Send the first readable reason (e.g. "Handles use letters…"), not a generic "Validation failed".
+    if (!parsed.success) return fail(res, new Error(parsed.error.issues[0]?.message || "Check your details"), 400);
+    const body = parsed.data;
+    if (body.portfolio && !/^https?:\/\//i.test(body.portfolio)) {
+      return fail(res, new Error("Portfolio must start with http:// or https://"), 400);
+    }
+    const user = await store.findUserById(req.user!.id);
+    const creator = await store.findCreatorByUserId(req.user!.id);
+    if (!user || !creator) return fail(res, new Error("Creator profile not found"), 404);
+
+    const handle = body.handle ? `@${body.handle.replace(/^@/, "")}` : undefined;
+    const fields = { ...((user.profile?.fields as Record<string, string>) || {}) };
+    if (body.name) fields["Personal Information:DISPLAY NAME"] = body.name;
+    if (handle) fields["Personal Information:CREATOR USERNAME"] = handle;
+    if (body.city) fields["Location Details:LOCATION"] = body.city;
+    if (body.portfolio !== undefined) {
+      if (body.portfolio) fields["Content Portfolio:LINK"] = body.portfolio;
+      else delete fields["Content Portfolio:LINK"];
+    }
+    const fresh = await store.updateUser(user.id, {
+      ...(body.name ? { name: body.name } : {}),
+      profile: { ...user.profile, fields },
+      updatedAt: new Date().toISOString(),
+    });
+
+    const set: Partial<CreatorProfile> = {};
+    if (body.name) set.name = body.name;
+    if (handle) set.handle = handle;
+    if (body.city) set.city = body.city;
+    const updated = Object.keys(set).length ? await store.updateCreatorPricing(creator.id, set) : creator;
+    return ok(res, { creator: updated, user: publicUser(fresh!) });
   } catch (error) {
     return fail(res, error);
   }
@@ -558,6 +615,30 @@ creatorsRouter.patch("/me/availability", requireAuth, async (req: AuthedRequest,
     return ok(res, { creator });
   } catch (error) {
     return fail(res, error);
+  }
+});
+
+// Track record (shoots done, brands worked with, past promotions) from real bookings.
+creatorsRouter.get("/:id/track-record", optionalAuth, async (req: AuthedRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return fail(res, new Error("Invalid creator"), 400);
+    return ok(res, { trackRecord: await trackRecordFor(id) });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+// Public profile photos (see services/avatars.ts). Declared before "/:id" so it isn't taken as an id.
+creatorsRouter.get("/avatar/:file", async (req, res) => {
+  try {
+    const { buf, type } = await readAvatar(String(req.params.file));
+    res.setHeader("Content-Type", type);
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(buf);
+  } catch {
+    res.status(404).end();
   }
 });
 

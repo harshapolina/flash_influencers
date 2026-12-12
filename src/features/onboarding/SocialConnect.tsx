@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type SocialAccount } from "../../lib/api";
+import { api, type ApiUser, type SocialAccount } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import type { IconName } from "../../types";
 
@@ -15,7 +15,8 @@ function formatCount(value?: number) {
   return String(value);
 }
 
-export function SocialConnect() {
+/** onUser fires with the fresh user after any connect / disconnect, so a host screen can update. */
+export function SocialConnect({ onUser }: { onUser?: (user: ApiUser) => void } = {}) {
   const [accounts, setAccounts] = useState<Record<string, SocialAccount>>({});
   const [open, setOpen] = useState<"instagram" | "youtube" | null>(null);
   const [handle, setHandle] = useState("");
@@ -26,6 +27,7 @@ export function SocialConnect() {
     api
       .me()
       .then(({ user }) => {
+        onUser?.(user);
         const social = user.profile?.social;
         setAccounts(social && typeof social === "object" ? (social as Record<string, SocialAccount>) : {});
       })
@@ -85,6 +87,7 @@ export function SocialConnect() {
       const { account, user } = await api.connectSocial({ platform: open, handle: handle.trim() });
       const social = (user.profile?.social || { [account.platform]: account }) as Record<string, SocialAccount>;
       setAccounts(social);
+      onUser?.(user);
       setOpen(null);
       setHandle("");
     } catch (err) {
@@ -100,6 +103,7 @@ export function SocialConnect() {
     try {
       const { user } = await api.disconnectSocial(platform);
       setAccounts((user.profile?.social || {}) as Record<string, SocialAccount>);
+      onUser?.(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not disconnect");
     } finally {

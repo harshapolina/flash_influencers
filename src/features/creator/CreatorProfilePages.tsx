@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, type SocialAccount } from "../../lib/api";
 import { Icon } from "../../lib/icons";
-import type { ThemePreference } from "../../lib/preferences";
+import { CREATOR_DARK_READY, type ThemePreference } from "../../lib/preferences";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { Creator } from "../../types";
 import { CreatorAvailabilityStudio } from "./CreatorAvailabilityStudio";
+import { SocialConnect } from "../onboarding/SocialConnect";
 import "../bookings/bookings.css";
+import "./creatorPreview.css";
 
 export type CreatorProfilePageId =
   | "Public profile"
@@ -42,13 +44,15 @@ export function CreatorProfilePage({
   onBack,
   onOpenEarnings,
   onOpenWork,
+  onOpenPage,
 }: {
   page: CreatorProfilePageId;
   onBack: () => void;
   onOpenEarnings?: () => void;
   onOpenWork?: () => void;
+  onOpenPage?: (page: CreatorProfilePageId) => void;
 }) {
-  const { state, resetSession, setTheme, setReduceMotion, setLocalePrefs, setTwoStepVerification } =
+  const { state, setUser, resetSession, setTheme, setReduceMotion, setLocalePrefs, setTwoStepVerification } =
     useAppStore();
   const fields = (state.user?.profile?.fields || {}) as Record<string, string>;
   const answers = (state.user?.profile?.answers || {}) as Record<string, string[]>;
@@ -65,6 +69,11 @@ export function CreatorProfilePage({
   const [creatorProfile, setCreatorProfile] = useState<Creator | null>(null);
   const [appsBusy, setAppsBusy] = useState(false);
   const accounts = socialAccounts(state.user?.profile);
+  const [publicCard, setPublicCard] = useState<Creator | null>(null);
+  useEffect(() => {
+    if (page !== "Public profile") return;
+    api.myCreatorProfile().then((r) => setPublicCard(r.creator)).catch(() => {});
+  }, [page]);
   useEffect(() => {
     if (page !== "Connected apps") return;
     api
@@ -77,11 +86,14 @@ export function CreatorProfilePage({
   const handle =
     accounts[0]?.handle ||
     fields["Personal Information:CREATOR USERNAME"] ||
+    publicCard?.handle ||
     state.user?.email ||
     "";
   const city = fields["Location Details:LOCATION"] || "Location not added";
+  // An uploaded photo wins over the social-network picture (same rule as the server).
+  const uploadedAvatar = state.user?.avatarUrl?.startsWith("/api/creators/avatar/") ? state.user.avatarUrl : "";
   const avatar =
-    accounts.find((account) => account.avatar)?.avatar || state.user?.avatarUrl || "";
+    uploadedAvatar || accounts.find((account) => account.avatar)?.avatar || state.user?.avatarUrl || "";
   const price = fields["Pricing Preferences:AMOUNT"];
   const portfolio = fields["Content Portfolio:LINK"];
   const tags = Array.from(
@@ -103,46 +115,61 @@ export function CreatorProfilePage({
       </header>
 
       {page === "Public profile" && (
-        <section className="creator-page-card profile-public-card">
-          <div className="creator-profile-image">
+        <section className="pp-card" aria-label="Your public profile">
+          <div className="pp-banner">
+            {publicCard?.coverImages?.[0] ? (
+              <img src={publicCard.coverImages[0]} alt="" />
+            ) : (
+              <span className="pp-banner-empty">Add a cover photo from Profile</span>
+            )}
+          </div>
+          <div className="pp-avatar">
             {avatar ? <img src={avatar} alt={name} /> : <Icon name="user" size={28} />}
             {state.user?.emailVerified && (
-              <span>
+              <span aria-label="Verified">
                 <Icon name="check" size={10} />
               </span>
             )}
           </div>
-          <h2>{name}</h2>
-          <p>
-            {handle}
-            <i>·</i>
-            {city}
-          </p>
-          <div className="creator-profile-tags">
-            {(tags.length ? tags : ["Creator"]).map((tag) => (
-              <span key={tag}>{tag}</span>
-            ))}
+          <div className="pp-body">
+            <h2>{name}</h2>
+            <p>{[handle, city].filter(Boolean).join(" · ")}</p>
+            <div className="pp-tags">
+              {(tags.length ? tags : ["Creator"]).map((tag) => (
+                <span key={tag}>{tag}</span>
+              ))}
+            </div>
+            <div className="pp-stats">
+              <div>
+                <strong>{formatCount(accounts.reduce((sum, a) => sum + (a.followers || 0), 0))}</strong>
+                <span>Followers</span>
+              </div>
+              <div>
+                <strong>{accounts.length}</strong>
+                <span>Connected</span>
+              </div>
+              <div>
+                <strong>{price ? `₹${Number(price).toLocaleString("en-IN")}` : "—"}</strong>
+                <span>Starting at</span>
+              </div>
+            </div>
+            <p className="pp-note">This is how brands see you when they open your profile from a brief.</p>
           </div>
-          <div className="creator-profile-stats in-card">
-            <div>
-              <strong>
-                {formatCount(accounts.reduce((sum, a) => sum + (a.followers || 0), 0))}
-              </strong>
-              <span>Followers</span>
-            </div>
-            <div>
-              <strong>{accounts.length}</strong>
-              <span>Connected</span>
-            </div>
-            <div>
-              <strong>{price ? `₹${Number(price).toLocaleString("en-IN")}` : "—"}</strong>
-              <span>Starting at</span>
-            </div>
-          </div>
-          <p className="page-note">
-            This is how brands see you when they open your Orbitly profile from a brief.
-          </p>
         </section>
+      )}
+      {page === "Public profile" && publicCard && (
+        <EditProfileCard
+          initial={{
+            name: fields["Personal Information:DISPLAY NAME"] || state.user?.name || "",
+            handle: fields["Personal Information:CREATOR USERNAME"] || publicCard?.handle || "",
+            city: fields["Location Details:LOCATION"] || "",
+            portfolio: fields["Content Portfolio:LINK"] || "",
+          }}
+          onSaved={(user, creator) => {
+            setUser(user);
+            setPublicCard(creator);
+          }}
+        />
       )}
       {page === "Public profile" && <MatchDetailsCard />}
 
@@ -159,46 +186,22 @@ export function CreatorProfilePage({
           ) : (
             <div className="empty-inline">
               <h3>No portfolio yet</h3>
-              <p>Add a drive, Behance, or site link during onboarding.</p>
+              <p>Add a Drive, Behance or website link so brands can see your work.</p>
             </div>
           )}
+          <EditProfileCard
+            only="portfolio"
+            initial={{ portfolio: portfolio || "" }}
+            onSaved={(user) => setUser(user)}
+          />
         </section>
       )}
 
       {page === "Social accounts" && (
-        <section className="creator-page-card">
+        <section className="creator-page-card creator-social-connect">
           <h2>Connected channels</h2>
-          <p className="page-note">Tap a channel to open it externally and confirm ownership.</p>
-          <div className="creator-profile-menu flat profile-social-list">
-            {accounts.map((account) => (
-              <a key={account.platform} href={account.url} target="_blank" rel="noreferrer">
-                <span>
-                  <Icon
-                    name={account.platform === "youtube" ? "youtube" : "instagram"}
-                    size={17}
-                  />
-                </span>
-                <div className="profile-social-copy">
-                  <strong>{account.name || account.handle || account.platform}</strong>
-                  <small>
-                    {account.platform === "youtube" ? "YouTube" : "Instagram"}
-                    {account.handle ? ` · ${account.handle}` : ""}
-                    {" · "}
-                    {formatCount(account.followers)}{" "}
-                    {(account.followers || 0) === 1 ? "follower" : "followers"}
-                    {account.viewRate ? ` · ${account.viewRate}% views` : ""}
-                  </small>
-                </div>
-                <Icon name="chevron" size={15} />
-              </a>
-            ))}
-            {!accounts.length && (
-              <div className="empty-inline">
-                <h3>No accounts connected</h3>
-                <p>Connect Instagram or YouTube to unlock match scoring.</p>
-              </div>
-            )}
-          </div>
+          <p className="page-note">Connect Instagram or YouTube so brands see your real followers and views.</p>
+          <SocialConnect onUser={(user) => setUser(user)} />
         </section>
       )}
 
@@ -224,7 +227,13 @@ export function CreatorProfilePage({
                 <strong>Social ownership</strong>
                 <small>{accounts.length ? `${accounts.length} connected` : "Not connected"}</small>
               </div>
-              <b>{accounts.length ? "Linked" : "Open"}</b>
+              {accounts.length ? (
+                <b>Linked</b>
+              ) : (
+                <button type="button" className="verify-open" onClick={() => onOpenPage?.("Social accounts")}>
+                  Connect
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -446,6 +455,9 @@ export function CreatorProfilePage({
               <div className="empty-inline">
                 <h3>Social apps</h3>
                 <p>Connect Instagram or YouTube from Social accounts. Calendar sync lives here too.</p>
+                <button type="button" className="verify-open" onClick={() => onOpenPage?.("Social accounts")}>
+                  Open Social accounts
+                </button>
               </div>
             )}
           </div>
@@ -456,19 +468,23 @@ export function CreatorProfilePage({
         <section className="creator-page-card">
           <h2>Display</h2>
           <div className="appearance-options creator-appearance-options">
-            {(["Light", "Dark"] as ThemePreference[]).map((theme) => (
-              <button
-                key={theme}
-                type="button"
-                className={prefs.theme === theme ? "active" : ""}
-                onClick={() => setTheme(theme)}
-              >
-                <strong>{theme}</strong>
-                <small>
-                  {theme === "Light" ? "Orbitly default" : "Dim for night"}
-                </small>
-              </button>
-            ))}
+            {(["Light", "Dark"] as ThemePreference[]).map((theme) => {
+              const soon = theme === "Dark" && !CREATOR_DARK_READY;
+              const active = soon ? false : CREATOR_DARK_READY ? prefs.theme === theme : theme === "Light";
+              return (
+                <button
+                  key={theme}
+                  type="button"
+                  className={`${active ? "active" : ""}${soon ? " soon" : ""}`}
+                  disabled={soon}
+                  aria-disabled={soon}
+                  onClick={() => setTheme(theme)}
+                >
+                  <strong>{theme}</strong>
+                  <small>{theme === "Light" ? "Orbitly default" : soon ? "Coming soon" : "Dim for night"}</small>
+                </button>
+              );
+            })}
           </div>
           <button
             type="button"
@@ -483,7 +499,7 @@ export function CreatorProfilePage({
               <b />
             </i>
           </button>
-          <p className="page-note">Theme applies across Orbitly on this device and is saved locally.</p>
+          <p className="page-note">{CREATOR_DARK_READY ? "Theme applies across Orbitly on this device and is saved locally." : "Dark mode for creators is on its way. Reduce motion is saved on this device."}</p>
         </section>
       )}
 
@@ -813,5 +829,84 @@ function MatchDetailsCard() {
         {busy ? "Saving…" : "Save details"}
       </button>
     </section>
+  );
+}
+
+type ProfileDraft = { name?: string; handle?: string; city?: string; portfolio?: string };
+
+/** Edit profile: name, handle, city and portfolio link, saved to the account and the brand card.
+ * With only="portfolio" it is just the link field (used on the Portfolio page). */
+function EditProfileCard({
+  initial,
+  only,
+  onSaved,
+}: {
+  initial: ProfileDraft;
+  only?: "portfolio";
+  onSaved: (user: import("../../lib/api").ApiUser, creator: Creator) => void;
+}) {
+  const [draft, setDraft] = useState<ProfileDraft>(initial);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const keys: (keyof ProfileDraft)[] = only ? ["portfolio"] : ["name", "handle", "city", "portfolio"];
+  const changed = keys.some((k) => (draft[k] || "").trim() !== (initial[k] || "").trim());
+  const labels: Record<keyof ProfileDraft, { label: string; placeholder: string; type?: string }> = {
+    name: { label: "Display name", placeholder: "Your name" },
+    handle: { label: "Handle", placeholder: "@yourname" },
+    city: { label: "City", placeholder: "Hyderabad, Telangana" },
+    portfolio: { label: "Portfolio link", placeholder: "https://behance.net/you", type: "url" },
+  };
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!changed || busy) return;
+    setBusy(true);
+    setMessage(null);
+    const handle = (draft.handle || "").trim();
+    if (keys.includes("handle") && handle && !/^@?[a-zA-Z0-9._]{2,30}$/.test(handle)) {
+      setBusy(false);
+      setMessage({ tone: "bad", text: "Handles use letters, numbers, dots and underscores (2–30)." });
+      return;
+    }
+    const body: ProfileDraft = {};
+    for (const k of keys) {
+      const value = (draft[k] || "").trim();
+      if (value !== (initial[k] || "").trim()) body[k] = value;
+    }
+    try {
+      const { user, creator } = await api.updateMyProfile(body);
+      onSaved(user, creator);
+      setMessage({ tone: "ok", text: "Saved. Brands see the change right away." });
+    } catch (err) {
+      setMessage({ tone: "bad", text: err instanceof Error ? err.message : "Could not save" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className={`creator-page-card edit-profile-card${only ? " compact" : ""}`} onSubmit={save}>
+      {!only && <h2>Edit profile</h2>}
+      {keys.map((k) => (
+        <label key={k} className="edit-profile-field">
+          <span>{labels[k].label}</span>
+          <input
+            type={labels[k].type || "text"}
+            inputMode={k === "portfolio" ? "url" : undefined}
+            autoComplete="off"
+            placeholder={labels[k].placeholder}
+            value={draft[k] || ""}
+            onChange={(e) => {
+              setMessage(null);
+              setDraft((d) => ({ ...d, [k]: e.target.value }));
+            }}
+          />
+        </label>
+      ))}
+      {message && <p className={`edit-profile-note ${message.tone}`} role="status">{message.text}</p>}
+      <button type="submit" className="edit-profile-save" disabled={!changed || busy}>
+        {busy ? "Saving…" : only ? "Save link" : "Save changes"}
+      </button>
+    </form>
   );
 }

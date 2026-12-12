@@ -6,6 +6,7 @@ import {
   lean,
 } from "../db/models.js";
 import type { Booking, CreatorProfile } from "../db/types.js";
+import { AVATAR_ROUTE } from "./avatars.js";
 
 type SocialAccount = {
   platform: "instagram" | "youtube";
@@ -60,7 +61,10 @@ export function withLiveSocial<T extends CreatorProfile>(creator: T, user?: Crea
   const rates = social.map((account) => account.viewRate || 0).filter(Boolean);
   const viewRate = rates.length ? Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 10) / 10 : 0;
   const views = social.reduce((sum, account) => sum + (account.views || 0), 0);
-  const image = social.find((account) => account.avatar)?.avatar || user?.avatarUrl || creator.image;
+  // A photo the creator uploaded themselves wins over the social-network picture.
+  const uploaded = user?.avatarUrl?.startsWith(AVATAR_ROUTE) ? user.avatarUrl : "";
+  const cover = creator.coverImages?.[0] || "";
+  const image = cover || uploaded || social.find((account) => account.avatar)?.avatar || user?.avatarUrl || creator.image;
   return {
     ...creator,
     image,

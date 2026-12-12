@@ -1,0 +1,164 @@
+/* CreatorDetail: real track record (brands worked with, past promotions) + creator preview mode.
+   Shared by the brand app and the creator's own "How brands see you" preview. */
+.detail-brands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.detail-brands > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 5px;
+  border: 1px solid var(--line, #e5e3dd);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1c1f1c;
+}
+.detail-brands > span > img,
+.detail-brands > span > b {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #ece9fb;
+  color: #5b48d6;
+  font-size: 11px;
+}
+.detail-brands small {
+  color: #8f948d;
+  font-weight: 500;
+}
+.detail-promos > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  margin-bottom: 7px;
+  border: 1px solid var(--line, #e5e3dd);
+  border-radius: 13px;
+  background: #fff;
+}
+.detail-promo-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #ece9fb;
+  color: #5b48d6;
+  font-weight: 700;
+  font-size: 13px;
+}
+.detail-promo-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.detail-promos p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.detail-promos p strong {
+  font-size: 12px;
+}
+.detail-promos p small {
+  font-size: 11px;
+  color: #8f948d;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-promos em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1f8a55;
+  background: #e3f6ec;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+.detail-empty {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--line, #e5e3dd);
+  border-radius: 13px;
+  font-size: 12px;
+  color: #8f948d;
+  text-align: center;
+}
+.detail-preview-tag {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  right: 14px;
+  z-index: 3;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(13, 14, 19, 0.72);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+.detail-action button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Swipeable cover photos in the hero; the profile photo sits beside the name. */
+.detail-slides {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.detail-slides::-webkit-scrollbar { display: none; }
+.detail-slides > img {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  scroll-snap-align: center;
+}
+.detail-gradient { pointer-events: none; }
+.detail-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.detail-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  transition: width 0.2s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s ease;
+}
+.detail-dots i.on { width: 18px; background: #fff; }
+.detail-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-right: 8px;
+  vertical-align: middle;
+  box-shadow: 0 0 0 2px #fff;
+}

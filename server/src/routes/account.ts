@@ -13,6 +13,7 @@ import { accountStatusOf, applicationStatusOf, can, capabilitiesFor, restriction
 import { ensureApplication, notifyApplicationStatus, transitionApplication } from "../services/applications.js";
 import { changeAccountStatus } from "../services/accountStatus.js";
 import { publicDocument, uploadDocument } from "../services/documents.js";
+import { MAX_COVERS, deleteStoredImage, saveAvatar } from "../services/avatars.js";
 import { HttpError } from "../services/txn.js";
 import { DOCUMENT_TYPES, evaluateRequirements, isDocumentType, overriddenKeysFor, requirementsMetFor, type DocumentRecord } from "../services/verification.js";
 import { acceptInvitation, openEntry, queuePosition, WAITLIST_REASONS } from "../services/waitlist.js";
@@ -87,6 +88,95 @@ accountRouter.post(
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, "Send the file as the request body.");
     const doc = await uploadDocument(req.user!, type, req.body, req);
     res.status(201).json({ document: doc });
+  }),
+);
+
+/** Public profile photo (what brands see on the creator card). Raw image body. Also filed as the
+ * profile_photo verification document so the requirement goes to review; that part is best effort. */
+accountRouter.post(
+  "/avatar",
+  uploadLimiter,
+  express.raw({ type: () => true, limit: "9mb" }),
+  route<AuthedRequest>(async (req, res) => {
+    const user = req.user!;
+    need(user, "profile.update");
+    if (!Buffer.isBuffer(req.body)) throw new HttpError(400, "Send the photo as the request body.");
+    const avatarUrl = await saveAvatar(user.id, req.body, user.avatarUrl);
+    await UserModel.updateOne({ id: user.id }, { $set: { avatarUrl, "profile.avatarUrl": avatarUrl, updatedAt: new Date().toISOString() } });
+    if (user.role === "creator") {
+      const creator = (await CreatorModel.findOne({ userId: user.id }, { coverImages: 1 }).lean()) as { coverImages?: string[] } | null;
+      // The card shows the first cover photo; the profile photo only stands in when there are none.
+      await CreatorModel.updateOne({ userId: user.id }, { $set: { avatar: avatarUrl, ...(creator?.coverImages?.length ? {} : { image: avatarUrl }) } });
+    }
+    let verification: "submitted" | "skipped" = "skipped";
+    if (can(user, "documents.upload")) {
+      try {
+        await uploadDocument(user, "profile_photo", req.body, req);
+        verification = "submitted";
+      } catch {
+        /* already verified / in review / rate limited: the public photo still changes */
+      }
+    }
+    await audit({ actor: { type: "user", id: user.id, roles: [user.role] }, action: "profile.avatar_updated", category: "account", targetType: "user", targetId: user.id, result: "success", meta: { verification }, req });
+    res.status(201).json({ avatarUrl, verification });
+  }),
+);
+
+/** Cover photos: swipeable 4:5 images on the creator's brand card and profile (max MAX_COVERS). */
+async function setCovers(userId: string, covers: string[]) {
+  const user = (await UserModel.findOne({ id: userId }, { avatarUrl: 1 }).lean()) as { avatarUrl?: string } | null;
+  await UserModel.updateOne({ id: userId }, { $set: { "profile.coverImages": covers, updatedAt: new Date().toISOString() } });
+  await CreatorModel.updateOne({ userId }, { $set: { coverImages: covers, ...(covers[0] ? { image: covers[0] } : user?.avatarUrl ? { image: user.avatarUrl } : {}) } });
+}
+
+accountRouter.post(
+  "/cover",
+  uploadLimiter,
+  express.raw({ type: () => true, limit: "9mb" }),
+  route<AuthedRequest>(async (req, res) => {
+    const user = req.user!;
+    need(user, "profile.update");
+    if (user.role !== "creator") throw new HttpError(403, "Cover photos are for creator profiles.");
+    if (!Buffer.isBuffer(req.body)) throw new HttpError(400, "Send the photo as the request body.");
+    const creator = (await CreatorModel.findOne({ userId: user.id }, { coverImages: 1 }).lean()) as { coverImages?: string[] } | null;
+    const covers = creator?.coverImages || [];
+    if (covers.length >= MAX_COVERS) throw new HttpError(409, `You can have up to ${MAX_COVERS} cover photos. Remove one first.`);
+    const url = await saveAvatar(user.id, req.body);
+    const next = [...covers, url];
+    await setCovers(user.id, next);
+    res.status(201).json({ coverImages: next });
+  }),
+);
+
+accountRouter.delete(
+  "/cover",
+  route<AuthedRequest>(async (req, res) => {
+    const user = req.user!;
+    need(user, "profile.update");
+    const url = String(req.query.url || "");
+    const creator = (await CreatorModel.findOne({ userId: user.id }, { coverImages: 1 }).lean()) as { coverImages?: string[] } | null;
+    const covers = creator?.coverImages || [];
+    if (!covers.includes(url)) throw new HttpError(404, "That cover photo isn't on your profile.");
+    const next = covers.filter((c) => c !== url);
+    await setCovers(user.id, next);
+    await deleteStoredImage(url);
+    res.json({ coverImages: next });
+  }),
+);
+
+/** Reorder: moves one cover to the front (it becomes the card photo). */
+accountRouter.post(
+  "/cover/primary",
+  route<AuthedRequest>(async (req, res) => {
+    const user = req.user!;
+    need(user, "profile.update");
+    const url = String((req.body as { url?: string })?.url || req.query.url || "");
+    const creator = (await CreatorModel.findOne({ userId: user.id }, { coverImages: 1 }).lean()) as { coverImages?: string[] } | null;
+    const covers = creator?.coverImages || [];
+    if (!covers.includes(url)) throw new HttpError(404, "That cover photo isn't on your profile.");
+    const next = [url, ...covers.filter((c) => c !== url)];
+    await setCovers(user.id, next);
+    res.json({ coverImages: next });
   }),
 );
 

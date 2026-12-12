@@ -90,6 +90,8 @@ const CreatorSchema = new Schema(
     ugcPrice: Number,
     match: Number,
     image: String,
+    avatar: String,
+    coverImages: [String],
     available: Boolean,
     category: { type: String, enum: ["influencer", "ugc", "affiliate"] },
     tags: [String],

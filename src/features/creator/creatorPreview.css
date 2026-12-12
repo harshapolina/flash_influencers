@@ -1,0 +1,907 @@
+/* Influencer Profile: add / change photo, and "How brands see you" card preview.
+   Everything here only exists in creator markup, scoped under the creator app. */
+
+/* ---------- Photo: tap to add / change ---------- */
+.mobile-app.creator-app .cprof-photo-btn {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.2s ease;
+}
+.mobile-app.creator-app .cprof-photo-btn:active {
+  transform: scale(0.96);
+}
+.mobile-app.creator-app .cprof-photo-btn.is-busy {
+  opacity: 0.55;
+}
+.mobile-app.creator-app .cprof-photo-cam {
+  position: absolute;
+  left: 2px;
+  bottom: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0d0e13 !important;
+  color: #fff !important;
+  border: 2.5px solid #fff;
+  pointer-events: none;
+}
+.mobile-app.creator-app .cprof-photo-cam svg {
+  color: #fff !important;
+  stroke: #fff !important;
+}
+.mobile-app.creator-app .cprof-edit-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.mobile-app.creator-app .cprof-edit-row .cprof-edit:first-child {
+  background: #fff !important;
+  color: #0d0e13 !important;
+  box-shadow: inset 0 0 0 1px #e4e2ec !important;
+}
+.mobile-app.creator-app .cprof-edit:disabled {
+  opacity: 0.6;
+}
+.mobile-app.creator-app .cprof-photo-note {
+  display: block;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #6b6e78;
+  text-align: center;
+}
+
+/* ---------- How brands see you ---------- */
+.mobile-app.creator-app .cbp-section {
+  margin: 18px 16px 22px;
+}
+.mobile-app.creator-app .cbp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.mobile-app.creator-app .cbp-head .cprof-group-title {
+  margin: 0 0 10px !important;
+  padding: 0 !important;
+}
+.mobile-app.creator-app .cbp-head button {
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  color: #5b48d6;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+/* The card itself mirrors the brand app's "Recommended creators" card. */
+.mobile-app.creator-app .cbp-card {
+  width: 272px;
+  margin: 0 auto;
+  border-radius: 22px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 1px 0 #ecebf2, 0 14px 34px -14px rgba(13, 14, 19, 0.22);
+  font-family: "Inter", system-ui, sans-serif !important;
+}
+.mobile-app.creator-app .cbp-card * {
+  font-family: inherit !important;
+}
+.mobile-app.creator-app .cbp-media {
+  position: relative;
+  height: 236px;
+  background: linear-gradient(160deg, #ece8ff, #d9d2fb);
+}
+.mobile-app.creator-app .cbp-slides {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.mobile-app.creator-app .cbp-slides::-webkit-scrollbar { display: none; }
+.mobile-app.creator-app .cbp-slides > img {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  display: block;
+  scroll-snap-align: center;
+}
+.mobile-app.creator-app .cbp-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.mobile-app.creator-app .cbp-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  transition: width 0.2s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s ease;
+}
+.mobile-app.creator-app .cbp-dots i.on {
+  width: 16px;
+  background: #fff;
+}
+.mobile-app.creator-app .cbp-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #e5e3dd;
+}
+.mobile-app.creator-app .cbp-initial {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 64px;
+  font-weight: 700;
+  color: #5b48d6;
+}
+.mobile-app.creator-app .cbp-fit {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1f1c;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mobile-app.creator-app .cbp-heart {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1f1c;
+}
+.mobile-app.creator-app .cbp-copy {
+  padding: 13px 14px 14px;
+}
+.mobile-app.creator-app .cbp-copy h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #1c1f1c;
+}
+.mobile-app.creator-app .cbp-copy h3 b {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #278fc5;
+  color: #fff;
+}
+.mobile-app.creator-app .cbp-copy > p {
+  margin: 3px 0 11px;
+  font-size: 12.5px;
+  color: #858a84;
+}
+.mobile-app.creator-app .cbp-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 10px 0;
+  border-top: 1px solid #e5e3dd;
+  border-bottom: 1px solid #e5e3dd;
+}
+.mobile-app.creator-app .cbp-metrics > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mobile-app.creator-app .cbp-metrics > span + span {
+  border-left: 1px solid #e5e3dd;
+  padding-left: 8px;
+}
+.mobile-app.creator-app .cbp-metrics strong {
+  font-size: 13px;
+  color: #1c1f1c;
+}
+.mobile-app.creator-app .cbp-metrics small {
+  font-size: 11px;
+  color: #858a84;
+}
+.mobile-app.creator-app .cbp-copy footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.mobile-app.creator-app .cbp-copy footer > span {
+  font-size: 12.5px;
+  color: #858a84;
+}
+.mobile-app.creator-app .cbp-copy footer b {
+  color: #1c1f1c;
+  font-size: 14px;
+}
+.mobile-app.creator-app .cbp-copy footer > i {
+  font-style: normal;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: #1c1f1c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ---------- Crop sheet (portalled to body) ---------- */
+html[data-role="creator"] .pcrop-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #0d0e13;
+  color: #fff;
+  font-family: "Outfit", "Inter", system-ui, sans-serif;
+  animation: pcrop-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  touch-action: none;
+}
+@keyframes pcrop-in {
+  from { transform: translateY(32px); }
+}
+html[data-role="creator"] .pcrop-bar {
+  width: 100%;
+  text-align: center;
+  /* Clear the status bar / notch even where safe-area insets aren't reported. */
+  padding: max(env(safe-area-inset-top, 0px), 48px) 16px 6px;
+}
+html[data-role="creator"] .pcrop-bar strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+html[data-role="creator"] .pcrop-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+  width: 100%;
+  padding: 0 16px max(env(safe-area-inset-bottom, 0px), 18px);
+}
+html[data-role="creator"] .pcrop-actions button {
+  min-height: 50px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.2s ease;
+}
+html[data-role="creator"] .pcrop-actions button:active { transform: scale(0.97); }
+html[data-role="creator"] .pcrop-actions .pcrop-cancel {
+  background: #2a2b34 !important;
+  color: #fff !important;
+}
+html[data-role="creator"] .pcrop-actions .pcrop-done {
+  background: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .pcrop-actions .pcrop-done:disabled { opacity: 0.5; }
+html[data-role="creator"] .pcrop-stage {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+}
+html[data-role="creator"] .pcrop-stage:active { cursor: grabbing; }
+html[data-role="creator"] .pcrop-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+html[data-role="creator"] .pcrop-frame img,
+html[data-role="creator"] .pcrop-thumb img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+html[data-role="creator"] .pcrop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.35) calc(33.33% - 0.5px), rgba(255,255,255,0.35) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.35) calc(66.66% - 0.5px), rgba(255,255,255,0.35) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+    linear-gradient(transparent calc(33.33% - 0.5px), rgba(255,255,255,0.35) calc(33.33% - 0.5px), rgba(255,255,255,0.35) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.35) calc(66.66% - 0.5px), rgba(255,255,255,0.35) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+html[data-role="creator"] .pcrop-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(320px, 86%);
+  margin: 10px 0 4px;
+  color: #c9c6d6;
+}
+html[data-role="creator"] .pcrop-tools input {
+  flex: 1;
+  accent-color: #b5a6f8;
+}
+html[data-role="creator"] .pcrop-tools button {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: #23242c;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+html[data-role="creator"] .pcrop-previews {
+  display: flex;
+  gap: 22px;
+  align-items: flex-end;
+  margin-top: 8px;
+}
+html[data-role="creator"] .pcrop-previews figure {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+html[data-role="creator"] .pcrop-previews figcaption {
+  font-size: 11.5px;
+  color: #9a97a8;
+}
+html[data-role="creator"] .pcrop-thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #23242c;
+}
+html[data-role="creator"] .pcrop-thumb.circle { width: 64px; height: 64px; border-radius: 50%; }
+html[data-role="creator"] .pcrop-thumb.card { width: 72px; height: 90px; border-radius: 10px; }
+html[data-role="creator"] .pcrop-hint {
+  margin: 10px 0 14px;
+  font-size: 12.5px;
+  color: #8e8b9c;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-role="creator"] .pcrop-layer { animation: none; }
+}
+
+/* ---------- Track record under the preview card ---------- */
+.mobile-app.creator-app .cbp-record {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+  padding: 12px 4px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 1px 0 #ecebf2;
+}
+.mobile-app.creator-app .cbp-record > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.mobile-app.creator-app .cbp-record > span + span {
+  border-left: 1px solid #efedf5;
+}
+.mobile-app.creator-app .cbp-record strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0d0e13;
+}
+.mobile-app.creator-app .cbp-record small {
+  font-size: 12px;
+  color: #6b6e78;
+}
+.mobile-app.creator-app .cbp-brands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.mobile-app.creator-app .cbp-brands > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #e9e7f1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0d0e13;
+}
+.mobile-app.creator-app .cbp-brands img,
+.mobile-app.creator-app .cbp-brands b {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #ece8ff;
+  color: #5b48d6;
+  font-size: 11px;
+}
+.mobile-app.creator-app .cbp-full {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #0d0e13 !important;
+  color: #fff !important;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.mobile-app.creator-app .cbp-full:active {
+  transform: scale(0.97);
+}
+.mobile-app.creator-app .cbp-full:disabled {
+  opacity: 0.5;
+}
+.mobile-app.creator-app .cbp-note {
+  display: block;
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #8e8b9c;
+}
+html[data-role="creator"] .pcrop-frame.square { border-radius: 50%; }
+html[data-role="creator"] .pcrop-frame.square .pcrop-grid { display: none; }
+html[data-role="creator"] .pcrop-thumb.circle.small { width: 38px; height: 38px; }
+
+/* ---------- Cover photo strip ---------- */
+.mobile-app.creator-app .cbp-covers-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 18px 2px 8px;
+}
+.mobile-app.creator-app .cbp-covers-head strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0d0e13;
+}
+.mobile-app.creator-app .cbp-covers-head small {
+  font-size: 12px;
+  color: #8e8b9c;
+}
+.mobile-app.creator-app .cbp-covers {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+}
+.mobile-app.creator-app .cbp-covers::-webkit-scrollbar { display: none; }
+.mobile-app.creator-app .cbp-cover {
+  position: relative;
+  flex: none;
+}
+.mobile-app.creator-app .cbp-cover-img,
+.mobile-app.creator-app .cbp-cover-add {
+  position: relative;
+  width: 72px;
+  height: 90px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.mobile-app.creator-app .cbp-cover-img:active:not(:disabled),
+.mobile-app.creator-app .cbp-cover-add:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.mobile-app.creator-app .cbp-cover-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mobile-app.creator-app .cbp-cover-img:disabled { cursor: default; opacity: 1; }
+.mobile-app.creator-app .cbp-cover.is-main .cbp-cover-img {
+  box-shadow: 0 0 0 2px #5b48d6;
+}
+.mobile-app.creator-app .cbp-cover-img em {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #5b48d6;
+  color: #fff;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+}
+.mobile-app.creator-app .cbp-cover-x {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid #f6f5fa;
+  border-radius: 50%;
+  background: #0d0e13 !important;
+  color: #fff !important;
+  cursor: pointer;
+}
+.mobile-app.creator-app .cbp-cover-x svg { stroke: #fff !important; color: #fff !important; }
+.mobile-app.creator-app .cbp-cover-add {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  background: #fff !important;
+  box-shadow: inset 0 0 0 1.5px #d9d4f3;
+  color: #5b48d6 !important;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.mobile-app.creator-app .cbp-cover-add:disabled { opacity: 0.55; }
+
+/* ---------- Profile header with cover photo (Snapchat-style) ----------
+   The cover is position: sticky — pinned by the browser itself, so nothing runs on scroll and it
+   can't flicker. A page-coloured sheet (rounded top) starts at the header's bottom and slides up
+   over the photo; everything else on the screen sits above that sheet. */
+.mobile-app.creator-app .screen.cprof.has-cover {
+  position: relative;
+  isolation: isolate;
+}
+.mobile-app.creator-app .screen.cprof.has-cover > .cprof-cover {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  height: var(--cprof-hero-h, 470px);
+  margin-bottom: calc(-1 * var(--cprof-hero-h, 470px));
+  overflow: hidden;
+  background: #0d0e13;
+  animation: none !important;
+}
+.mobile-app.creator-app .screen.cprof.has-cover > .cprof-cover-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cprof-hero-h, 470px) - 30px);
+  bottom: 0;
+  z-index: 1;
+  border-radius: 30px 30px 0 0;
+  background: #f5f5f7;
+  box-shadow: 0 -10px 30px rgba(13, 14, 19, 0.18);
+  pointer-events: none;
+  animation: none !important;
+}
+/* Everything else on the screen sits above the sheet. */
+.mobile-app.creator-app .screen.cprof.has-cover > :not(.cprof-cover):not(.cprof-cover-sheet) {
+  position: relative;
+  z-index: 2;
+}
+.mobile-app.creator-app .cprof-hero.has-cover {
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none; /* swipes reach the photos behind; real controls opt back in below */
+}
+.mobile-app.creator-app .cprof-cover-slides {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.mobile-app.creator-app .cprof-cover-slides::-webkit-scrollbar { display: none; }
+.mobile-app.creator-app .cprof-cover-slides > img {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  scroll-snap-align: center;
+  user-select: none;
+}
+.mobile-app.creator-app .cprof-cover-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(13, 14, 19, 0.45) 0%, rgba(13, 14, 19, 0) 26%),
+    linear-gradient(0deg, rgba(13, 14, 19, 0.82) 0%, rgba(13, 14, 19, 0.35) 42%, rgba(13, 14, 19, 0) 70%);
+}
+.mobile-app.creator-app .cprof-cover-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 58px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.mobile-app.creator-app .cprof-cover-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  transition: width 0.2s cubic-bezier(0.23, 1, 0.32, 1), background 0.2s ease;
+}
+.mobile-app.creator-app .cprof-cover-dots i.on { width: 16px; background: #fff; }
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-bar,
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-identity {
+  pointer-events: none;
+}
+.mobile-app.creator-app .cprof-hero.has-cover button,
+.mobile-app.creator-app .cprof-hero.has-cover input {
+  pointer-events: auto;
+}
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-identity {
+  padding-top: 64px;
+}
+.mobile-app.creator-app .cprof-hero.has-cover .status-bar,
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-identity h1,
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-identity p,
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-photo-note {
+  color: #fff !important;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+}
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-identity p { color: rgba(255, 255, 255, 0.82) !important; }
+.mobile-app.creator-app .cprof-hero.has-cover .status-bar * { color: #fff !important; }
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-icon-btn {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #fff !important;
+}
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-icon-btn svg { color: #fff !important; stroke: #fff !important; }
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-ring .track { stroke: rgba(255, 255, 255, 0.35) !important; }
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-ring .fill { stroke: #fff !important; }
+.mobile-app.creator-app .cprof-hero.has-cover .cprof-edit-row .cprof-edit:last-child {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #fff !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45) !important;
+}
+
+/* ---------- Public profile page: banner + overlapping photo (Snapchat-style) ---------- */
+.mobile-app.creator-app .pp-card {
+  position: relative;
+  margin: 6px 16px 14px;
+  border-radius: 24px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 1px 0 #ecebf2, 0 14px 34px -18px rgba(13, 14, 19, 0.25);
+}
+.mobile-app.creator-app .pp-banner {
+  height: 150px;
+  background: linear-gradient(135deg, #b5a6f8, #7b68e6);
+}
+.mobile-app.creator-app .pp-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  display: block;
+}
+.mobile-app.creator-app .pp-banner-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mobile-app.creator-app .pp-avatar {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin: -48px auto 0;
+  border-radius: 50%;
+  background: #ece8ff;
+  box-shadow: 0 0 0 4px #fff, 0 10px 24px rgba(13, 14, 19, 0.18);
+  display: grid;
+  place-items: center;
+  color: #5b48d6;
+}
+.mobile-app.creator-app .pp-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.mobile-app.creator-app .pp-avatar span {
+  position: absolute;
+  right: 2px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #5b48d6;
+  color: #fff;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+.mobile-app.creator-app .pp-avatar span svg { stroke: #fff !important; color: #fff !important; }
+.mobile-app.creator-app .pp-body {
+  padding: 10px 16px 16px;
+  text-align: center;
+}
+.mobile-app.creator-app .pp-body h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #0d0e13;
+}
+.mobile-app.creator-app .pp-body > p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: #6b6e78;
+}
+.mobile-app.creator-app .pp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.mobile-app.creator-app .pp-tags span {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #ece8ff;
+  color: #5b48d6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mobile-app.creator-app .pp-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+  padding: 12px 0;
+  border-radius: 16px;
+  background: #f6f5fa;
+}
+.mobile-app.creator-app .pp-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mobile-app.creator-app .pp-stats > div + div { border-left: 1px solid #e7e5ef; }
+.mobile-app.creator-app .pp-stats strong {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0d0e13;
+}
+.mobile-app.creator-app .pp-stats span {
+  font-size: 11.5px;
+  color: #6b6e78;
+}
+.mobile-app.creator-app .pp-note {
+  margin: 12px 4px 0;
+  font-size: 12.5px;
+  color: #8e8b9c;
+}
+
+/* Appearance: Dark isn't ready on the creator side yet. */
+.mobile-app.creator-app .creator-appearance-options > button.soon {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Verification / Connected apps: the link to Social accounts is a real button. */
+.mobile-app.creator-app .verify-open {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: #0d0e13;
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mobile-app.creator-app .empty-inline .verify-open { margin-top: 10px; }
+
+/* Edit profile form (Public profile + Portfolio). */
+.mobile-app.creator-app .edit-profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mobile-app.creator-app .edit-profile-card.compact {
+  margin: 14px 0 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+.mobile-app.creator-app .edit-profile-card h2 { margin: 0 0 2px; }
+.mobile-app.creator-app .edit-profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mobile-app.creator-app .edit-profile-field span {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b6e78;
+}
+.mobile-app.creator-app .edit-profile-field input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid #e3e1ea;
+  border-radius: 14px;
+  background: #f8f7fb;
+  font: inherit;
+  font-size: 16px;
+  color: #0d0e13;
+  outline: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.mobile-app.creator-app .edit-profile-field input:focus {
+  border-color: #7b68e6;
+  background: #fff;
+}
+.mobile-app.creator-app .edit-profile-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.mobile-app.creator-app .edit-profile-note.ok { color: #1f8a4c; }
+.mobile-app.creator-app .edit-profile-note.bad { color: #c2362b; }
+.mobile-app.creator-app .edit-profile-save {
+  height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: #0d0e13;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease;
+}
+.mobile-app.creator-app .edit-profile-save:active:not(:disabled) { transform: scale(0.97); }
+.mobile-app.creator-app .edit-profile-save:disabled { opacity: 0.35; cursor: default; }

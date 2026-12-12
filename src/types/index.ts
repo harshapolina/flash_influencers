@@ -109,6 +109,10 @@ export type Creator = {
   ugcPrice?: number;
   match: number;
   image: string;
+  /** Profile photo (circle), separate from the cover photos. */
+  avatar?: string;
+  /** Swipeable 4:5 cover photos; the first is the card image. */
+  coverImages?: string[];
   available: boolean;
   category: "influencer" | "ugc" | "affiliate";
   tags: string[];

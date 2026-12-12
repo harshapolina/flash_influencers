@@ -7,6 +7,7 @@ import { fail, ok, publicUser } from "../utils/http.js";
 import { submitApplication, userCity } from "../services/applications.js";
 import { cityKeyOf } from "../services/capacity.js";
 import { applicationStatusOf } from "../services/accessPolicy.js";
+import { priceLabel } from "../utils/price.js";
 
 /**
  * Profile keys the client may never write: social stats come only from the connect flow,
@@ -54,8 +55,7 @@ function parseSchedule(raw: unknown): CreatorAvailability | undefined {
 }
 
 function formatPrice(value: number) {
-  if (value >= 1000) return `₹${Math.round(value / 1000)}K`;
-  return `₹${value}`;
+  return priceLabel(value);
 }
 
 async function promoteCreatorProfile(

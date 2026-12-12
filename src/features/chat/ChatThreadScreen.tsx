@@ -7,6 +7,7 @@ import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { Booking, ChatLine } from "../../types";
 import { DealBar, DealMessage } from "./DealBar";
+import "./chatSnap.css";
 
 function dayLabel(iso: string) {
   const date = new Date(iso);
@@ -169,19 +170,31 @@ export function ChatThreadScreen({
   const timeline = useMemo(() => {
     const rows: Array<
       | { kind: "day"; id: string; label: string }
-      | { kind: "msg"; id: string; message: ChatLine }
+      | { kind: "msg"; id: string; message: ChatLine; first: boolean }
     > = [];
     let lastDay = "";
+    let lastSender: string | null = null;
     for (const message of messages) {
       const label = dayLabel(message.createdAt);
       if (label !== lastDay) {
         rows.push({ kind: "day", id: `day-${label}-${message.id}`, label });
         lastDay = label;
+        lastSender = null;
       }
-      rows.push({ kind: "msg", id: message.id, message });
+      const plain = message.kind !== "offer" && message.kind !== "deal";
+      const sender = plain ? (message.mine ? "me" : "them") : null;
+      // A name label opens each run of messages from the same person (deal cards break a run).
+      rows.push({ kind: "msg", id: message.id, message, first: sender !== null && sender !== lastSender });
+      lastSender = sender;
     }
     return rows;
   }, [messages]);
+
+  // Creator chat reads like a camera-first messenger: no bubbles, a coloured name label per run
+  // and a thin bar beside each line. The brand side keeps its bubbles.
+  const snap = role === "creator";
+  const peerFirst = (peerName || "").split(" ")[0] || "Them";
+  const lastMineId = [...messages].reverse().find((m) => m.mine && m.kind !== "offer" && m.kind !== "deal")?.id;
 
   const send = async () => {
     const value = text.trim();
@@ -214,7 +227,7 @@ export function ChatThreadScreen({
   };
 
   return (
-    <div className="screen orbit-chat-screen">
+    <div className={`screen orbit-chat-screen${snap ? " is-snap" : ""}`}>
       <StatusBar />
       <header className="orbit-chat-head">
         <button type="button" className="orbit-chat-icon-btn" onClick={onBack} aria-label="Back">
@@ -260,6 +273,19 @@ export function ChatThreadScreen({
             </div>
           ) : row.message.kind === "offer" || row.message.kind === "deal" ? (
             <DealMessage key={row.id} message={row.message} booking={booking} role={role} onBooking={setBooking} />
+          ) : snap ? (
+            <div
+              key={row.id}
+              className={`orbit-chat-snap ${row.message.mine ? "mine" : "theirs"}${row.first ? " first" : ""}`}
+            >
+              {row.first ? <b className="orbit-chat-who">{row.message.mine ? "Me" : peerFirst}</b> : null}
+              <p title={formatIstTime(new Date(row.message.createdAt))}>{row.message.text}</p>
+              {row.message.id === lastMineId ? (
+                <small className="orbit-chat-receipt">
+                  {row.message.id.startsWith("local-") ? "Sending…" : "Delivered"} · {formatIstTime(new Date(row.message.createdAt))}
+                </small>
+              ) : null}
+            </div>
           ) : (
             <div
               key={row.id}
@@ -276,7 +302,17 @@ export function ChatThreadScreen({
             </div>
           ),
         )}
-        {typing && (
+        {typing && snap && (
+          <div className="orbit-chat-snap theirs first is-typing" aria-label={`${peerFirst} is typing`}>
+            <b className="orbit-chat-who">{peerFirst}</b>
+            <span className="orbit-chat-dots">
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+        )}
+        {typing && !snap && (
           <div className="orbit-chat-typing">
             <i />
             <i />
@@ -301,7 +337,7 @@ export function ChatThreadScreen({
             setText(event.target.value);
             socketRef.current?.sendTyping();
           }}
-          placeholder={`Message ${peerName.split(" ")[0] || "them"}…`}
+          placeholder={snap ? "Send a chat" : `Message ${peerName.split(" ")[0] || "them"}…`}
           enterKeyHint="send"
         />
         <button type="submit" disabled={busy || !text.trim() || !threadId} aria-label="Send">

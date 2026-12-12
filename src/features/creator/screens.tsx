@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { haptic } from "../../lib/haptics";
 import { Icon } from "../../lib/icons";
 import type { Campaign, CreatorTab, IconName, WorkItem } from "../../types";
-import { api, type SocialAccount } from "../../lib/api";
+import { api, type SocialAccount, type TrackRecord } from "../../lib/api";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { HomeBookings } from "../../components/HomeBookings";
@@ -14,6 +14,11 @@ import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
 import { LiveBookingCard } from "../bookings/LiveBookingCard";
 import { VisibilityCard } from "./VisibilityCard";
 import { CreatorHomeTop } from "./CreatorHomeTop";
+import { BrandCardPreview } from "./BrandCardPreview";
+import { PhotoCropSheet } from "./PhotoCropSheet";
+import { CreatorDetail } from "../../components/sheets/CreatorDetail";
+import type { Creator } from "../../types";
+import "./creatorPreview.css";
 import { ensureMotionPermission, useGyroWater } from "../../lib/useGyroWater";
 
 function socialAccounts(profile?: Record<string, unknown>) {
@@ -46,6 +51,15 @@ function brandGlyph(campaign: Campaign & { icon?: string }) {
   if (campaign.icon) return campaign.icon;
   const brand = String(campaign.brand || "OR").trim();
   return brand.slice(0, 2).toUpperCase();
+}
+
+/** Cover photos per creator (the server enforces the same limit). */
+const MAX_COVERS = 3;
+
+/** An uploaded photo wins over the social-network picture (the server ranks them the same way). */
+function creatorAvatar(accounts: SocialAccount[], avatarUrl?: string) {
+  if (avatarUrl?.startsWith("/api/creators/avatar/")) return avatarUrl;
+  return accounts.find((account) => account.avatar)?.avatar || avatarUrl || "";
 }
 
 export function CreatorHomeScreen({
@@ -114,7 +128,7 @@ export function CreatorHomeScreen({
 
   const accounts = socialAccounts(state.user?.profile);
   const userName = state.user?.name || "Creator";
-  const avatar = accounts.find((account) => account.avatar)?.avatar || state.user?.avatarUrl || "";
+  const avatar = creatorAvatar(accounts, state.user?.avatarUrl);
   const active = work.find((item) => item.bucket === "active");
   const activeCount = work.filter((item) => item.bucket === "active").length;
   const available = earnings?.available ?? 0;
@@ -322,16 +336,93 @@ export function CreatorAppProfile({
   const { state, resetSession, refreshSession, demoEnter } = useAppStore();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
+  const [card, setCard] = useState<Creator | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNote, setPhotoNote] = useState("");
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [cropKind, setCropKind] = useState<"avatar" | "cover">("avatar");
+  const [coverBusy, setCoverBusy] = useState(false);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const [record, setRecord] = useState<TrackRecord | null>(null);
+  const [fullPreview, setFullPreview] = useState(false);
+  const loadCard = () =>
+    api
+      .myCreatorProfile()
+      .then((r) => {
+        setCard(r.creator);
+        return api.creatorTrackRecord(r.creator.id).then((t) => setRecord(t.trackRecord));
+      })
+      .catch(() => {});
   useEffect(() => {
     refreshSession().catch(() => {});
+    void loadCard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshSession]);
+  const pickPhoto = () => photoInput.current?.click();
+  const pickCover = () => coverInput.current?.click();
+  const onPick = (file: File | undefined, kind: "avatar" | "cover") => {
+    if (photoInput.current) photoInput.current.value = "";
+    if (coverInput.current) coverInput.current.value = "";
+    if (!file) return;
+    setCropKind(kind);
+    setCropFile(file);
+  };
+  const covers = card?.coverImages || [];
+  const [heroSlide, setHeroSlide] = useState(0);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  // The pinned cover is as tall as the header; measured on resize only (nothing runs on scroll).
+  useEffect(() => {
+    const hero = heroRef.current;
+    const screen = screenRef.current;
+    if (!hero || !screen || !covers.length) return;
+    const ro = new ResizeObserver(() => screen.style.setProperty("--cprof-hero-h", `${hero.offsetHeight}px`));
+    ro.observe(hero);
+    return () => ro.disconnect();
+  }, [covers.length]);
+  const coverAction = async (run: () => Promise<{ coverImages: string[] }>, done: string) => {
+    setCoverBusy(true);
+    setPhotoNote("");
+    try {
+      const r = await run();
+      setCard((c) => (c ? { ...c, coverImages: r.coverImages, image: r.coverImages[0] || c.image } : c));
+      setPhotoNote(done);
+    } catch (error) {
+      setPhotoNote(error instanceof Error ? error.message : "Something went wrong");
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+  const onCover = (file?: File) => {
+    setCropFile(null);
+    if (file) void coverAction(() => api.uploadCover(file), "Cover photo added");
+  };
+  const onPhoto = async (file?: File) => {
+    setCropFile(null);
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoNote("");
+    try {
+      await api.uploadAvatar(file);
+      await refreshSession();
+      void loadCard();
+      haptic.success();
+      setPhotoNote("Photo updated");
+    } catch (error) {
+      setPhotoNote(error instanceof Error ? error.message : "Couldn't upload that photo");
+    } finally {
+      setPhotoBusy(false);
+      if (photoInput.current) photoInput.current.value = "";
+    }
+  };
   const accounts = socialAccounts(state.user?.profile);
   const fields = (state.user?.profile?.fields || {}) as Record<string, string>;
   const name = fields["Personal Information:DISPLAY NAME"] || state.user?.name || "Creator";
   const handle =
-    accounts[0]?.handle || fields["Personal Information:CREATOR USERNAME"] || state.user?.email || "";
+    accounts[0]?.handle || fields["Personal Information:CREATOR USERNAME"] || card?.handle || state.user?.email || "";
   const city = fields["Location Details:LOCATION"] || "";
-  const avatar = accounts.find((account) => account.avatar)?.avatar || state.user?.avatarUrl || "";
+  const avatar = creatorAvatar(accounts, state.user?.avatarUrl);
   const followers = accounts.reduce((sum, account) => sum + (account.followers || 0), 0);
   const strength = profileStrength(state.user?.profile);
   const gap = nextProfileGap(state.user?.profile);
@@ -339,8 +430,29 @@ export function CreatorAppProfile({
   const open = (page: ProfilePage) => onOpenPage?.(page);
 
   return (
-    <div className="screen cprof">
-      <header className="cprof-hero">
+    <div className={`screen cprof${covers.length ? " has-cover" : ""}`} ref={screenRef}>
+      {covers.length > 0 && (
+        <div className="cprof-cover" aria-hidden="true">
+          <div
+            className="cprof-cover-slides"
+            onScroll={(e) => setHeroSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+          >
+            {covers.map((url) => (
+              <img key={url} src={url} alt="" draggable={false} />
+            ))}
+          </div>
+          <i className="cprof-cover-scrim" />
+          {covers.length > 1 && (
+            <span className="cprof-cover-dots">
+              {covers.map((url, i) => (
+                <i key={url} className={i === heroSlide ? "on" : ""} />
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+      {covers.length > 0 && <i className="cprof-cover-sheet" aria-hidden="true" />}
+      <header className={`cprof-hero${covers.length ? " has-cover" : ""}`} ref={heroRef}>
         <StatusBar />
         <div className="cprof-bar">
           {onBack ? (
@@ -365,10 +477,26 @@ export function CreatorAppProfile({
               <circle cx="56" cy="56" r="52" className="track" />
               <circle cx="56" cy="56" r="52" className="fill" pathLength={100} style={{ strokeDasharray: `${strength} 100` }} />
             </svg>
-            <div className="cprof-photo">
+            <button
+              type="button"
+              className={`cprof-photo cprof-photo-btn${photoBusy ? " is-busy" : ""}`}
+              onClick={pickPhoto}
+              disabled={photoBusy}
+              aria-label={avatar ? "Change profile photo" : "Add profile photo"}
+            >
               {avatar ? <img src={avatar} alt="" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
-            </div>
+            </button>
+            <span className="cprof-photo-cam" aria-hidden="true">
+              <Icon name="camera" size={13} />
+            </span>
             <b className="cprof-ring-badge">{strength}%</b>
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={(event) => onPick(event.target.files?.[0], "avatar")}
+            />
           </div>
           <h1>
             {name}
@@ -379,11 +507,18 @@ export function CreatorAppProfile({
             )}
           </h1>
           <p>{[handle, city].filter(Boolean).join(" · ") || "Creator account"}</p>
-          <button type="button" className="cprof-edit" onClick={() => open("Public profile")}>
-            Edit profile
-          </button>
+          <div className="cprof-edit-row">
+            <button type="button" className="cprof-edit" onClick={pickPhoto} disabled={photoBusy}>
+              {photoBusy ? "Uploading…" : avatar ? "Change photo" : "Add photo"}
+            </button>
+            <button type="button" className="cprof-edit" onClick={() => open("Public profile")}>
+              Edit profile
+            </button>
+          </div>
+          {photoNote && <small className="cprof-photo-note" role="status">{photoNote}</small>}
         </div>
       </header>
+
 
       <section className="cprof-stats" aria-label="Audience">
         <div>
@@ -441,6 +576,108 @@ export function CreatorAppProfile({
             </b>
           </div>
         </section>
+      )}
+
+      <section className="cbp-section" aria-label="How brands see you">
+        <div className="cbp-head">
+          <h2 className="cprof-group-title">How brands see you</h2>
+          <button type="button" onClick={pickCover} disabled={coverBusy || !card || covers.length >= MAX_COVERS}>
+            Add cover
+          </button>
+        </div>
+        <BrandCardPreview creator={card} images={covers.length ? covers : [avatar || card?.image || ""].filter(Boolean)} avatar={avatar} name={name} />
+
+        <div className="cbp-covers-head">
+          <strong>Cover photos</strong>
+          <small>
+            {covers.length}/{MAX_COVERS} · tap one to make it first
+          </small>
+        </div>
+        <div className="cbp-covers" aria-label="Cover photos">
+          {covers.map((url, index) => (
+            <div key={url} className={`cbp-cover${index === 0 ? " is-main" : ""}`}>
+              <button
+                type="button"
+                className="cbp-cover-img"
+                aria-label={index === 0 ? "Main cover photo" : "Make this the main cover photo"}
+                disabled={coverBusy || index === 0}
+                onClick={() => void coverAction(() => api.makeCoverPrimary(url), "Main cover photo changed")}
+              >
+                <img src={url} alt="" />
+                {index === 0 && <em>Main</em>}
+              </button>
+              <button
+                type="button"
+                className="cbp-cover-x"
+                aria-label="Remove cover photo"
+                disabled={coverBusy}
+                onClick={() => void coverAction(() => api.removeCover(url), "Cover photo removed")}
+              >
+                <Icon name="close" size={11} />
+              </button>
+            </div>
+          ))}
+          {covers.length < MAX_COVERS && (
+            <button type="button" className="cbp-cover-add" onClick={pickCover} disabled={coverBusy || !card}>
+              <Icon name="plus" size={18} />
+              <span>{coverBusy ? "Saving…" : "Add cover"}</span>
+            </button>
+          )}
+          <input
+            ref={coverInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(event) => onPick(event.target.files?.[0], "cover")}
+          />
+        </div>
+        <div className="cbp-record" aria-label="Your track record">
+          <span>
+            <strong>{record ? <CountUp value={record.shootsDone} /> : "—"}</strong>
+            <small>Shoots done</small>
+          </span>
+          <span>
+            <strong>{record ? <CountUp value={record.brandsWorkedWith} /> : "—"}</strong>
+            <small>Brands</small>
+          </span>
+          <span>
+            <strong>{record ? <CountUp value={record.activeNow} /> : "—"}</strong>
+            <small>Active now</small>
+          </span>
+        </div>
+        {record && record.brands.length > 0 && (
+          <div className="cbp-brands" aria-label="Brands you worked with">
+            {record.brands.map((b) => (
+              <span key={b.name}>
+                {b.image ? <img src={b.image} alt="" /> : <b aria-hidden="true">{b.name.slice(0, 1).toUpperCase()}</b>}
+                {b.name}
+              </span>
+            ))}
+          </div>
+        )}
+        <button type="button" className="cbp-full" onClick={() => setFullPreview(true)} disabled={!card}>
+          See your full profile as brands do
+          <Icon name="arrow" size={15} />
+        </button>
+        <small className="cbp-note">Filled in automatically from your shoots on Orbitly.</small>
+      </section>
+      {cropFile && (
+        <PhotoCropSheet
+          file={cropFile}
+          shape={cropKind === "avatar" ? "square" : "portrait"}
+          onCancel={() => setCropFile(null)}
+          onDone={(f) => (cropKind === "avatar" ? void onPhoto(f) : onCover(f))}
+        />
+      )}
+      {fullPreview && card && (
+        <CreatorDetail
+          creator={{ ...card, name, avatar: avatar || card.avatar, image: covers[0] || avatar || card.image }}
+          liked={false}
+          onLike={() => {}}
+          onClose={() => setFullPreview(false)}
+          onBook={() => {}}
+          preview
+        />
       )}
 
       <h2 className="cprof-group-title">Creator profile</h2>

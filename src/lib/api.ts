@@ -40,6 +40,16 @@ export type ApiUser = {
   applicationStatus?: "draft" | "submitted" | "pending_review" | "under_review" | "info_required" | "waitlisted" | "approved" | "rejected" | "withdrawn";
 };
 
+/** Worked out on the server from real bookings (no money figures). */
+export type TrackRecord = {
+  shootsDone: number;
+  activeNow: number;
+  brandsWorkedWith: number;
+  brands: { name: string; image: string; shoots: number }[];
+  pastPromotions: { id: string; deliverable: string; brand: string; brandImage: string; date: string }[];
+  memberSince: string;
+};
+
 export type AccountRequirement = { key: string; label: string; description?: string; kind: string; documentType?: string; mandatory: boolean; satisfied: boolean; state: string; detail?: string };
 export type AccountDocument = { id: string; type: string; label: string; version: number; status: string; scanStatus: string; uploadedAt: string; expiresAt?: string; rejectionReason?: string };
 export type AccountStatusInfo = {
@@ -183,6 +193,22 @@ export const api = {
       headers: { "Content-Type": file.type || "application/octet-stream" },
       body: file,
     }),
+  /** Public profile photo (the picture brands see on your card). Raw image body. */
+  uploadAvatar: (file: File) =>
+    request<{ avatarUrl: string; verification: "submitted" | "skipped" }>("/account/avatar", {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    }),
+  uploadCover: (file: File) =>
+    request<{ coverImages: string[] }>("/account/cover", {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    }),
+  removeCover: (url: string) => request<{ coverImages: string[] }>(`/account/cover?url=${encodeURIComponent(url)}`, { method: "DELETE" }),
+  makeCoverPrimary: (url: string) =>
+    request<{ coverImages: string[] }>("/account/cover/primary", { method: "POST", body: JSON.stringify({ url }) }),
   resubmitApplication: () => request<{ applicationStatus: string }>("/account/application/resubmit", { method: "POST" }),
   reapply: () => request<{ applicationStatus: string }>("/account/application/reapply", { method: "POST" }),
   withdrawApplication: () => request<{ applicationStatus: string }>("/account/application/withdraw", { method: "POST" }),
@@ -225,6 +251,7 @@ export const api = {
     request<{ likedIds: number[]; liked: boolean }>(`/creators/${id}/like`, { method: "POST" }),
   saveCreator: (id: number) =>
     request<{ savedIds: number[]; saved: boolean }>(`/creators/${id}/save`, { method: "POST" }),
+  creatorTrackRecord: (id: number) => request<{ trackRecord: TrackRecord }>(`/creators/${id}/track-record`),
   myCreatorProfile: () =>
     request<{ creator: import("../types").Creator }>("/creators/me"),
   updateMyPricing: (body: { priceValue?: number; storyPrice?: number | null; ugcPrice?: number | null; minPrice?: number | null }) =>
@@ -357,6 +384,11 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name.slice(0, 80)) },
       body: file,
+    }),
+  updateMyProfile: (body: { name?: string; handle?: string; city?: string; portfolio?: string }) =>
+    request<{ creator: import("../types").Creator; user: ApiUser }>("/creators/me/profile", {
+      method: "PATCH",
+      body: JSON.stringify(body),
     }),
   updateMyDetails: (body: { gender?: "female" | "male" | "other" | null; languages?: string[]; audienceCities?: string[] }) =>
     request<{ creator: import("../types").Creator }>("/creators/me/details", { method: "PATCH", body: JSON.stringify(body) }),
