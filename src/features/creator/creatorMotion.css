@@ -1,0 +1,292 @@
+/* Influencer motion + vector art. Everything here is scoped to .creator-app (or the
+   cfx- prefix), so the brand side never sees it. Entrances use `translate`/`scale`
+   (individual transform properties) with fill-mode `backwards`, so they never fight
+   an element's own transform and leave nothing behind once they finish. */
+
+.creator-app {
+  --cfx-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --cfx-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------- screen entrance: sections rise in, non-uniform stagger ---------- */
+@keyframes cfx-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes cfx-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+@keyframes cfx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.creator-app > .tab-switch > .screen > :not(.status-bar),
+.creator-app > .screen > :not(.status-bar),
+.creator-app .ch3 > *,
+.creator-app .cprof-hero > :not(.status-bar) {
+  animation: cfx-rise 0.55s var(--cfx-out) backwards;
+}
+.creator-app > .tab-switch > .screen > :nth-child(2),
+.creator-app > .screen > :nth-child(2),
+.creator-app .ch3 > :nth-child(1) { animation-delay: 30ms; }
+.creator-app > .tab-switch > .screen > :nth-child(3),
+.creator-app > .screen > :nth-child(3),
+.creator-app .ch3 > :nth-child(2) { animation-delay: 80ms; }
+.creator-app > .tab-switch > .screen > :nth-child(4),
+.creator-app > .screen > :nth-child(4),
+.creator-app .ch3 > :nth-child(3) { animation-delay: 140ms; }
+.creator-app > .tab-switch > .screen > :nth-child(5),
+.creator-app > .screen > :nth-child(5),
+.creator-app .ch3 > :nth-child(4) { animation-delay: 190ms; }
+.creator-app > .tab-switch > .screen > :nth-child(6),
+.creator-app > .screen > :nth-child(6),
+.creator-app .ch3 > :nth-child(5) { animation-delay: 230ms; }
+.creator-app > .tab-switch > .screen > :nth-child(n + 7),
+.creator-app > .screen > :nth-child(n + 7),
+.creator-app .ch3 > :nth-child(n + 6) { animation-delay: 270ms; }
+/* The home hero is a container that animates itself: don't double-move it. */
+.creator-app .ch3-screen > .ch3 { animation: none; }
+
+/* ---------- list rows: cascade in ---------- */
+.creator-app :is(.creator-work-list > article, .creator-notif-list > *, .inbox-v2-list > button,
+  .earnings-tx-list > *, .earnings-ledger-list > *, .creator-opportunities-screen .opportunity-card-item,
+  .ch3-plan > *, .cprof-group > *, .cprof-stats > *, .earnings-kpis > *, .brand-market-deals > *, .creator-market-tools > *) {
+  animation: cfx-pop-in 0.5s var(--cfx-out) backwards;
+}
+.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(1) { animation-delay: 120ms; }
+.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(2) { animation-delay: 170ms; }
+.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(3) { animation-delay: 210ms; }
+.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(4) { animation-delay: 245ms; }
+.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(n + 5) { animation-delay: 275ms; }
+
+/* Earnings chart bars grow from the baseline. */
+@keyframes cfx-grow {
+  from {
+    scale: 1 0;
+  }
+}
+.creator-app .earnings-bar-fill {
+  transform-origin: 50% 100%;
+  animation: cfx-grow 0.7s var(--cfx-out) backwards;
+}
+.creator-app .earnings-bar:nth-child(2) .earnings-bar-fill { animation-delay: 40ms; }
+.creator-app .earnings-bar:nth-child(3) .earnings-bar-fill { animation-delay: 80ms; }
+.creator-app .earnings-bar:nth-child(4) .earnings-bar-fill { animation-delay: 120ms; }
+.creator-app .earnings-bar:nth-child(5) .earnings-bar-fill { animation-delay: 160ms; }
+.creator-app .earnings-bar:nth-child(6) .earnings-bar-fill { animation-delay: 200ms; }
+.creator-app .earnings-bar:nth-child(n + 7) .earnings-bar-fill { animation-delay: 240ms; }
+
+/* Profile progress bar fills in. */
+.creator-app .cprof-progress i {
+  transform-origin: 0 50%;
+  animation: cfx-grow-x 0.9s var(--cfx-out) 0.25s backwards;
+}
+@keyframes cfx-grow-x {
+  from {
+    scale: 0 1;
+  }
+}
+
+/* ---------- tab bar: active icon gets a small spring pop ---------- */
+@keyframes cfx-icon-pop {
+  0% { scale: 0.8; }
+  60% { scale: 1.12; }
+  100% { scale: 1.06; }
+}
+.creator-app nav.creator-bottom-nav.tabbar > button.active .nav-icon-wrap svg {
+  animation: cfx-icon-pop 0.42s var(--cfx-out);
+}
+
+/* ---------- decorative loops ---------- */
+@keyframes cfx-float-a {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+@keyframes cfx-float-b {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 3px 4px; }
+}
+@keyframes cfx-spin {
+  to { rotate: 360deg; }
+}
+@keyframes cfx-twinkle {
+  0%, 100% { opacity: 0.35; scale: 0.7; rotate: 0deg; }
+  50% { opacity: 1; scale: 1; rotate: 45deg; }
+}
+@keyframes cfx-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes cfx-bell {
+  0%, 60%, 100% { rotate: 0deg; }
+  66% { rotate: 14deg; }
+  74% { rotate: -11deg; }
+  82% { rotate: 7deg; }
+  90% { rotate: -4deg; }
+}
+@keyframes cfx-dots {
+  0%, 60%, 100% { translate: 0 0; opacity: 0.45; }
+  30% { translate: 0 -4px; opacity: 1; }
+}
+@keyframes cfx-clap {
+  0%, 70%, 100% { rotate: 0deg; }
+  78% { rotate: -16deg; }
+  86% { rotate: 0deg; }
+}
+@keyframes cfx-coin {
+  0%, 100% { translate: 0 0; }
+  45% { translate: 0 -8px; }
+  60% { translate: 0 -8px; }
+}
+@keyframes cfx-blob {
+  0%, 100% { scale: 1 1; }
+  50% { scale: 1.04 0.97; }
+}
+@keyframes cfx-wave {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+
+.cfx-float-a { animation: cfx-float-a 4.2s ease-in-out infinite; }
+.cfx-float-b { animation: cfx-float-b 5.6s ease-in-out infinite; }
+.cfx-spin { animation: cfx-spin 9s linear infinite; }
+.cfx-spin-slow { animation: cfx-spin 26s linear infinite; }
+.cfx-twinkle { animation: cfx-twinkle 2.8s ease-in-out infinite; }
+.cfx-ring-bell { animation: cfx-bell 3.6s ease-in-out infinite; }
+.cfx-clap { animation: cfx-clap 3.2s var(--cfx-out, ease) infinite; }
+.cfx-coin { animation: cfx-coin 2.6s var(--cfx-out, ease) infinite; }
+.cfx-wave { animation: cfx-wave 1.8s ease-in-out infinite; }
+.cfx-blob { transform-origin: 80px 64px; animation: cfx-blob 6s ease-in-out infinite; }
+.cfx-hand { animation: cfx-spin 6s linear infinite; }
+.cfx-dot { animation: cfx-dots 1.4s ease-in-out infinite; }
+.cfx-dot.d2 { animation-delay: 0.16s; }
+.cfx-dot.d3 { animation-delay: 0.32s; }
+.cfx-draw,
+.cfx-squiggle path {
+  stroke-dasharray: 1;
+  animation: cfx-draw 1.1s var(--cfx-out, ease) 0.35s backwards;
+}
+.cfx-pop { animation: cfx-fade 0.3s ease 1.2s backwards; }
+.cfx-num { font-variant-numeric: tabular-nums; }
+
+/* ---------- header art inside the lavender bubble ---------- */
+.creator-app .screen.sky-page,
+.creator-app .creator-notifications-screen,
+.creator-app .cprof-hero,
+.creator-app .inbox-v2-hero {
+  position: relative;
+}
+.cfx-head-art {
+  position: absolute;
+  top: 30px;
+  right: 66px;
+  scale: 0.58;
+  transform-origin: 100% 0;
+  z-index: 0;
+  width: 180px;
+  height: 130px;
+  pointer-events: none;
+  animation: cfx-fade 0.6s ease 0.15s backwards !important;
+}
+.cfx-head-art > svg {
+  overflow: visible;
+}
+.cfx-head-art .cfx-twinkle {
+  position: absolute;
+}
+.cfx-head-art .s1 { top: 6px; left: 18px; }
+.cfx-head-art .s2 { bottom: 18px; right: 2px; animation-delay: 1.1s; }
+/* Keep the header copy and controls above the art. */
+.creator-app .sky-page > .creator-section-head,
+.creator-app .creator-notifications-screen > .creator-overlay-head,
+.creator-app .cprof-hero > *:not(.cfx-head-art),
+.creator-app .inbox-v2-hero > *:not(.cfx-head-art) {
+  position: relative;
+  z-index: 1;
+}
+.cfx-head-art.cfx-head-notifications { top: 28px; right: 70px; }
+.cfx-head-art.cfx-head-inbox { top: 92px; right: 8px; scale: 0.72; }
+.cfx-head-art.cfx-head-profile { top: 60px; left: 50%; right: auto; margin-left: -90px; scale: 1; transform-origin: 50% 0; }
+/* Earnings has no header button: the art can sit a touch further right. */
+.cfx-head-art.cfx-head-earn { right: 24px; }
+
+/* ---------- empty states ---------- */
+.cfx-empty-art {
+  margin: 0 auto 6px;
+  animation: cfx-pop-in 0.6s var(--cfx-out) 0.1s backwards;
+}
+.cfx-empty-art > svg {
+  overflow: visible;
+}
+.creator-app :is(.work-empty, .empty-inline, .inbox-v2-empty, .real-empty, .empty) {
+  text-align: center;
+}
+.creator-app .work-empty:has(.cfx-empty-art) .work-empty-icon {
+  display: none;
+}
+.creator-app .real-empty:has(.cfx-empty-art) {
+  flex-direction: column;
+  align-items: center;
+}
+.creator-app .real-empty:has(.cfx-empty-art) > svg {
+  display: none;
+}
+
+/* ---------- mini bars (home hero) ---------- */
+.cfx-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  height: 46px;
+  align-items: end;
+}
+.cfx-bars > span {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 3px;
+}
+.cfx-bars > span > i {
+  align-self: end;
+  width: 100%;
+  max-width: 10px;
+  border-radius: 999px;
+  background: rgba(13, 14, 19, 0.14);
+  transform-origin: 50% 100%;
+  animation: cfx-grow 0.7s var(--cfx-out) backwards;
+}
+.cfx-bars > span > i.has {
+  background: var(--c-ink, #0d0e13);
+}
+.cfx-bars > span.is-today > i {
+  background: #ff8a1f;
+}
+.cfx-bars small {
+  font: 600 9px/1 "Inter", sans-serif;
+  color: rgba(13, 14, 19, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfx-float-a, .cfx-float-b, .cfx-spin, .cfx-spin-slow, .cfx-twinkle, .cfx-ring-bell, .cfx-clap,
+  .cfx-coin, .cfx-blob, .cfx-hand, .cfx-dot, .cfx-wave {
+    animation: none !important;
+  }
+}
+
+.creator-app .ch3-plan-head h2 { position: relative; }
+.creator-app .ch3-card.sky > strong { padding-right: 26px; }
+.creator-app .real-empty:has(.cfx-empty-art) > p {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+}

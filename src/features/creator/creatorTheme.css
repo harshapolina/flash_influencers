@@ -1,0 +1,328 @@
+/* Influencer theme across every tab: lavender headers with ink text, ink selections,
+   orange / sky / pink colour blocks. Brand screens are untouched. */
+
+.mobile-app.creator-app {
+  --brand-blue: #7b68e6;
+  --brand-blue-deep: #5b48d6;
+  --brand-blue-soft: #ece8ff;
+  --brand-accent: #7b68e6;
+  --brand-canvas: #f5f5f7;
+  --inbox-blue: #7b68e6;
+  --inbox-blue-deep: #5b48d6;
+  --inbox-blue-soft: #ece8ff;
+  --inbox-sky: radial-gradient(circle at 88% 8%, #d6cdff 0, transparent 46%), #b5a6f8;
+  background: #f5f5f7;
+}
+.mobile-app.creator-app > .tab-switch > .screen,
+.mobile-app.creator-app > .screen {
+  background-color: #f5f5f7;
+}
+
+/* Header bubble on Discover / Work / Earn: lavender instead of sky blue. */
+.mobile-app.creator-app .screen.sky-page::before {
+  background: radial-gradient(circle at 88% 10%, #d6cdff 0, transparent 46%), #b5a6f8 !important;
+  box-shadow: 0 14px 34px rgba(123, 104, 230, 0.2) !important;
+}
+/* Text and icons on lavender are ink, not white (white fails contrast there). */
+.mobile-app.creator-app .sky-page > .status-bar,
+.mobile-app.creator-app .sky-page > .creator-section-head,
+.mobile-app.creator-app .sky-page > .creator-section-head * {
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .sky-page > .creator-section-head small,
+.mobile-app.creator-app .sky-page > .creator-section-head span {
+  color: rgba(13, 14, 19, 0.62) !important;
+}
+.mobile-app.creator-app .sky-page > .creator-section-head .round-button {
+  border-color: transparent !important;
+  background: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* Chip rows on lavender: frosted white, the selected one ink. */
+.mobile-app.creator-app .creator-pills > button,
+.mobile-app.creator-app .sky-page .pills > button {
+  border-color: transparent !important;
+  background: rgba(255, 255, 255, 0.5) !important;
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .creator-pills > button.active,
+.mobile-app.creator-app .sky-page .pills > button.active {
+  background: #0d0e13 !important;
+  color: #fff !important;
+}
+
+/* Segmented control (Active / Applications / Completed): ink selection. */
+.mobile-app.creator-app .campaign-tabs > button.active {
+  background: #0d0e13 !important;
+  color: #fff !important;
+  box-shadow: 0 6px 14px rgba(13, 14, 19, 0.2) !important;
+}
+.mobile-app.creator-app .campaign-tabs > button.active span,
+.mobile-app.creator-app .campaign-tabs > button.active b {
+  background: #fff !important;
+  color: #0d0e13 !important;
+}
+
+/* Work: deadline date tile in the warm orange. */
+.mobile-app.creator-app .deadline-date {
+  background: #fdbc5e !important;
+  color: #0d0e13 !important;
+}
+
+/* Earnings: the balance becomes an ink card (like the reference's dark controls). */
+.mobile-app.creator-app .earnings-balance {
+  background: radial-gradient(circle at 92% 6%, rgba(181, 166, 248, 0.35) 0, transparent 44%), #0d0e13 !important;
+  box-shadow: 0 18px 36px rgba(13, 14, 19, 0.26) !important;
+  color: #fff !important;
+}
+.mobile-app.creator-app .earnings-balance::before,
+.mobile-app.creator-app .earnings-balance::after {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+.mobile-app.creator-app .earnings-balance button {
+  background: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .earnings-kpis span,
+.mobile-app.creator-app .earnings-kpis i {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+.mobile-app.creator-app .earnings-period-trigger {
+  background: #f1eeff !important;
+  color: #5b48d6 !important;
+}
+.mobile-app.creator-app .earnings-bar-track {
+  background: #efecfb !important;
+}
+.mobile-app.creator-app .earnings-bar-fill {
+  background: #cfc5fb !important;
+}
+.mobile-app.creator-app .earnings-bar.is-active .earnings-bar-fill,
+.mobile-app.creator-app .earnings-bar.has-value .earnings-bar-fill {
+  background: #b5a6f8 !important;
+}
+
+/* Inbox: lavender header, ink headline, frosted search. */
+.mobile-app.creator-app .inbox-v2-hero,
+.mobile-app.creator-app .inbox-v2-hero *:not(img),
+.mobile-app.creator-app .inbox-v2-favs small {
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .inbox-v2-hero,
+.mobile-app.creator-app .inbox-v2-favs {
+  box-shadow: 0 12px 28px rgba(123, 104, 230, 0.18) !important;
+}
+.mobile-app.creator-app .inbox-v2-favs {
+  background-color: #b5a6f8 !important;
+}
+.mobile-app.creator-app .inbox-v2-search {
+  border-color: transparent !important;
+  background: rgba(255, 255, 255, 0.55) !important;
+}
+.mobile-app.creator-app .inbox-v2-search input::placeholder {
+  color: rgba(13, 14, 19, 0.5) !important;
+}
+.mobile-app.creator-app .inbox-v2-avatar.add {
+  border-color: rgba(13, 14, 19, 0.35) !important;
+  background: rgba(255, 255, 255, 0.45) !important;
+  color: #0d0e13 !important;
+}
+
+/* Visibility checklist on home: a soft lavender block that sits with the palette. */
+.mobile-app.creator-app .vis-card {
+  border-color: transparent !important;
+  background: #ece8ff !important;
+}
+.mobile-app.creator-app .vis-card .vis-icon {
+  background: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+
+/* Inbox header and favourites strip share one lavender surface. */
+.mobile-app.creator-app .inbox-v2-hero,
+.mobile-app.creator-app .inbox-v2-favs {
+  background: radial-gradient(circle at 88% 8%, #d6cdff 0, transparent 47%), #b5a6f8 !important;
+}
+.mobile-app.creator-app .inbox-v2-favs {
+  background-position: 0 calc(-1 * var(--hero-h, 0px)) !important;
+  background-size: 100% calc(var(--hero-h, 0px) + 100%) !important;
+}
+/* Unread count badges: ink instead of blue. */
+.mobile-app.creator-app .inbox-v2-line > b {
+  background: #0d0e13 !important;
+  color: #fff !important;
+}
+.mobile-app.creator-app .inbox-v2-avatar:not(.add) {
+  background: #ece8ff;
+  color: #5b48d6;
+}
+
+/* Leftover sky-blue accents → lavender / ink. */
+.mobile-app.creator-app .real-empty,
+.mobile-app.creator-app .real-empty p,
+.mobile-app.creator-app .creator-market-tools > button > span,
+.mobile-app.creator-app .creator-active-collaborations > button > span:not(.real-cover),
+.mobile-app.creator-app .creator-ai-match-banner > span,
+.mobile-app.creator-app .earnings-title > button,
+.mobile-app.creator-app .inbox-v2-avatar > b {
+  color: #5b48d6 !important;
+}
+.mobile-app.creator-app .creator-market-tools .creator-market-tool-icon {
+  background: #ece8ff !important;
+}
+.mobile-app.creator-app .real-cover {
+  background: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .creator-active-collaborations > button > b {
+  border-color: transparent !important;
+  background: #ece8ff !important;
+  color: #3e2fb0 !important;
+}
+.mobile-app.creator-app .tx-icon.tx-0 {
+  background: #fff1dc !important;
+  color: #b06a00 !important;
+}
+.mobile-app.creator-app .tx-icon.tx-1 {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+.mobile-app.creator-app .earnings-balance > button {
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .creator-opportunities-screen h3 > b {
+  background: #0d0e13 !important;
+  color: #fff !important;
+}
+
+/* Creator profile: lavender header with ink text, matching home. */
+.mobile-app.creator-app .cprof {
+  background: #f5f5f7;
+}
+.mobile-app.creator-app .cprof-hero {
+  background: radial-gradient(circle at 90% 4%, #d6cdff 0, transparent 40%), #b5a6f8 !important;
+  color: #0d0e13 !important;
+  box-shadow: 0 12px 28px rgba(123, 104, 230, 0.2) !important;
+}
+.mobile-app.creator-app .cprof-hero .status-bar,
+.mobile-app.creator-app .cprof-identity,
+.mobile-app.creator-app .cprof-identity * {
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .cprof-identity p,
+.mobile-app.creator-app .cprof-identity small {
+  color: rgba(13, 14, 19, 0.68) !important;
+}
+.mobile-app.creator-app .cprof-icon-btn {
+  background: rgba(255, 255, 255, 0.55) !important;
+  color: #0d0e13 !important;
+}
+.mobile-app.creator-app .cprof-photo {
+  background: #fff !important;
+  color: #5b48d6 !important;
+  box-shadow: 0 10px 24px rgba(91, 72, 214, 0.22) !important;
+}
+.mobile-app.creator-app .cprof-edit {
+  background: #0d0e13 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+.mobile-app.creator-app .cprof-complete-head b {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+.mobile-app.creator-app .cprof-progress i {
+  background: linear-gradient(90deg, #7b68e6, #b5a6f8) !important;
+}
+.mobile-app.creator-app .cprof-next {
+  border-color: #e2dcff !important;
+  background: #f6f4ff !important;
+}
+.mobile-app.creator-app .cprof-next small {
+  color: #5b48d6 !important;
+}
+
+/* Portalled sheets (booking status, briefs) while the influencer app is open. */
+html[data-role="creator"] {
+  --brand-blue: #b5a6f8;
+  --brand-blue-deep: #5b48d6;
+  --brand-blue-soft: #ece8ff;
+}
+html[data-role="creator"] .ibp-icon-success {
+  background: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .bbrief-icon {
+  color: #5b48d6 !important;
+}
+
+/* Inbox header + favourites strip read as one surface: no shadow (or seam) between them. */
+.mobile-app.creator-app .inbox-v2.has-favs .inbox-v2-hero {
+  box-shadow: none !important;
+  border-bottom: 0 !important;
+}
+.mobile-app.creator-app .inbox-v2-favs {
+  border-top: 0 !important;
+  margin-top: -1px;
+}
+.mobile-app.creator-app .inbox-v2.has-favs .inbox-v2-hero {
+  background: radial-gradient(240px 150px at 92% 0%, #d6cdff 0, rgba(214, 205, 255, 0) 100%), #b5a6f8 !important;
+}
+.mobile-app.creator-app .inbox-v2.has-favs .inbox-v2-favs:not(.is-pinned) {
+  background: #b5a6f8 !important;
+}
+
+/* ===== Typeface: Outfit (geometric, rounded) across the creator app only. =====
+   Self-hosted (SIL OFL 1.1). Many legacy rules set `font: … "Manrope"` on the element
+   itself, so the family is forced on every descendant; weights/sizes are left as they are. */
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../assets/fonts/outfit-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../assets/fonts/outfit-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+.mobile-app.creator-app,
+.mobile-app.creator-app :where(*:not(svg, svg *)) {
+  font-family: "Outfit", "Inter", -apple-system, system-ui, sans-serif !important;
+}
+/* Outfit is drawn wide and open: soften the tight tracking that was tuned for Inter,
+   and settle the display weights where the reference sits (semibold, not black). */
+.mobile-app.creator-app :is(h1, h2, h3) {
+  letter-spacing: -0.01em !important;
+}
+.mobile-app.creator-app :is(h1, h2, h3) {
+  font-weight: 600 !important;
+}
+.mobile-app.creator-app .ch3-hero-copy h1 {
+  font-size: 33px !important;
+  line-height: 1.02 !important;
+  position: relative;
+  z-index: 2;
+}
+.mobile-app.creator-app .ch3-socials {
+  gap: 7px;
+  padding-inline: 10px;
+}
+.mobile-app.creator-app .ch3-socials > span {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.mobile-app.creator-app .ch3-socials > span.count {
+  width: auto;
+  padding-inline: 11px;
+  font-size: 13px;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HeaderArt, EmptyArt, CountUp } from "./creatorArt";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
@@ -125,7 +126,7 @@ function EarningsLedgerPage({
       <StatusBar />
       <header className="creator-overlay-head">
         <button className="round-button" type="button" onClick={onBack} aria-label="Back">
-          <Icon name="chevron" size={18} />
+          <Icon name="back" size={18} />
         </button>
         <div>
           <small>{isPending ? "IN TRANSIT" : "SETTLED"}</small>
@@ -353,6 +354,7 @@ export function CreatorEarningsScreen({
   return (
     <div className="screen creator-earnings-screen sky-page">
       <StatusBar />
+      <HeaderArt variant="earn" />
       <header className="creator-section-head">
         <div>
           <small>FINANCES</small>
@@ -361,7 +363,9 @@ export function CreatorEarningsScreen({
       </header>
       <section className={`earnings-balance ${dues > 0 ? "in-minus" : ""}`}>
         <span>{dues > 0 ? "MINUS BALANCE · COMMISSION DUE" : "AVAILABLE TO WITHDRAW"}</span>
-        <strong>{formatMoney(Number(available))}</strong>
+        <strong>
+          <CountUp value={Number(available)} format={(n) => formatMoney(Math.round(n))} />
+        </strong>
         <p>
           <b>{formatMoney(data?.earnedThisMonth ?? 0)}</b> earned this month · {period}
         </p>
@@ -544,6 +548,7 @@ export function CreatorEarningsScreen({
         ))}
         {!visibleTxs.length && (
           <div className="empty-inline">
+            <EmptyArt kind="wallet" />
             <h3>No transactions yet</h3>
             <p>Completed campaigns will show payouts here.</p>
           </div>

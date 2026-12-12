@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { HeaderArt, EmptyArt, CountUp } from "./creatorArt";
+import { motion } from "motion/react";
+import { haptic } from "../../lib/haptics";
 import { Icon } from "../../lib/icons";
 import type { Campaign, CreatorTab, IconName, WorkItem } from "../../types";
 import { api, type SocialAccount } from "../../lib/api";
@@ -10,6 +13,7 @@ import { useAppStore } from "../../store/AppStore";
 import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
 import { LiveBookingCard } from "../bookings/LiveBookingCard";
 import { VisibilityCard } from "./VisibilityCard";
+import { CreatorHomeTop } from "./CreatorHomeTop";
 import { ensureMotionPermission, useGyroWater } from "../../lib/useGyroWater";
 
 function socialAccounts(profile?: Record<string, unknown>) {
@@ -54,6 +58,7 @@ export function CreatorHomeScreen({
   onAnalytics,
   onProfile,
   onAvailability,
+  onSocials,
 }: {
   onExplore: () => void;
   onOpenCampaign?: (campaignId: string) => void;
@@ -64,6 +69,7 @@ export function CreatorHomeScreen({
   onAnalytics?: () => void;
   onProfile?: () => void;
   onAvailability?: () => void;
+  onSocials?: () => void;
 }) {
   const { state, refreshSession, setExactLocation, refreshCreatorInstant, setCreatorInstant } =
     useAppStore();
@@ -126,120 +132,47 @@ export function CreatorHomeScreen({
   const reachLabel = totalViews ? formatSocialCount(totalViews) : "—";
 
   return (
-    <div className="screen brand-v2 creator-home-screen creator-brand-home brand-home-enter">
-      <div className="brand-market-sticky">
-        <StatusBar />
-        <section className="brand-market-top">
-          <header>
-            <button
-              className="brand-market-avatar creator-market-avatar"
-              type="button"
-              onClick={onProfile}
-              aria-label="Open profile"
-            >
-              {avatar ? <img src={avatar} alt="" /> : userName.slice(0, 1)}
-            </button>
-            {exactOpen && (
-              <PreciseLocationSheet
-                current={state.location}
-                subtitle="Brands see how far you are from their shoot, and instant bookings reach you by this spot."
-                onSave={setExactLocation}
-                onClose={() => setExactOpen(false)}
-              />
-            )}
-            <button
-              type="button"
-              className="creator-location-chip"
-              onClick={() => setExactOpen(true)}
-              aria-label="Set exact location"
-            >
-              <small>
-                <Icon name="pin" size={12} /> CREATOR WORKSPACE
-              </small>
-              <strong>
-                {userName} <span>· {location}</span> <Icon name="chevron" size={13} />
-              </strong>
-            </button>
-            <button
-              className="brand-market-bell"
-              type="button"
-              onClick={onNotifications}
-              aria-label="Open notifications"
-            >
-              <Icon name="bell" size={19} />
-              {(work.length > 0 || campaigns.length > 0) && <i />}
-            </button>
-          </header>
-        </section>
-      </div>
-
-      <div className="brand-market-search">
-        <Icon name="search" size={20} />
-        <input
-          placeholder="Search opportunities, brands or campaigns"
-          onKeyDown={(event) => {
-            if (event.key === "Enter") onExplore();
-          }}
+    <div className="screen brand-v2 creator-home-screen creator-brand-home ch3-screen">
+      <StatusBar />
+      {exactOpen && (
+        <PreciseLocationSheet
+          current={state.location}
+          subtitle="Brands see how far you are from their shoot, and instant bookings reach you by this spot."
+          onSave={setExactLocation}
+          onClose={() => setExactOpen(false)}
         />
-        <button type="button" onClick={onExplore} aria-label="Opportunity filters">
-          <Icon name="filter" size={17} />
-        </button>
-      </div>
-
-      <section className="brand-market-banner creator-market-banner">
-        <div className="brand-market-banner-copy">
-          <span>CREATOR COMMAND CENTRE</span>
-          <h1>
-            Be the one
-            <br />
-            they book next.
-          </h1>
-          <p>
-            {istGreeting()} · Available balance · <b>₹{available.toLocaleString("en-IN")}</b>
-            {month > 0 ? ` · +₹${month.toLocaleString("en-IN")} this month` : ""}
-          </p>
-          <div className="brand-market-mode-actions">
-            <button type="button" onClick={onAvailability}>
-              <Icon name="calendar" size={14} />
-              Availability
-            </button>
-            <button
-              type="button"
-              className={`instant-avail-btn${instantOn ? " on" : ""}${availabilityBusy ? " busy" : ""}`}
-              onClick={() => void toggleInstant()}
-              disabled={availabilityBusy}
-              aria-pressed={instantOn}
-              aria-label={instantOn ? "Turn Instant off" : "Turn Instant on"}
-            >
-              <span className="instant-fill" aria-hidden="true">
-                <span className="instant-water" ref={instantFillRef}>
-                  <i />
-                </span>
-              </span>
-              <span className="instant-avail-label">
-                <Icon name="trending" size={14} />
-                Instant
-              </span>
-              <i className={`avail-switch${instantOn ? " on" : ""}`} aria-hidden="true">
-                <b />
-              </i>
-            </button>
-          </div>
-          {instantError ? <p className="instant-avail-error">{instantError}</p> : null}
-        </div>
-      </section>
-
+      )}
+      <CreatorHomeTop
+        name={userName}
+        avatar={avatar}
+        location={location}
+        hasAlerts={work.length > 0 || campaigns.length > 0}
+        available={available}
+        month={month}
+        greeting={istGreeting()}
+        instantOn={instantOn}
+        instantBusy={availabilityBusy}
+        instantError={instantError}
+        socialsConnected={accounts.length}
+        onProfile={onProfile}
+        onLocation={() => setExactOpen(true)}
+        onNotifications={onNotifications}
+        onToggleInstant={() => void toggleInstant()}
+        onAvailability={onAvailability}
+        onSocials={onSocials}
+        onWork={onWork}
+        onEarnings={onEarnings}
+      />
       <VisibilityCard />
-      <LiveBookingCard role="creator" />
 
       <SectionTitle title="Opportunities for you" action="See all" onClick={onExplore} />
       <div className="brand-market-deals">
         {matched.length === 0 && (
           <div className="real-empty">
+            <EmptyArt kind="search" size={110} />
             <Icon name="briefcase" size={18} />
             <p>
               <strong>No open campaigns yet</strong>
-              <small>When a brand posts a campaign that fits you, it shows up here.</small>
             </p>
           </div>
         )}
@@ -261,107 +194,34 @@ export function CreatorHomeScreen({
         ))}
       </div>
 
-      <SectionTitle title="Creator workspace" action="View work" onClick={onWork} />
+      <SectionTitle title="At a glance" action="Analytics" onClick={onAnalytics} />
       <div className="brand-market-ready creator-market-tools">
         <button type="button" onClick={onProfile}>
           <span className="creator-market-tool-icon">
             <Icon name="user" size={18} />
           </span>
           <p>
-            <strong>Profile strength</strong>
-            <small>{strength >= 100 ? "Profile complete" : `${strength}% complete · finish it to rank higher`}</small>
+            <strong>Profile</strong>
           </p>
           <span>{strength}%</span>
-        </button>
-        <button type="button" onClick={onWork}>
-          <span className="creator-market-tool-icon">
-            <Icon name="briefcase" size={18} />
-          </span>
-          <p>
-            <strong>Active work</strong>
-            <small>
-              {activeCount ? `${activeCount} campaign${activeCount === 1 ? "" : "s"} in progress` : "No active campaigns yet"}
-            </small>
-          </p>
-          <span>{activeCount}</span>
-        </button>
-        <button type="button" onClick={onAnalytics}>
-          <span className="creator-market-tool-icon">
-            <Icon name="trending" size={18} />
-          </span>
-          <p>
-            <strong>Performance</strong>
-            <small>{engagement} view rate · {reachLabel} reach</small>
-          </p>
-          <span>{engagement}</span>
-        </button>
-      </div>
-
-      <SectionTitle title="Active collaborations" action="View work" onClick={onWork} />
-      <div className="brand-market-deals creator-active-collaborations">
-        {activeItems.length === 0 && (
-          <div className="real-empty">
-            <Icon name="camera" size={18} />
-            <p>
-              <strong>No active collaborations</strong>
-              <small>Accepted bookings and campaigns you're working on appear here.</small>
-            </p>
-          </div>
-        )}
-        {activeItems.map((item) => (
-          <button key={item.id} type="button" onClick={() => onWork?.()}>
-            <CoverArt label={item.brand || item.title} />
-            <div className="brand-market-deal-shade" />
-            <span>ACTIVE COLLABORATION</span>
-            <strong>{item.title}</strong>
-            <small>{item.brand}</small>
-            <b>{item.status || "Open"}</b>
-          </button>
-        ))}
-      </div>
-
-      <SectionTitle title="This month" action="Analytics" onClick={onAnalytics} />
-      <div className="brand-market-ready creator-market-tools creator-market-insights">
-        <button type="button" onClick={onAnalytics}>
-          <span className="creator-market-tool-icon">
-            <Icon name="trending" size={18} />
-          </span>
-          <p>
-            <strong>Content reach</strong>
-            <small>{reachLabel} views across your content</small>
-          </p>
-          <span>{reachLabel}</span>
         </button>
         <button type="button" onClick={onEarnings}>
           <span className="creator-market-tool-icon">
             <Icon name="wallet" size={18} />
           </span>
           <p>
-            <strong>Creator earnings</strong>
-            <small>₹{month.toLocaleString("en-IN")} earned this month</small>
+            <strong>This month</strong>
           </p>
           <span>{month >= 1000 ? `₹${(month / 1000).toFixed(1).replace(/\.0$/, "")}K` : `₹${month}`}</span>
         </button>
-        <button type="button" onClick={onInbox}>
+        <button type="button" onClick={onAnalytics}>
           <span className="creator-market-tool-icon">
-            <Icon name="message" size={18} />
+            <Icon name="trending" size={18} />
           </span>
           <p>
-            <strong>Inbox</strong>
-            <small>{campaigns.length ? `${campaigns.length} open ${campaigns.length === 1 ? "opportunity" : "opportunities"}` : "Messages from brands"}</small>
+            <strong>Reach</strong>
           </p>
-          <span>{campaigns.length}</span>
-        </button>
-      </div>
-
-      <div className="brand-market-mode-actions" style={{ margin: "8px 18px 28px" }}>
-        <button type="button" onClick={onAvailability}>
-          <Icon name="calendar" size={14} />
-          Availability
-        </button>
-        <button type="button" onClick={onInbox}>
-          <Icon name="message" size={14} />
-          Inbox
+          <span>{reachLabel}</span>
         </button>
       </div>
     </div>
@@ -372,8 +232,8 @@ export function CreatorHomeScreen({
 function CoverArt({ image, label }: { image?: string; label: string }) {
   if (image) return <img src={image} alt="" />;
   return (
-    <span className="real-cover" aria-hidden="true">
-      {label.trim().slice(0, 1).toUpperCase() || "O"}
+    <span className="real-cover cfx-cover" aria-hidden="true">
+      <span className="cfx-cover-mono">{label.trim().slice(0, 1).toUpperCase() || "O"}</span>
     </span>
   );
 }
@@ -485,7 +345,7 @@ export function CreatorAppProfile({
         <div className="cprof-bar">
           {onBack ? (
             <button className="cprof-icon-btn" type="button" aria-label="Back" onClick={onBack}>
-              <Icon name="chevron" size={19} />
+              <Icon name="back" size={19} />
             </button>
           ) : (
             <span />
@@ -500,8 +360,15 @@ export function CreatorAppProfile({
           </button>
         </div>
         <div className="cprof-identity">
-          <div className="cprof-photo">
-            {avatar ? <img src={avatar} alt="" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+          <div className="cprof-photo-wrap">
+            <svg className="cprof-ring" viewBox="0 0 112 112" aria-hidden="true">
+              <circle cx="56" cy="56" r="52" className="track" />
+              <circle cx="56" cy="56" r="52" className="fill" pathLength={100} style={{ strokeDasharray: `${strength} 100` }} />
+            </svg>
+            <div className="cprof-photo">
+              {avatar ? <img src={avatar} alt="" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+            </div>
+            <b className="cprof-ring-badge">{strength}%</b>
           </div>
           <h1>
             {name}
@@ -520,7 +387,7 @@ export function CreatorAppProfile({
 
       <section className="cprof-stats" aria-label="Audience">
         <div>
-          <strong>{formatSocialCount(followers)}</strong>
+          <strong>{followers ? <CountUp value={followers} format={(n) => formatSocialCount(Math.round(n))} /> : "—"}</strong>
           <span>Followers</span>
         </div>
         <div>
@@ -528,7 +395,9 @@ export function CreatorAppProfile({
           <span>View rate</span>
         </div>
         <div>
-          <strong>{accounts.length}</strong>
+          <strong>
+            <CountUp value={accounts.length} />
+          </strong>
           <span>{accounts.length === 1 ? "Account" : "Accounts"}</span>
         </div>
       </section>
@@ -731,17 +600,27 @@ export function CreatorBottomNav({
   };
 
   return (
-    <nav className="bottom-nav creator-bottom-nav" aria-label="Creator navigation">
-      <span className="nav-liquid-glow" aria-hidden />
+    <nav className="bottom-nav creator-bottom-nav tabbar" aria-label="Creator navigation">
       {tabs.map(([label, icon]) => (
         <button
           key={label}
           className={active === label ? "active" : ""}
-          onClick={() => onChange(label)}
+          onClick={() => {
+            if (active !== label) haptic.selection();
+            onChange(label);
+          }}
           type="button"
           aria-label={label}
           aria-current={active === label ? "page" : undefined}
         >
+          {active === label && (
+            <motion.span
+              className="tabbar-pill"
+              layoutId="tabbar-pill"
+              transition={{ type: "spring", bounce: 0.18, duration: 0.42 }}
+              aria-hidden
+            />
+          )}
           <span className="nav-icon-wrap">
             <Icon name={icon} size={22} fill={active === label} />
             {label === "Opportunities" && <OpportunityCount />}

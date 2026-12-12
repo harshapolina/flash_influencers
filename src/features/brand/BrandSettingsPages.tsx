@@ -1009,7 +1009,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
         <>
           <Section kicker="THEME" title="Choose a look">
             <div className="bs-theme-grid">
-              {(["Light", "System", "Dark"] as ThemePreference[]).map((theme) => (
+              {(["Light", "Dark"] as ThemePreference[]).map((theme) => (
                 <button
                   key={theme}
                   type="button"
@@ -1024,7 +1024,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
                     <span />
                   </i>
                   <strong>{theme}</strong>
-                  <small>{theme === "System" ? "Match device" : `${theme} interface`}</small>
+                  <small>{`${theme} interface`}</small>
                 </button>
               ))}
             </div>

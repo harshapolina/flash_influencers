@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
@@ -51,7 +51,13 @@ export function InboxV2({
   imageFor,
   emptyText,
   newChat,
+  heroArt,
+  emptyArt,
 }: {
+  /** Optional decoration drawn inside the header (influencer side only). */
+  heroArt?: ReactNode;
+  /** Optional illustration above the empty-state copy. */
+  emptyArt?: ReactNode;
   className?: string;
   /** Shows a back button when given. */
   onBack?: () => void;
@@ -178,8 +184,9 @@ export function InboxV2({
       const hero = heroRef.current;
       const heroH = heroHeight();
       // One gradient is sliced across the header and the favorites bar so they read as one block.
-      root.style.setProperty("--hero-h", `${heroH}px`);
-      root.style.setProperty("--favs-h", `${favsRef.current?.offsetHeight ?? 0}px`);
+      // Exact (sub-pixel) heights, so the two slices meet without a visible seam.
+      root.style.setProperty("--hero-h", `${hero?.getBoundingClientRect().height ?? heroH}px`);
+      root.style.setProperty("--favs-h", `${favsRef.current?.getBoundingClientRect().height ?? 0}px`);
       // Always leave enough room to scroll the whole header away, even with a short list.
       if (favsRef.current) {
         const needed = `${scroller.clientHeight + heroH}px`;
@@ -224,11 +231,16 @@ export function InboxV2({
     };
 
     update();
+    // Re-measure when the header or favourites change size (web fonts loading, text wrapping).
+    const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onScroll) : null;
+    if (heroRef.current) resize?.observe(heroRef.current);
+    if (favsRef.current) resize?.observe(favsRef.current);
     scroller.addEventListener("scroll", onScroll, { passive: true });
     scroller.addEventListener("scrollend", onScrollEnd);
     window.addEventListener("resize", onScroll);
     return () => {
       cancelAnimationFrame(frame);
+      resize?.disconnect();
       window.clearTimeout(settleTimer);
       scroller.removeEventListener("scroll", onScroll);
       scroller.removeEventListener("scrollend", onScrollEnd);
@@ -281,10 +293,11 @@ export function InboxV2({
     >
       <header className="inbox-v2-hero" ref={heroRef}>
         <StatusBar />
+        {heroArt}
         <div className="inbox-v2-toolbar">
           {onBack && (
             <button className="inbox-v2-icon" type="button" onClick={onBack} aria-label="Back">
-              <Icon name="chevron" size={17} />
+              <Icon name="back" size={17} />
             </button>
           )}
           <label className="inbox-v2-search">
@@ -384,6 +397,7 @@ export function InboxV2({
         ))}
         {loaded && !filtered.length && (
           <div className="inbox-v2-empty">
+            {emptyArt}
             <h3>{query ? "No chats match that search" : "No messages yet"}</h3>
             <p>
               {query ? "Try a name, campaign or a word from the message." : emptyText}

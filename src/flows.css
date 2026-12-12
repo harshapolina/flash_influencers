@@ -50,13 +50,13 @@
 }
 .flow-header small {
   color: #73806e;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.13em;
 }
 .flow-header strong {
   margin-top: 3px;
-  font: 700 14px "Manrope";
+  font: 700 16px "Manrope";
   letter-spacing: -0.025em;
 }
 .flow-scroll {
@@ -83,20 +83,20 @@
 .flow-heading > span,
 .flow-heading > div > span {
   color: #63764e;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.12em;
 }
 .flow-heading h1 {
   margin: 5px 0 0;
   max-width: 340px;
   font: 700 30px/1.05 "Manrope";
-  letter-spacing: -0.055em;
+  letter-spacing: -0.028em;
 }
 .flow-heading p {
   margin: 8px 0 0;
   color: #71776f;
-  font-size: 10px;
+  font-size: 12.5px;
   line-height: 1.55;
 }
 .flow-heading.split > button {
@@ -107,7 +107,7 @@
   padding: 8px 10px;
   background: #e4eadf;
   color: #486141;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 .flow-segment {
@@ -125,7 +125,7 @@
   border-radius: 10px;
   background: transparent;
   color: #767c74;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 .flow-segment button.active {
@@ -191,7 +191,7 @@
 .settings-list strong,
 .transaction-flow-list strong,
 .invite-list strong {
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .notification-feed small,
 .settings-list small,
@@ -199,7 +199,7 @@
 .invite-list small {
   margin-top: 3px;
   color: #858b83;
-  font-size: 7px;
+  font-size: 11px;
 }
 .saved-flow-grid {
   display: grid;
@@ -225,18 +225,18 @@
   display: block;
   margin-top: 10px;
   color: #64804d;
-  font-size: 6px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 .saved-flow-grid h3 {
   margin: 3px 0;
-  font: 700 12px "Manrope";
+  font: 700 14px "Manrope";
 }
 .saved-flow-grid p {
   margin: 0;
   color: #7a8178;
-  font-size: 7px;
+  font-size: 11px;
 }
 .saved-flow-grid article > button {
   width: 100%;
@@ -246,7 +246,7 @@
   border-radius: 9px;
   background: #1e221e;
   color: #fff;
-  font-size: 7px;
+  font-size: 11px;
   font-weight: 700;
 }
 .saved-opportunity {
@@ -267,7 +267,7 @@
   border-radius: 15px;
   background: #20251f;
   color: #5cbcf0;
-  font: 800 13px "Manrope";
+  font: 700 15px "Manrope";
 }
 .flow-progress {
   height: 4px;
@@ -298,8 +298,8 @@
   flex-direction: column;
   gap: 6px;
   color: #545b53;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.04em;
 }
 .flow-form-card input,
@@ -315,7 +315,7 @@
   background: #f8f9f6;
   padding: 0 12px;
   color: #20231f;
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -334,7 +334,7 @@
   display: block;
   margin-top: -2px;
   color: #bd3d39;
-  font-size: 7px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -356,7 +356,7 @@
   padding: 8px 10px;
   text-align: left;
   color: #4e554e;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 .flow-choice-grid button i,
@@ -398,12 +398,12 @@
 }
 .flow-toggle-row strong {
   color: #282c28;
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .flow-toggle-row small {
   margin-top: 3px;
   color: #8a9088;
-  font-size: 7px;
+  font-size: 11px;
 }
 .flow-toggle-row > i {
   position: relative;
@@ -438,8 +438,8 @@
 }
 .flow-review-card > span {
   color: #5cbcf0;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.1em;
 }
 .flow-review-card h3 {
@@ -449,7 +449,7 @@
 .flow-review-card p {
   margin: 0 0 14px;
   color: #b7beb4;
-  font-size: 8px;
+  font-size: 11px;
 }
 .flow-review-card > div {
   display: flex;
@@ -459,7 +459,7 @@
 }
 .flow-review-card div strong,
 .flow-review-card div small {
-  font-size: 8px;
+  font-size: 11px;
 }
 .flow-review-card div small {
   color: #bdc3bb;
@@ -485,7 +485,7 @@
   border: 1px solid #d8dcd4;
   border-radius: 15px;
   background: #fff;
-  font-size: 9px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 .flow-sticky-actions button.primary {
@@ -518,21 +518,21 @@
   display: block;
   margin-top: 18px;
   color: #607049;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.09em;
 }
 .opportunity-flow-hero h1,
 .campaign-workspace-hero h1 {
   margin: 5px 0 3px;
   font: 700 27px/1 "Manrope";
-  letter-spacing: -0.05em;
+  letter-spacing: -0.028em;
 }
 .opportunity-flow-hero p,
 .campaign-workspace-hero p {
   margin: 0;
   color: #6e7669;
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .flow-stat-grid {
   display: grid;
@@ -553,12 +553,12 @@
   border-left: 1px solid #e4e6e1;
 }
 .flow-stat-grid strong {
-  font: 700 13px "Manrope";
+  font: 700 15px "Manrope";
 }
 .flow-stat-grid span {
   margin-top: 2px;
   color: #838981;
-  font-size: 6px;
+  font-size: 10.5px;
 }
 .flow-detail-stack {
   display: flex;
@@ -573,18 +573,18 @@
 }
 .flow-detail-stack section > span {
   color: #65784f;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.09em;
 }
 .flow-detail-stack h3 {
   margin: 6px 0;
-  font: 700 14px/1.25 "Manrope";
+  font: 700 16px/1.25 "Manrope";
 }
 .flow-detail-stack p,
 .flow-detail-stack li {
   color: #6f766d;
-  font-size: 8px;
+  font-size: 11px;
   line-height: 1.55;
 }
 .flow-detail-stack p {
@@ -602,7 +602,7 @@
   border-radius: 11px;
   background: #eaf3e0;
   color: #365436;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 .withdraw-hero,
@@ -612,21 +612,21 @@
 }
 .withdraw-hero span {
   color: #c5cec0;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.1em;
 }
 .withdraw-hero strong {
   display: block;
   margin: 8px 0 2px;
   font: 700 34px "Manrope";
-  letter-spacing: -0.055em;
+  letter-spacing: -0.028em;
 }
 .withdraw-hero p,
 .campaign-workspace-hero p {
   margin: 0;
   color: #adb6aa;
-  font-size: 8px;
+  font-size: 11px;
 }
 .currency-input {
   display: flex;
@@ -670,12 +670,12 @@
   margin: 0;
 }
 .payout-method strong {
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .payout-method small {
   margin-top: 3px;
   color: #858c83;
-  font-size: 7px;
+  font-size: 11px;
 }
 .campaign-workspace-hero > span {
   margin: 0;
@@ -727,7 +727,7 @@
   border-radius: 9px;
   background: #eceee9;
   color: #90968e;
-  font-size: 7px;
+  font-size: 11px;
 }
 .milestone-list > div.done > i {
   background: #def1e4;
@@ -744,12 +744,12 @@
   margin: 0;
 }
 .milestone-list strong {
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .milestone-list small {
   margin-top: 3px;
   color: #8a9088;
-  font-size: 7px;
+  font-size: 11px;
 }
 .submission-preview {
   position: relative;
@@ -781,8 +781,8 @@
   padding: 7px 9px;
   border-radius: 10px;
   background: #ffffffe3;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
 }
 .submission-owner {
   display: flex;
@@ -803,19 +803,19 @@
   margin: 0;
 }
 .submission-owner strong {
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .submission-owner small {
   margin-top: 2px;
   color: #81877f;
-  font-size: 7px;
+  font-size: 11px;
 }
 .submission-owner b {
   padding: 5px 7px;
   border-radius: 8px;
   background: #e8ede3;
   color: #56704b;
-  font-size: 7px;
+  font-size: 11px;
 }
 .review-checklist {
   padding: 0;
@@ -831,7 +831,7 @@
   background: transparent;
   padding: 0 12px;
   text-align: left;
-  font-size: 8px;
+  font-size: 11px;
 }
 .review-checklist i {
   width: 20px;
@@ -856,7 +856,7 @@
   padding: 12px;
   resize: none;
   outline: none;
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .applicant-hero {
   display: flex;
@@ -876,8 +876,8 @@
 }
 .applicant-hero span {
   color: #587146;
-  font-size: 6px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 .applicant-hero h2 {
   margin: 6px 0 2px;
@@ -886,7 +886,7 @@
 .applicant-hero p {
   margin: 0;
   color: #6e7868;
-  font-size: 8px;
+  font-size: 11px;
 }
 .payment-receipt-card {
   display: flex;
@@ -907,17 +907,17 @@
 }
 .payment-receipt-card h3 {
   margin: 10px 0 2px;
-  font: 700 15px "Manrope";
+  font: 700 16.5px "Manrope";
 }
 .payment-receipt-card > p {
   margin: 0;
   color: #81877f;
-  font-size: 8px;
+  font-size: 11px;
 }
 .payment-receipt-card > strong {
   margin: 20px 0;
   font: 700 32px "Manrope";
-  letter-spacing: -0.05em;
+  letter-spacing: -0.028em;
 }
 .payment-receipt-card > div {
   width: 100%;
@@ -925,15 +925,15 @@
   justify-content: space-between;
   padding: 9px 0;
   border-top: 1px solid #e7e9e4;
-  font-size: 8px;
+  font-size: 11px;
 }
 .payment-receipt-card.compact {
   align-items: flex-start;
 }
 .payment-receipt-card.compact > span {
   color: #647750;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
 }
 .analytics-kpis {
   display: grid;
@@ -955,12 +955,12 @@
 .analytics-kpis span {
   margin-top: 2px;
   color: #7c837a;
-  font-size: 7px;
+  font-size: 11px;
 }
 .analytics-kpis small {
   margin-top: auto;
   color: #168158;
-  font-size: 7px;
+  font-size: 11px;
   font-weight: 700;
 }
 .analytics-main-chart {
@@ -980,7 +980,7 @@
 }
 .analytics-main-chart header small {
   color: #adb6a9;
-  font-size: 6px;
+  font-size: 10.5px;
 }
 .analytics-main-chart header strong {
   margin-top: 3px;
@@ -994,8 +994,8 @@
   border-radius: 9px;
   background: #5cbcf0;
   color: #263020;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
 }
 .analytics-main-chart > div {
   height: 125px;
@@ -1015,7 +1015,7 @@
   justify-content: space-between;
   margin-top: 7px;
   color: #8e988b;
-  font-size: 6px;
+  font-size: 10.5px;
 }
 .analytics-top-row {
   display: flex;
@@ -1036,7 +1036,7 @@
 }
 .analytics-top-row b {
   color: #72834c;
-  font: 800 18px "Manrope";
+  font: 700 18px "Manrope";
 }
 .analytics-bars {
   margin-top: 10px;
@@ -1105,15 +1105,15 @@
 }
 .ai-flow-hero small {
   color: #687a50;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.12em;
 }
 .ai-flow-hero h1 {
   max-width: 330px;
   margin: 7px auto 0;
   font: 700 27px/1.08 "Manrope";
-  letter-spacing: -0.05em;
+  letter-spacing: -0.028em;
 }
 .ai-suggestions {
   display: flex;
@@ -1127,7 +1127,7 @@
   background: #fff;
   padding: 9px 11px;
   color: #50584d;
-  font-size: 7px;
+  font-size: 11px;
 }
 .ai-reply {
   display: flex;
@@ -1151,13 +1151,13 @@
 }
 .ai-reply small {
   color: #60744b;
-  font-size: 6px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 .ai-reply p {
   margin: 6px 0 10px;
   color: #465143;
-  font-size: 9px;
+  font-size: 11.5px;
   line-height: 1.55;
 }
 .ai-reply button {
@@ -1166,7 +1166,7 @@
   background: #20251f;
   color: #fff;
   padding: 7px 9px;
-  font-size: 7px;
+  font-size: 11px;
   font-weight: 700;
 }
 .ai-composer {
@@ -1184,7 +1184,7 @@
   outline: 0;
   background: transparent;
   padding-left: 8px;
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .ai-composer button {
   width: 39px;
@@ -1216,14 +1216,14 @@
 }
 .brief-cover small,
 .brief-cover span {
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.1em;
 }
 .brief-cover strong {
   margin: 10px 0;
-  font: 800 44px/0.82 "Manrope";
-  letter-spacing: -0.07em;
+  font: 700 44px/0.82 "Manrope";
+  letter-spacing: -0.028em;
 }
 .flow-download,
 .flow-secondary-action {
@@ -1238,7 +1238,7 @@
   border-radius: 14px;
   background: #fff;
   color: #353b34;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 .public-profile-preview {
@@ -1259,7 +1259,7 @@
   display: block;
   margin-top: 13px;
   color: #5c7448;
-  font: 800 10px "Manrope", sans-serif;
+  font: 700 12.5px "Manrope", sans-serif;
   letter-spacing: 0.1em;
 }
 .public-profile-preview h2 {
@@ -1271,7 +1271,7 @@
   margin: 0 auto;
   max-width: 280px;
   color: #5f695b;
-  font: 500 13px/1.4 "Manrope", sans-serif;
+  font: 500 15px/1.4 "Manrope", sans-serif;
 }
 .public-profile-preview > div {
   display: grid;
@@ -1284,11 +1284,11 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font: 700 16px "Manrope", sans-serif;
+  font: 700 17px "Manrope", sans-serif;
   color: #171a17;
 }
 .public-profile-preview > div small {
-  font: 600 11px "Manrope", sans-serif;
+  font: 600 13px "Manrope", sans-serif;
   color: #5f695b;
 }
 .portfolio-grid {
@@ -1343,7 +1343,7 @@
   display: block;
   margin-top: 14px;
   color: #547145;
-  font: 800 10px "Manrope", sans-serif;
+  font: 700 12.5px "Manrope", sans-serif;
   letter-spacing: 0.08em;
 }
 .verification-flow h2 {
@@ -1354,7 +1354,7 @@
 .verification-flow > p {
   margin: 0 8px 15px;
   color: #5f695b;
-  font: 500 13px/1.5 "Manrope", sans-serif;
+  font: 500 15px/1.5 "Manrope", sans-serif;
 }
 .verification-flow > div {
   display: flex;
@@ -1363,13 +1363,13 @@
   padding: 12px 0;
   border-top: 1px solid #667a5227;
   text-align: left;
-  font: 600 13px "Manrope", sans-serif;
+  font: 600 15px "Manrope", sans-serif;
   color: #2f3a2a;
 }
 .verification-flow > div b {
   margin-left: auto;
   color: #178158;
-  font: 800 12px "Manrope", sans-serif;
+  font: 700 14px "Manrope", sans-serif;
 }
 .subscription-card {
   padding: 23px;
@@ -1379,7 +1379,7 @@
 }
 .subscription-card > span {
   color: #c1c9bd;
-  font: 800 10px "Manrope", sans-serif;
+  font: 700 12.5px "Manrope", sans-serif;
   letter-spacing: 0.08em;
 }
 .subscription-card h2 {
@@ -1393,7 +1393,7 @@
   margin: 20px 0;
   padding-left: 18px;
   color: #c7cec4;
-  font: 500 14px/1.8 "Manrope", sans-serif;
+  font: 500 16px/1.8 "Manrope", sans-serif;
 }
 .subscription-card button {
   width: 100%;
@@ -1402,7 +1402,7 @@
   border-radius: 13px;
   background: #5cbcf0;
   color: #20251f;
-  font: 800 14px "Manrope", sans-serif;
+  font: 700 16px "Manrope", sans-serif;
 }
 .choice-list {
   display: flex;
@@ -1417,7 +1417,7 @@
   border-radius: 15px;
   background: #20251f;
   color: #fff;
-  font: 700 15px "Manrope", sans-serif;
+  font: 700 16.5px "Manrope", sans-serif;
 }
 .flow-success-state {
   position: absolute;
@@ -1443,19 +1443,19 @@
 .flow-success-state > small {
   margin-top: 18px;
   color: #65774d;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
 }
 .flow-success-state h1 {
   margin: 8px 0;
   font: 700 30px/1.05 "Manrope";
-  letter-spacing: -0.055em;
+  letter-spacing: -0.028em;
 }
 .flow-success-state p {
   max-width: 290px;
   margin: 0;
   color: #747b72;
-  font-size: 9px;
+  font-size: 11.5px;
   line-height: 1.55;
 }
 .flow-success-state button {
@@ -1466,7 +1466,7 @@
   border-radius: 15px;
   background: #20251f;
   color: #fff;
-  font-size: 9px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 .flow-toast {
@@ -1482,7 +1482,7 @@
   color: #fff;
   box-shadow: 0 10px 30px #171d1740;
   text-align: center;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
   animation: toastUp 0.35s ease both;
 }
@@ -1518,17 +1518,17 @@
 }
 .flow-inline-card p small {
   color: #67804e;
-  font-size: 6px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 .flow-inline-card p strong {
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 12.5px;
 }
 .flow-inline-card p span {
   margin-top: 2px;
   color: #858b82;
-  font-size: 7px;
+  font-size: 11px;
 }
 .campaign-added-card {
   margin-top: 10px;
@@ -1542,7 +1542,7 @@
   background: #def1e4;
   padding: 9px 11px;
   color: #167a54;
-  font-size: 7px;
+  font-size: 11px;
   font-weight: 700;
 }
 .creator-kpis > button {
@@ -1589,11 +1589,11 @@
 }
 .appearance-options strong {
   margin-top: 5px;
-  font-size: 8px;
+  font-size: 11px;
 }
 .appearance-options small {
   color: #858c83;
-  font-size: 6px;
+  font-size: 10.5px;
 }
 .theme-preview {
   position: relative;
@@ -1661,20 +1661,20 @@
 }
 .about-orbitly-card > small {
   color: #c1c9bd;
-  font-size: 7px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.1em;
 }
 .about-orbitly-card h2 {
   margin: 7px 0;
   max-width: 300px;
   font: 700 25px/1.05 "Manrope";
-  letter-spacing: -0.05em;
+  letter-spacing: -0.028em;
 }
 .about-orbitly-card > p {
   margin: 0 0 20px;
   color: #b8c0b5;
-  font-size: 8px;
+  font-size: 11px;
   line-height: 1.55;
 }
 .about-orbitly-card > div,
@@ -1693,11 +1693,11 @@
 .about-orbitly-card > div strong,
 .about-orbitly-card > button strong {
   flex: 1;
-  font-size: 8px;
+  font-size: 11px;
 }
 .about-orbitly-card > div span {
   color: #aeb7aa;
-  font-size: 7px;
+  font-size: 11px;
 }
 .about-policy-panel {
   margin-top: 12px;
@@ -1707,12 +1707,12 @@
 }
 .about-policy-panel h3 {
   margin: 0 0 6px;
-  font: 700 12px/1.2 "Manrope", sans-serif;
+  font: 700 14px/1.2 "Manrope", sans-serif;
 }
 .about-policy-panel p {
   margin: 0;
   color: #d5ddd1;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
 }
 @keyframes flowScreenIn {

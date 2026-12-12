@@ -1,4 +1,4 @@
-export type ThemePreference = "Light" | "Dark" | "System";
+export type ThemePreference = "Light" | "Dark";
 
 export type NotificationPrefs = {
   campaignUpdates: boolean;
@@ -26,7 +26,7 @@ export type AppPreferences = {
 const STORAGE_KEY = "orbitly.preferences.v1";
 
 const defaultPrefs: AppPreferences = {
-  theme: "System",
+  theme: "Light",
   reduceMotion: false,
   notifications: {
     campaignUpdates: true,
@@ -59,6 +59,8 @@ export function loadPreferences(): AppPreferences {
   return {
     ...defaultPrefs,
     ...stored,
+    // Light is the default; older saves may hold "System", which no longer follows the device.
+    theme: stored.theme === "Dark" ? "Dark" : "Light",
     notifications: { ...defaultPrefs.notifications, ...stored.notifications },
     locale: { ...defaultPrefs.locale, ...stored.locale },
   };
@@ -69,12 +71,7 @@ export function savePreferences(prefs: AppPreferences) {
 }
 
 export function resolveTheme(theme: ThemePreference): "light" | "dark" {
-  if (theme === "Light") return "light";
-  if (theme === "Dark") return "dark";
-  if (typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-    return "dark";
-  }
-  return "light";
+  return theme === "Dark" ? "dark" : "light";
 }
 
 export function applyDocumentTheme(theme: ThemePreference, reduceMotion: boolean) {

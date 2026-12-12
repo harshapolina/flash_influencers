@@ -16,7 +16,7 @@ const stepOf = (s: BookingStatus) => (s === "pending" ? 0 : s === "accepted" ? 1
 const fmtDistance = (m?: number) => (m == null ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`);
 
 /** Pending group requests show once (one card per group), live bookings first, newest first. */
-function ongoing(list: Booking[]) {
+export function ongoing(list: Booking[]) {
   const seen = new Set<string>();
   return list
     .filter((b) => ONGOING.includes(b.status))
@@ -34,7 +34,7 @@ function ongoing(list: Booking[]) {
 }
 
 /** What happens next, in one line, for whoever is looking. */
-function nextStep(b: Booking, role: Role) {
+export function nextStep(b: Booking, role: Role) {
   const peer = role === "brand" ? (b.creatorName || "The creator").split(" ")[0] : b.brandName || "The brand";
   const j = b.journey;
   if (b.closeRequest)
@@ -121,7 +121,7 @@ function dueText(iso?: string) {
   return { when, span, late: ms < 0 };
 }
 
-const STATUS_PILL: Partial<Record<BookingStatus, string>> = {
+export const STATUS_PILL: Partial<Record<BookingStatus, string>> = {
   pending: "Requested",
   accepted: "Booked",
   in_progress: "Shooting",

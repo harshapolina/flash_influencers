@@ -35,6 +35,13 @@ export function CreatorApp() {
   useShareLiveLocation();
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [openCampaignId, setOpenCampaignId] = useState<string | null>(null);
+  // Lets portalled sheets pick up this side's theme.
+  useEffect(() => {
+    document.documentElement.dataset.role = "creator";
+    return () => {
+      delete document.documentElement.dataset.role;
+    };
+  }, []);
 
   // Tapping a booking notification opens Work, where requests are accepted.
   useEffect(() => {
@@ -154,6 +161,9 @@ export function CreatorApp() {
               onProfile={() => setOverlay({ kind: "profile-main" })}
               onAvailability={() =>
                 setOverlay({ kind: "profile-page", page: "Availability", from: "home" })
+              }
+              onSocials={() =>
+                setOverlay({ kind: "profile-page", page: "Social accounts", from: "home" })
               }
             />
           )}

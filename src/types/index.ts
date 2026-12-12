@@ -1,4 +1,5 @@
 export type IconName =
+  | "back"
   | "home"
   | "search"
   | "briefcase"

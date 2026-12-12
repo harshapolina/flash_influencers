@@ -218,7 +218,7 @@ export function ChatThreadScreen({
       <StatusBar />
       <header className="orbit-chat-head">
         <button type="button" className="orbit-chat-icon-btn" onClick={onBack} aria-label="Back">
-          <Icon name="chevron" size={18} />
+          <Icon name="back" size={18} />
         </button>
         <div className="orbit-chat-peer">
           {peerImage ? (

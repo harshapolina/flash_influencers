@@ -93,7 +93,7 @@ export function CreatorProfilePage({
       <StatusBar />
       <header className="creator-overlay-head">
         <button className="round-button" type="button" onClick={onBack} aria-label="Back">
-          <Icon name="chevron" size={18} />
+          <Icon name="back" size={18} />
         </button>
         <div>
           <small>PROFILE</small>
@@ -456,7 +456,7 @@ export function CreatorProfilePage({
         <section className="creator-page-card">
           <h2>Display</h2>
           <div className="appearance-options creator-appearance-options">
-            {(["System", "Light", "Dark"] as ThemePreference[]).map((theme) => (
+            {(["Light", "Dark"] as ThemePreference[]).map((theme) => (
               <button
                 key={theme}
                 type="button"
@@ -465,11 +465,7 @@ export function CreatorProfilePage({
               >
                 <strong>{theme}</strong>
                 <small>
-                  {theme === "System"
-                    ? "Match device"
-                    : theme === "Light"
-                      ? "Orbitly default"
-                      : "Dim for night"}
+                  {theme === "Light" ? "Orbitly default" : "Dim for night"}
                 </small>
               </button>
             ))}

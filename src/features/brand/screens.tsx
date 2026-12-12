@@ -1,4 +1,6 @@
+import { motion } from "motion/react";
 import { brandCampaigns } from "../../data";
+import { haptic } from "../../lib/haptics";
 import { Icon } from "../../lib/icons";
 import type { AppFlow, BrandTab, IconName } from "../../types";
 import { StatusBar } from "../../components/ui/StatusBar";
@@ -144,17 +146,27 @@ export function BottomNav({ active, onChange }: { active: BrandTab; onChange: (t
     ["Profile", "user"],
   ];
   return (
-    <nav className="bottom-nav" aria-label="Primary navigation">
-      <span className="nav-liquid-glow" aria-hidden />
+    <nav className="bottom-nav tabbar" aria-label="Primary navigation">
       {tabs.map(([label, icon]) => (
         <button
           className={active === label ? "active" : ""}
-          onClick={() => onChange(label)}
+          onClick={() => {
+            if (active !== label) haptic.selection();
+            onChange(label);
+          }}
           key={label}
           type="button"
           aria-label={label}
           aria-current={active === label ? "page" : undefined}
         >
+          {active === label && (
+            <motion.span
+              className="tabbar-pill"
+              layoutId="tabbar-pill"
+              transition={{ type: "spring", bounce: 0.18, duration: 0.42 }}
+              aria-hidden
+            />
+          )}
           <span className="nav-icon-wrap">
             <Icon name={icon} size={22} fill={active === label} />
             {label === "Inbox" && <i>3</i>}

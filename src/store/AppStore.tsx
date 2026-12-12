@@ -464,14 +464,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     applyDocumentTheme(state.preferences.theme, state.preferences.reduceMotion);
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      if (state.preferences.theme === "System") {
-        applyDocumentTheme("System", state.preferences.reduceMotion);
-      }
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
   }, [state.preferences.theme, state.preferences.reduceMotion]);
 
   const syncCampaignPrefs = useCallback(

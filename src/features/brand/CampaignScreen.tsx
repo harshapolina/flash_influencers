@@ -83,7 +83,7 @@ export function CampaignScreen({
   ].slice(0, 4);
 
   const actionLabel = (b: Booking) =>
-    b.status === "accepted" ? "Start OTP" : b.status === "delivered" ? "Review" : b.status === "disputed" ? "Issue" : "Track";
+    b.status === "accepted" ? "Start OTP" : b.status === "delivered" ? "Review" : b.status === "disputed" ? "Issue" : "Details";
 
   return (
     <div className="screen simple-screen brand-campaigns-screen sky-page">

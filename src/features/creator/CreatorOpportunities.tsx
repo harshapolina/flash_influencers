@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HeaderArt, EmptyArt } from "./creatorArt";
 import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
@@ -257,6 +258,7 @@ export function CreatorOpportunitiesScreen({
   return (
     <div className="screen creator-opportunities-screen sky-page">
       <StatusBar />
+      <HeaderArt variant="discover" />
       <header className="creator-section-head">
         <div>
           <small>DISCOVER</small>
@@ -615,6 +617,7 @@ export function CreatorOpportunitiesScreen({
         )}
         {!list.length && !loadError && (
           <div className="empty" style={{ padding: 40 }}>
+            <EmptyArt kind="search" />
             <h3>No opportunities</h3>
             <p>Try another filter or clear saved-only mode.</p>
           </div>

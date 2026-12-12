@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { motion } from "motion/react";
 import { campaigns, creators } from "../../data";
 import { Icon } from "../../lib/icons";
 import type { ThemePreference } from "../../lib/preferences";
@@ -79,12 +80,26 @@ export function PrototypeFlowScreen({
   };
 
   return createPortal(
-    <div className="prototype-flow-layer" role="dialog" aria-modal="true">
-      <section className="prototype-flow-screen">
+    <motion.div
+      className="prototype-flow-layer"
+      role="dialog"
+      aria-modal="true"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+    >
+      <motion.section
+        className="prototype-flow-screen"
+        initial={{ x: "100%" }}
+        animate={{ x: 0 }}
+        exit={{ x: "100%" }}
+        transition={{ type: "spring", bounce: 0, duration: 0.42 }}
+      >
         <StatusBar />
         <header className="flow-header">
           <button onClick={onClose} aria-label="Go back">
-            ‹
+            <Icon name="back" size={20} />
           </button>
           <div>
             <small>{kicker}</small>
@@ -920,8 +935,8 @@ export function PrototypeFlowScreen({
             <div className="flow-toast">Your previous campaign is live</div>
           )}
         </div>
-      </section>
-    </div>,
+      </motion.section>
+    </motion.div>,
     document.body,
   );
 }
@@ -1646,7 +1661,7 @@ export function ProfileSectionFlow({
       {lowerTitle.includes("appearance") && (
         <>
           <div className="appearance-options">
-            {(["Light", "System", "Dark"] as ThemePreference[]).map((theme) => (
+            {(["Light", "Dark"] as ThemePreference[]).map((theme) => (
               <button
                 className={prefs.theme === theme ? "active" : ""}
                 onClick={() => {
@@ -1661,7 +1676,7 @@ export function ProfileSectionFlow({
                   <span />
                 </i>
                 <strong>{theme}</strong>
-                <small>{theme === "System" ? "Follow device setting" : `${theme} interface`}</small>
+                <small>{`${theme} interface`}</small>
               </button>
             ))}
           </div>

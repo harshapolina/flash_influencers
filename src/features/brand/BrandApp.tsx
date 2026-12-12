@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { NOTIFICATION_OPEN_EVENT, type NotificationTarget } from "../../components/BookingNotifications";
 import { onOpenBookingChat, onOpenLiveBooking } from "../../lib/bookingEvents";
 import { CreatorDetail } from "../../components/sheets/CreatorDetail";
@@ -21,6 +22,13 @@ export function BrandApp() {
   const { state, toggleLike, toggleSaveCreator, filterCreators, addBooking } = useAppStore();
   const { openChat } = useChat();
   const [tab, setTab] = useState<BrandTab>("Home");
+  // Lets portalled sheets pick up this side's theme.
+  useEffect(() => {
+    document.documentElement.dataset.role = "brand";
+    return () => {
+      delete document.documentElement.dataset.role;
+    };
+  }, []);
   const [selected, setSelected] = useState<Creator | null>(null);
   const [query, setQuery] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -245,8 +253,10 @@ export function BrandApp() {
         />
       )}
 
+      <AnimatePresence>
       {activeFlow && (
         <PrototypeFlowScreen
+          key={`${activeFlow.name}-${activeFlow.title ?? ""}`}
           flow={activeFlow}
           onClose={() => setActiveFlow(null)}
           balance={0}
@@ -271,6 +281,7 @@ export function BrandApp() {
           onWithdraw={() => {}}
         />
       )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -371,7 +371,7 @@ export function FullOnboarding({
             </p>
           </div>
           <button type="button" onClick={back} aria-label={loginOnly ? "Choose account type" : "Return to onboarding"}>
-            ‹
+            <Icon name="back" size={20} />
           </button>
         </section>
         <form
@@ -906,7 +906,7 @@ export function FullOnboarding({
     <div className="flow-screen role-flow">
       <StatusBar />
       <header className="role-header">
-        <button onClick={back}>‹</button>
+        <button onClick={back} aria-label="Back"><Icon name="back" size={20} /></button>
         <div>
           <span>{role === "brand" ? "BRAND" : "CREATOR"} ONBOARDING</span>
           <div>
@@ -1194,7 +1194,7 @@ function CommonShell({
     <div className="flow-screen common-flow">
       <StatusBar />
       <header>
-        <button onClick={back}>‹</button>
+        <button onClick={back} aria-label="Back"><Icon name="back" size={20} /></button>
         <div>
           {[2, 3, 4, 5].map((value) => (
             <i className={step >= value ? "active" : ""} key={value} />
@@ -1746,12 +1746,12 @@ function AvailabilityScheduler({
 
       <section className="availability-calendar">
         <header>
-          <button aria-label="Previous month">‹</button>
+          <button aria-label="Previous month"><Icon name="back" size={18} /></button>
           <div>
             <span>YOUR AVAILABILITY</span>
             <strong>June 2025</strong>
           </div>
-          <button aria-label="Next month">›</button>
+          <button aria-label="Next month"><Icon name="chevron" size={18} /></button>
         </header>
         <div className="calendar-week-labels">
           {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((day) => (
@@ -2930,7 +2930,7 @@ function Onboarding({ onFinish }: { onFinish: () => void }) {
     <div className="onboarding-screen setup-screen">
       <StatusBar />
       <header className="setup-header">
-        <button onClick={back}>‹</button>
+        <button onClick={back} aria-label="Back"><Icon name="back" size={20} /></button>
         <div className="setup-progress">
           {[1, 2, 3].map((item) => (
             <i key={item} className={step >= item ? "active" : ""} />

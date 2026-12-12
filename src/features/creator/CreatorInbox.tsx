@@ -1,4 +1,5 @@
 import { InboxV2, type NewChatPerson } from "../chat/InboxV2";
+import { EmptyArt, HeaderArt } from "./creatorArt";
 
 export function CreatorInbox({
   onBack,
@@ -17,6 +18,8 @@ export function CreatorInbox({
       canOpen={(msg) => Boolean(msg.threadId && onOpenThread)}
       onOpen={(msg) => msg.threadId && onOpenThread?.(msg.threadId)}
       emptyText="When a brand books you, the chat thread opens here."
+      heroArt={<HeaderArt variant="inbox" />}
+      emptyArt={<EmptyArt kind="chat" />}
       newChat={
         onOpenThread
           ? {

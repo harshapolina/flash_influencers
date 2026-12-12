@@ -1,0 +1,215 @@
+/* Influencer craft layer: one elevation system, printed-paper grain on colour blocks,
+   hairline highlights, booking stage tracker, monogram covers, profile completion ring.
+   Quiet by design — detail you feel rather than decoration you notice. */
+
+.creator-app {
+  --cx-hair: rgba(13, 14, 19, 0.07);
+  --cx-elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 0 0.5px var(--cx-hair), 0 1px 2px rgba(13, 14, 19, 0.05),
+    0 12px 28px -16px rgba(13, 14, 19, 0.24);
+  --cx-elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 0 0.5px rgba(13, 14, 19, 0.05), 0 2px 4px rgba(13, 14, 19, 0.06),
+    0 22px 40px -22px rgba(13, 14, 19, 0.38);
+  --cx-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- elevation: every white surface sits on the same light ---------- */
+.creator-app :is(.vis-card, .creator-work-list > article, .earnings-kpi-btn, .earnings-chart-card, .cprof-complete,
+  .cprof-stats, .cprof-group, .creator-notif-row, .inbox-v2-list > button, .brand-market-ready > button,
+  .earnings-tx-list, .creator-opportunities-screen .opportunity-card-item) {
+  box-shadow: var(--cx-elev-1) !important;
+}
+
+/* ---------- colour blocks: grain + top sheen + hairline rim ---------- */
+.creator-app .ch3-card {
+  isolation: isolate;
+  box-shadow: var(--cx-elev-2);
+}
+.creator-app .ch3-card::before,
+.creator-app .ch3-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.creator-app .ch3-card::before {
+  background-image: var(--cx-grain);
+  opacity: 0.12;
+  mix-blend-mode: multiply;
+}
+.creator-app .ch3-card::after {
+  z-index: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0, rgba(255, 255, 255, 0) 38%),
+    radial-gradient(120% 70% at 100% 100%, rgba(13, 14, 19, 0.07) 0, transparent 60%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+.creator-app .ch3-card > :not(.ch3-orb, .ch3-empty-art) {
+  position: relative;
+  z-index: 1;
+}
+.creator-app .ch3-card > .ch3-orb { z-index: 1; }
+.creator-app .ch3-card.sky > strong { padding-right: 0; }
+
+/* "Your plan" count */
+.ch3-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--c-ink, #0d0e13);
+  color: #fff;
+  font: 700 13px/1 "Inter", sans-serif;
+  vertical-align: 4px;
+  letter-spacing: 0;
+}
+
+/* ---------- booking stage tracker ---------- */
+.ch3-track {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  margin-top: 14px;
+}
+.ch3-track-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.ch3-track-bar > i {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(13, 14, 19, 0.12);
+}
+.ch3-track-bar > i.done {
+  background: var(--c-ink, #0d0e13);
+}
+.ch3-track-bar > i.now {
+  background: rgba(13, 14, 19, 0.28);
+}
+.ch3-track-bar > i.now::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--c-ink, #0d0e13);
+  transform-origin: 0 50%;
+  animation: cx-fill 2.4s var(--cfx-out, ease-out) infinite;
+}
+@keyframes cx-fill {
+  0% { scale: 0 1; opacity: 1; }
+  70% { scale: 1 1; opacity: 1; }
+  100% { scale: 1 1; opacity: 0; }
+}
+.ch3-track small {
+  font: 500 12px/1 "Inter", sans-serif;
+  color: rgba(13, 14, 19, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+.ch3-track small b {
+  font-weight: 650;
+  color: var(--c-ink, #0d0e13);
+}
+.ch3-card.sky .ch3-track { margin-top: auto; padding-top: 12px; }
+
+/* ---------- monogram covers (no photo) ---------- */
+.creator-app .brand-market-deals .real-cover.cfx-cover {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 9px),
+    radial-gradient(90% 80% at 90% 10%, #e3dcff 0, transparent 55%),
+    radial-gradient(70% 70% at 10% 100%, #8f7cf0 0, transparent 60%),
+    #b5a6f8 !important;
+  color: transparent !important;
+}
+.creator-app .real-cover.cfx-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--cx-grain);
+  opacity: 0.1;
+  mix-blend-mode: multiply;
+}
+.creator-app .real-cover.cfx-cover > .cfx-cover-mono {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.32);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.4), 0 10px 20px -8px rgba(40, 20, 110, 0.35);
+  color: #0d0e13;
+  font: 700 22px/1 "Inter", sans-serif;
+  letter-spacing: -0.03em;
+}
+
+/* ---------- Work card tops: fine pinstripe + soft light ---------- */
+.creator-app .work-card-top {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 60%),
+    repeating-linear-gradient(135deg, rgba(13, 14, 19, 0.045) 0 1px, transparent 1px 8px) !important;
+}
+
+/* ---------- profile completion ring ---------- */
+.cprof-photo-wrap {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 8px;
+}
+.cprof-photo-wrap .cprof-photo {
+  margin: 0 !important;
+}
+.cprof-ring {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.cprof-ring circle {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.cprof-ring .track {
+  stroke: rgba(255, 255, 255, 0.45);
+}
+.cprof-ring .fill {
+  stroke: #0d0e13;
+  animation: cx-ring 1.2s var(--cfx-out, ease-out) 0.3s backwards;
+}
+@keyframes cx-ring {
+  from { stroke-dasharray: 0 100; }
+}
+.cprof-ring-badge {
+  position: absolute;
+  right: -2px;
+  bottom: 4px;
+  height: 22px;
+  padding: 0 7px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #b5a6f8;
+  border-radius: 999px;
+  background: #0d0e13;
+  color: #fff;
+  font: 700 11px/1 "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch3-track-bar > i.now::after { animation: none; scale: 0.5 1; }
+  .cprof-ring .fill { animation: none; }
+}
+.mobile-app.creator-app .cprof-identity .cprof-ring-badge {
+  color: #fff !important;
+}

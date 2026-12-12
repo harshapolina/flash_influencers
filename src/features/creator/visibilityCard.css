@@ -37,11 +37,11 @@
   gap: 4px;
 }
 .vis-card header strong {
-  font: 800 15px/1.25 Manrope, sans-serif;
+  font: 700 16.5px/1.25 Manrope, sans-serif;
   color: #10232d;
 }
 .vis-card header small {
-  font: 500 12.5px/1.45 Manrope, sans-serif;
+  font: 500 14.5px/1.45 Manrope, sans-serif;
   color: #5b6b75;
   text-wrap: pretty;
 }
@@ -73,11 +73,11 @@
   gap: 3px;
 }
 .vis-card li b {
-  font: 800 13px/1.25 Manrope, sans-serif;
+  font: 700 15px/1.25 Manrope, sans-serif;
   color: #10232d;
 }
 .vis-card li span {
-  font: 500 12px/1.35 Manrope, sans-serif;
+  font: 500 14px/1.35 Manrope, sans-serif;
   color: #6d7c86;
 }
 .vis-card li button {
@@ -88,14 +88,14 @@
   border-radius: 12px;
   background: #10232d;
   color: #fff;
-  font: 800 12px/1 Manrope, sans-serif;
+  font: 700 14px/1 Manrope, sans-serif;
 }
 .vis-card li button:disabled {
   opacity: 0.55;
 }
 .vis-card li em {
   flex: none;
-  font: 800 10px/1 Manrope, sans-serif;
+  font: 700 12.5px/1 Manrope, sans-serif;
   font-style: normal;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -106,6 +106,6 @@
 }
 .vis-msg {
   margin: 0;
-  font: 600 12px/1.4 Manrope, sans-serif;
+  font: 600 14px/1.4 Manrope, sans-serif;
   color: #33454f;
 }

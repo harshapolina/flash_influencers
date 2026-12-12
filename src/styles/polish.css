@@ -1,0 +1,449 @@
+/* ==========================================================================
+   Apple-style polish layer — loaded last, applies across every screen.
+   Type, colour, press feedback, scrolling, sheets, motion, accessibility.
+   ========================================================================== */
+
+/* --- Type: Inter (closest web match to SF Pro), self-hosted so it works offline in the app.
+   The legacy family names used across the CSS ("Manrope", "DM Sans") now resolve to Inter,
+   so every screen gets one consistent typeface. --------------------------------------- */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/inter-latin-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/inter-latin-ext-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/inter-latin-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/inter-latin-ext-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/inter-latin-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/inter-latin-ext-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* --- Tokens: Apple's neutral greys + one motion vocabulary ---------------------------- */
+:root {
+  --black: #1d1d1f;
+  --muted: #6e6e73;
+  --line: #e5e5ea;
+  --paper: #f5f5f7;
+
+  --label: #1d1d1f;
+  --label-2: #6e6e73;
+  --label-3: #aeaeb2;
+  --separator: rgba(60, 60, 67, 0.12);
+  --fill: rgba(118, 118, 128, 0.12);
+
+  /* Critically damped, iOS-like curves */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1); /* UIKit sheet curve */
+  --dur-press: 120ms;
+  --dur-fast: 200ms;
+  --dur-base: 320ms;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-kerning: normal;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Headlines: tight leading, balanced wrapping. Body copy: no orphans. */
+:where(h1, h2, h3, h4) {
+  text-wrap: balance;
+  font-kerning: normal;
+}
+:where(p, small, li) {
+  text-wrap: pretty;
+}
+
+/* Figures line up in prices, counts, timers and tables. */
+:where(.mobile-app) :where(strong, b, time, td, th, [class*="price"], [class*="amount"], [class*="balance"], [class*="count"], [class*="kpi"], [class*="stat"]) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Touch: instant, physical press feedback on every control ------------------------ */
+:where(button, [role="button"], a, label, summary) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:where(button, [role="button"]) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:where(.mobile-app, .stage, [role="dialog"]) :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])) {
+  transition-property: scale, opacity, background-color, border-color, color, box-shadow, transform;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+/* `scale` composes with any transform a component already uses, so nothing jumps. */
+:where(.mobile-app, .stage, [role="dialog"]) :where(button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active) {
+  scale: 0.97;
+  transition-duration: var(--dur-press);
+}
+/* Disabled reads as disabled, never as broken. */
+:where(.mobile-app, .stage, [role="dialog"]) button:disabled {
+  cursor: default;
+}
+
+/* Keyboard focus: a clean ring, only for keyboard users. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid color-mix(in srgb, #0a84ff 70%, transparent);
+  outline-offset: 2px;
+}
+:where(button, a, [tabindex]):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Images never drag or show a long-press callout. */
+:where(.mobile-app, .stage) img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* Text fields: system caret colour, no iOS inner shadow. */
+:where(input, textarea, select) {
+  caret-color: #0a84ff;
+}
+:where(input[type="search"], input[type="text"], input:not([type]), textarea) {
+  -webkit-appearance: none;
+  appearance: none;
+}
+::placeholder {
+  color: var(--label-3);
+  opacity: 1;
+}
+::selection {
+  background: rgba(10, 132, 255, 0.22);
+}
+
+/* --- Scrolling: native momentum, no scrollbars, no rubber-band leaking to the page --- */
+.mobile-app,
+.mobile-app *,
+[role="dialog"],
+[role="dialog"] * {
+  scrollbar-width: none;
+}
+.mobile-app ::-webkit-scrollbar,
+[role="dialog"] ::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+:where(.mobile-app, [role="dialog"]) :where([class*="scroll"], [class*="rail"], [class*="carousel"], [class*="track"], [class*="pills"]) {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* --- Tab bar: pill indicator springs between tabs; icons and labels stay crisp ------ */
+nav.bottom-nav.tabbar {
+  isolation: isolate;
+}
+nav.bottom-nav.tabbar .nav-liquid-glow,
+nav.bottom-nav.tabbar::after {
+  display: none !important;
+}
+nav.bottom-nav.tabbar button {
+  position: relative;
+  scale: 1;
+  background: transparent !important;
+}
+nav.bottom-nav.tabbar button:active {
+  scale: 0.92;
+}
+nav.bottom-nav.tabbar .tabbar-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.04),
+    0 6px 16px rgba(16, 35, 45, 0.1),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+nav.bottom-nav.tabbar button .nav-icon-wrap,
+nav.bottom-nav.tabbar button.active .nav-icon-wrap {
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+nav.bottom-nav.tabbar button > small {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+nav.bottom-nav.tabbar button .nav-icon-wrap svg {
+  transition: color var(--dur-fast) var(--ease-out), scale 0.45s var(--ease-spring);
+}
+nav.bottom-nav.tabbar button.active .nav-icon-wrap svg {
+  scale: 1.06;
+}
+
+/* --- Tab pages: a quick, quiet cross-fade between tabs ------------------------------ */
+.mobile-app > .tab-switch {
+  animation: polishTabIn 0.32s var(--ease-out) both;
+}
+@keyframes polishTabIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- Sheets and dialogs: iOS sheet curve, continuous corners, standard grabber ------- */
+.sheet-handle,
+.code-sheet-grabber {
+  width: 36px !important;
+  height: 5px !important;
+  border-radius: 999px !important;
+  background: rgba(60, 60, 67, 0.3) !important;
+}
+.rsp-grabber::before {
+  width: 36px;
+  margin-left: -18px;
+  background: rgba(60, 60, 67, 0.3);
+}
+
+/* Hairline separators read as Apple separators, not borders. */
+:where(.mobile-app) hr {
+  border: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+/* --- Accessibility ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  :where(button, [role="button"]):active {
+    scale: 1 !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  nav.bottom-nav,
+  .request-status-layer {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  nav.bottom-nav {
+    background: #fff !important;
+  }
+}
+
+/* --- Fixes found while testing ------------------------------------------------------- */
+/* Tab bar pill fills the whole tab (an older rule sized every direct span to 26px). */
+nav.bottom-nav.tabbar > button > .tabbar-pill {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: block !important;
+}
+/* Carousels snap to the page gutter, not the screen edge. */
+.live-track.multi {
+  scroll-padding-inline: var(--app-gutter, 18px);
+}
+/* Explore sort control fits its label ("Best match"), the chip row takes the rest. */
+.explore-screen .explore-toolbar .sort-dropdown-trigger {
+  max-width: none !important;
+}
+.explore-screen .explore-toolbar .sort-dropdown {
+  flex: none;
+}
+/* Every tab page fills the screen, so the background never changes shade halfway down. */
+.mobile-app > .tab-switch > .screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Section "See all" links: Apple-size label and a full 44px tap target without moving the layout. */
+.mobile-app .section-title > button {
+  position: relative;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+.mobile-app .section-title > button::after {
+  content: "";
+  position: absolute;
+  inset: -14px -12px;
+}
+
+/* Booking status sheet: full-width buttons get button-size labels; "Done" is a plain text button. */
+.request-status-popup .request-chat-button {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+.request-status-popup .request-chat-button * {
+  font-size: inherit !important;
+}
+.request-status-popup .request-keep-swiping {
+  min-height: 44px;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  color: var(--label-2) !important;
+}
+.request-status-popup .request-keep-swiping * {
+  font-size: inherit !important;
+  text-decoration: none !important;
+}
+
+/* Pushed pages: motion drives the slide; the old keyframe would fight it. */
+.prototype-flow-screen {
+  animation: none !important;
+  will-change: transform;
+}
+.flow-header > button {
+  display: grid;
+  place-items: center;
+}
+/* Text areas never show a resize grip. */
+textarea {
+  resize: none;
+}
+/* Creator home banner: breathing room between the headline and the greeting line. */
+.brand-market-banner-copy > h1 + p {
+  margin-top: 6px !important;
+}
+
+/* Creator full-screen pages (profile, settings, notifications, inbox) replace the app view:
+   a quick, direction-neutral settle-in so they never pop. */
+.mobile-app.creator-app > .screen:only-child,
+.mobile-app.creator-app > .creator-overlay-screen,
+.mobile-app.creator-app > .creator-app-profile,
+.mobile-app.creator-app > .creator-profile-page {
+  animation: polishPageIn 0.34s var(--ease-out) both;
+}
+@keyframes polishPageIn {
+  /* Opacity only: a transform here would re-anchor fixed headers and footers mid-animation. */
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Back buttons use a real left chevron; cancel the old trick of rotating a right chevron. */
+button[aria-label="Back"] svg,
+button[aria-label="Go back"] svg,
+button[aria-label^="Back to"] svg {
+  transform: none !important;
+  rotate: none !important;
+  scale: 1 !important;
+}
+/* Native time and date fields show their full value. */
+.mobile-app input[type="time"],
+.mobile-app input[type="date"] {
+  min-width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+/* Availability · personal block: the time field gets room for "02:00 PM" plus its icon. */
+.av-block-row {
+  grid-template-columns: minmax(0, 1fr) 132px auto !important;
+}
+.av-block-row input[type="time"] {
+  padding-inline: 10px !important;
+}
+
+/* iOS zooms the page when a field under 16px gets focus. Every text field is 16px+. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+textarea,
+select {
+  font-size: max(16px, 1em) !important;
+}
+
+/* Sign-in: the form sheet reaches the bottom, with readable labels and Apple-size buttons. */
+.orbitly-login-screen {
+  display: flex;
+  flex-direction: column;
+}
+.orbitly-login-screen > .orbitly-login-form {
+  flex: 1 0 auto;
+}
+.orbitly-login-form .orbitly-login-options button,
+.orbitly-login-form .orbitly-login-divider span {
+  font-size: 14px !important;
+}
+.orbitly-login-form .orbitly-login-socials button {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+.orbitly-login-form .orbitly-login-submit {
+  font-size: 17px !important;
+  font-weight: 600 !important;
+}
+.orbitly-login-form > p {
+  font-size: 15px !important;
+}
+.orbitly-login-hero > button,
+.onboard-header > button,
+button[aria-label="Previous month"],
+button[aria-label="Next month"] {
+  display: inline-grid;
+  place-items: center;
+}

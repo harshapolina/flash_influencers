@@ -1,0 +1,232 @@
+/* ==========================================================================
+   Creator palette — one colour system for every creator screen, inner pages
+   and booking sheets included. Brand screens are untouched (everything is
+   scoped to html[data-role="creator"]).
+
+   Ink      #0d0e13   primary buttons, selected states, body text
+   Lavender #b5a6f8   highlights, done steps, primary action on dark cards
+   Soft     #ece8ff   icon tiles, quiet badges
+   Purple   #5b48d6   links, icons, eyebrows, "now" step
+   Green    #2fb36a   online / live dots only (text: #1f8a55)
+   Red      #d0342c   destructive actions only
+   ========================================================================== */
+
+/* 1. Retire the legacy sky / lime / olive variables wherever they're declared. */
+html[data-role="creator"],
+html[data-role="creator"] :is(.mobile-app, .creator-app, .screen, .brand-v2, .cprof, .inbox-v2, .role-complete, .animated-account-success, .request-status-popup, .request-status-layer) {
+  --role-accent: #b5a6f8;
+  --role-accent-strong: #5b48d6;
+  --role-accent-soft: #ece8ff;
+  --role-ink: #0d0e13;
+  --lime: #b5a6f8;
+  --lilac: #d6cdff;
+  --bv2-green: #5b48d6;
+  --brand-accent: #b5a6f8;
+  --brand-action: #0d0e13;
+  --brand-ink: #0d0e13;
+  --ui-ink: #0d0e13;
+  --cp-blue: #5b48d6;
+  --cp-ink: #0d0e13;
+  --inbox-ink: #0d0e13;
+  --inbox-accent: #2fb36a;
+}
+
+/* 2. Buttons — three kinds only. */
+/* Primary: ink fill, white label. */
+html[data-role="creator"] :is(.flow-primary, .min-price-save, .orbitly-login-submit, .vis-card li > button) {
+  background: #0d0e13 !important;
+  border-color: #0d0e13 !important;
+  color: #fff !important;
+}
+/* Secondary / icon buttons: white with ink glyph. */
+html[data-role="creator"] .round-button {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .round-button.active {
+  background: #0d0e13 !important;
+  color: #fff !important;
+}
+/* Text links & triggers: purple. */
+html[data-role="creator"] :is(.earnings-period-trigger, .sort-dropdown-trigger, .min-price-reset) {
+  color: #5b48d6 !important;
+}
+/* Destructive: one red. */
+html[data-role="creator"] :is(.cb-trigger, .cprof-signout) {
+  color: #d0342c !important;
+}
+/* Primary action on dark (live shoot) cards: lavender with ink label. */
+html[data-role="creator"] .hs4-done {
+  background: #b5a6f8 !important;
+  border-color: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .hs4-done * {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .hs4-live {
+  background: radial-gradient(120% 90% at 100% 0%, #2a2547 0, transparent 60%), #0d0e13 !important;
+}
+
+/* 3. Progress & step states: done = lavender, now = purple. */
+html[data-role="creator"] .request-progress > div.done > span {
+  background: #b5a6f8 !important;
+  border-color: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .request-progress > i.done {
+  background: #b5a6f8 !important;
+}
+html[data-role="creator"] :is(.live-steps li.done i, .live-steps li.now i, .bk2-parts li.now i, .track-steps li.done > span) {
+  background: #5b48d6 !important;
+  border-color: #5b48d6 !important;
+  color: #fff !important;
+}
+html[data-role="creator"] :is(.live-steps li.done span, .live-steps li.now span, .trip2-steps li.done span, .trip2-steps li.now span, .hs4-next li.now, .payparts li.now) {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] :is(.hs4-next li.now::before, .payparts li.now i, .ibp-rounds-dots i.used, .counter-rounds > span i.used) {
+  background: #0d0e13 !important;
+  border-color: #0d0e13 !important;
+}
+html[data-role="creator"] :is(.hs4-wait-dots i, .ibp-rounds-dots i.now, .hs4-rec.done) {
+  background: #b5a6f8 !important;
+}
+html[data-role="creator"] .hs4-pick-grid button.on {
+  background: #b5a6f8 !important;
+  border-color: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .hs4-pick-grid button.on span {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .hs4-endcode > small,
+html[data-role="creator"] .verification-channels p small,
+html[data-role="creator"] .creator-earnings-screen > .creator-section-head small {
+  color: #5b48d6 !important;
+}
+
+/* 4. Icon tiles, marks and eyebrows. */
+html[data-role="creator"] :is(.ibp-icon, .ibp-icon-success, .incoming-brand-mark) {
+  background: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] :is(.ibp-eyebrow, .creator-incoming-request > header > span, .creator-ai-match-banner small) {
+  color: #5b48d6 !important;
+}
+html[data-role="creator"] .ibp-otp-row > input {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .ibp-otp-row > input:focus {
+  border-color: #5b48d6 !important;
+  box-shadow: 0 0 0 3px rgba(91, 72, 214, 0.18) !important;
+}
+html[data-role="creator"] :is(.package-icon, .kpi-icon.lime, .creator-profile-menu > button > b, .creator-profile-menu > div > button > b, .activity-tone.t-0) {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+/* Profile rows: one icon treatment instead of green / blue / amber / pink / slate. */
+html[data-role="creator"] .cprof-row-icon,
+html[data-role="creator"] .cprof-row-icon[class*="tint-"] {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+html[data-role="creator"] .cprof-row-value.is-ok,
+html[data-role="creator"] .verify-rows b {
+  color: #1f8a55 !important;
+}
+html[data-role="creator"] .creator-notif-row .notif-icon {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+html[data-role="creator"] .verification-flow > span {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+html[data-role="creator"] .verification-flow > div {
+  color: #0d0e13 !important;
+}
+
+/* 5. Work: next-deadline date chip + card tops. */
+html[data-role="creator"] .creator-work-screen > .next-deadline .deadline-date {
+  background: #b5a6f8 !important;
+}
+html[data-role="creator"] .creator-work-screen > .next-deadline .deadline-date :is(strong, span) {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .work-card-top {
+  background-color: #fdbc5e !important;
+}
+html[data-role="creator"] :is(.work-card-body > p > i, .creator-head-avatar i, .creator-head-online) {
+  background: #2fb36a !important;
+}
+html[data-role="creator"] :is(.campaign-tabs span, .creator-work-tabs span, .creator-inbox-pills > button > span, .compact-chips button) {
+  color: rgba(13, 14, 19, 0.62);
+}
+
+/* 6. Availability calendar: open days in lavender, not olive. */
+html[data-role="creator"] .av-day.is-open {
+  background: #ece8ff !important;
+  border-color: #d6cdff !important;
+  color: #3e2fb0 !important;
+}
+html[data-role="creator"] .av-legend .is-open {
+  background: #b5a6f8 !important;
+}
+html[data-role="creator"] .av-day.is-range:is(.is-booked, .is-google, .is-personal) {
+  background: #b5a6f8 !important;
+  color: #0d0e13 !important;
+}
+
+/* 7. Earnings: balance button label, active bar, ledger. */
+html[data-role="creator"] .earnings-balance > button,
+html[data-role="creator"] .earnings-balance > button *,
+html[data-role="creator"] .earnings-balance > button svg {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] :is(.earnings-bar.is-active .earnings-bar-fill, .earnings-chart > div > span.active) {
+  background: #5b48d6 !important;
+}
+html[data-role="creator"] :is(.earnings-period-menu button, .earnings-ledger-brand) {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .earnings-period-menu button.active {
+  background: #0d0e13 !important;
+  color: #fff !important;
+}
+
+/* 8. Pricing editor: ink instead of navy-teal. */
+html[data-role="creator"] :is(.min-price-list b, .min-price-input input) {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .min-price-input:focus-within {
+  border-color: #5b48d6 !important;
+}
+html[data-role="creator"] .min-price-chips button {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .min-price-chips button.on {
+  background: #0d0e13 !important;
+  border-color: #0d0e13 !important;
+  color: #fff !important;
+}
+
+/* 9. Leftovers set with !important on long selectors in the shared CSS. */
+html[data-role="creator"] .mobile-app .creator-earnings-screen.sky-page .earnings-balance > button,
+html[data-role="creator"] .mobile-app .creator-earnings-screen.sky-page .earnings-balance > button *,
+html[data-role="creator"] .mobile-app .creator-earnings-screen.sky-page .earnings-balance > button svg {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .mobile-app .sky-page :is(.creator-pills, .explore-pills) > button.active,
+html[data-role="creator"] .mobile-app .explore-screen.sky-page .explore-pills > button.active {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .mobile-app .creator-work-screen > .next-deadline .deadline-date,
+html[data-role="creator"] .mobile-app .creator-work-screen > .next-deadline .deadline-date :is(strong, span) {
+  color: #0d0e13 !important;
+}
+html[data-role="creator"] .mobile-app .creator-work-screen :is(.campaign-tabs, .creator-work-tabs) span {
+  color: rgba(13, 14, 19, 0.62) !important;
+}
+html[data-role="creator"] .mobile-app .creator-work-screen :is(.campaign-tabs, .creator-work-tabs) button.active span {
+  color: #0d0e13 !important;
+}

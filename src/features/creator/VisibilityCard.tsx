@@ -11,11 +11,11 @@ const stateText = (r: AccountRequirement, info: AccountStatusInfo) => {
     if (r.state === "pending_review") return "Uploaded · waiting for Orbitly to review";
     if (r.state === "rejected") return doc?.rejectionReason ? `Not accepted: ${doc.rejectionReason}` : "Not accepted · upload a new one";
     if (r.state === "expired") return "Expired · upload a new one";
-    return "Not uploaded yet";
+    return "";
   }
-  if (r.kind === "social") return "Connect Instagram or YouTube from your Profile";
-  if (r.kind === "email") return "Verify your email from your Profile";
-  return r.description || "Still to do";
+  if (r.kind === "social") return "From your Profile";
+  if (r.kind === "email") return "From your Profile";
+  return "";
 };
 
 /**
@@ -76,13 +76,6 @@ export function VisibilityCard() {
         </span>
         <div>
           <strong>{waitingOnly ? "Almost there" : visible ? "Complete your profile" : "Brands can't find you yet"}</strong>
-          <small>
-            {visible && !waitingOnly
-              ? "Brands can already find you. Add this so your profile stays verified."
-              : waitingOnly
-              ? "We're reviewing what you sent. You'll appear in Instant and Schedule once it's approved."
-              : `Finish ${unmet.length === 1 ? "this step" : "these steps"} to appear in Instant and Schedule searches.`}
-          </small>
         </div>
       </header>
       <ul>
@@ -92,7 +85,7 @@ export function VisibilityCard() {
             <li key={r.key} className={r.state === "pending_review" ? "pending" : ""}>
               <div>
                 <b>{r.label}</b>
-                <span>{stateText(r, info)}</span>
+                {stateText(r, info) && <span>{stateText(r, info)}</span>}
               </div>
               {canUpload && (
                 <button

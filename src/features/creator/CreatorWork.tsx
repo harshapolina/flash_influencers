@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { HeaderArt, EmptyArt } from "./creatorArt";
 import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
@@ -258,7 +259,7 @@ export function CreatorWorkScreen({
             aria-label="Back to campaigns"
             onClick={() => setCalendarOpen(false)}
           >
-            <Icon name="chevron" size={18} />
+            <Icon name="back" size={18} />
           </button>
           <div>
             <small>SCHEDULE</small>
@@ -440,6 +441,7 @@ export function CreatorWorkScreen({
   return (
     <div className="screen creator-work-screen sky-page">
       <StatusBar />
+      <HeaderArt variant="work" />
       <header className="creator-section-head">
         <div>
           <small>MY WORK</small>
@@ -570,6 +572,7 @@ export function CreatorWorkScreen({
         ))}
         {!list.length && (
           <div className="work-empty">
+            <EmptyArt kind={tab === "completed" ? "check" : tab === "applications" ? "clock" : "briefcase"} />
             <span className="work-empty-icon" aria-hidden="true">
               <Icon name={tab === "completed" ? "check" : tab === "applications" ? "clock" : "briefcase"} size={22} />
             </span>

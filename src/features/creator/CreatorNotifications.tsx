@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { HeaderArt, EmptyArt } from "./creatorArt";
 import { api } from "../../lib/api";
 import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
@@ -84,6 +85,7 @@ export function CreatorNotifications({
   return (
     <div className="screen creator-overlay-screen creator-notifications-screen">
       <StatusBar />
+      <HeaderArt variant="notifications" />
       <header className="creator-overlay-head">
         <button
           className="round-button work-back-btn"
@@ -91,7 +93,7 @@ export function CreatorNotifications({
           onClick={onBack}
           aria-label="Back"
         >
-          <Icon name="chevron" size={18} />
+          <Icon name="back" size={18} />
         </button>
         <div>
           <small>UPDATES</small>
@@ -167,6 +169,7 @@ export function CreatorNotifications({
         })}
         {!list.length && (
           <div className="empty-inline creator-notif-empty">
+            <EmptyArt kind="bell" />
             <h3>You’re all caught up</h3>
             <p>Brand bookings and payout updates will show here.</p>
           </div>

@@ -223,7 +223,7 @@ export function BookingTrackScreen({ bookingId, onClose }: { bookingId: string; 
             <StatusBar />
             <div className="track-bar">
               <button type="button" className="track-round" onClick={onClose} aria-label="Back">
-                <Icon name="chevron" size={18} />
+                <Icon name="back" size={18} />
               </button>
               <strong>Track {first}</strong>
               <button type="button" className="track-round" onClick={() => frame(true)} aria-label="Recenter map">
