@@ -195,10 +195,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, purpose }),
     }),
-  verifyOtp: (email: string, code: string) =>
-    request<{ verified: boolean; token?: string; user?: ApiUser }>("/auth/otp/verify", {
+  verifyOtp: (email: string, code: string, signUp?: { role: "brand" | "creator"; name?: string }) =>
+    request<{ verified: boolean; created?: boolean; token?: string; user?: ApiUser }>("/auth/otp/verify", {
       method: "POST",
-      body: JSON.stringify({ email, code }),
+      body: JSON.stringify({ email, code, ...(signUp || {}) }),
     }),
   me: () => request<{ user: ApiUser }>("/auth/me"),
   accountStatus: () => request<AccountStatusInfo>("/account/status"),

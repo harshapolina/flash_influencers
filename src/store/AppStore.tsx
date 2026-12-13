@@ -72,6 +72,8 @@ type AppStoreValue = {
   completeOnboarding: (role: OnboardingRole, profile?: Record<string, unknown>) => Promise<void>;
   demoEnter: (role: OnboardingRole) => Promise<void>;
   login: (email: string, password: string, role?: OnboardingRole) => Promise<ApiUser>;
+  /** Sign in (or sign up, with a role) with the 6-digit code emailed to them. */
+  codeLogin: (email: string, code: string, role?: OnboardingRole) => Promise<ApiUser>;
   googleLogin: (idToken: string, role?: OnboardingRole) => Promise<ApiUser | { needsRole: true; email: string; name: string }>;
   resetSession: () => void;
   setUser: (user: ApiUser | null, token?: string | null) => void;
@@ -506,6 +508,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (!result?.token || !result?.user) {
           throw new Error("Login failed. Please try again.");
         }
+        setToken(result.token);
+        setUser(result.user, result.token);
+        await refreshSession();
+        return result.user;
+      },
+      codeLogin: async (email, code, role) => {
+        const result = await api.verifyOtp(email, code, role ? { role } : undefined);
+        if (!result.token || !result.user) throw new Error("That code didn't work. Try again.");
         setToken(result.token);
         setUser(result.user, result.token);
         await refreshSession();

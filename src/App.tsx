@@ -1,6 +1,7 @@
 import { BookingNotifications, NOTIFICATION_OPEN_EVENT, type NotificationTarget } from "./components/BookingNotifications";
 import type { AppNotification } from "./lib/api";
 import { FullOnboarding } from "./features/onboarding/FullOnboarding";
+import { SignIn } from "./features/onboarding/SignIn";
 import { BrandApp } from "./features/brand/BrandApp";
 import { CreatorApp } from "./features/creator/CreatorApp";
 import { ChatProvider } from "./features/chat/ChatProvider";
@@ -39,7 +40,27 @@ function AuthGate() {
     return (
       <div className="stage">
         <div className="mobile-app">
-          <FullOnboarding initialPhase="login" onFinish={completeOnboarding} />
+          <SignIn />
+        </div>
+      </div>
+    );
+  }
+
+  // New accounts set up their profile first (face check, social ownership for creators), then wait
+  // for review. Until then the marketplace stays closed, so an unvetted profile is never shown.
+  if (!state.onboardingDone) {
+    const u = state.user;
+    return (
+      <div className="stage">
+        <div className="mobile-app">
+          <FullOnboarding
+            key={u.id}
+            initialPhase="role"
+            initialRole={u.role === "creator" ? "creator" : "brand"}
+            initialStep={u.onboardingPhase === "role" ? u.onboardingStep || 0 : 0}
+            onFinish={(role) => completeOnboarding(role)}
+            onSignOut={resetSession}
+          />
         </div>
       </div>
     );

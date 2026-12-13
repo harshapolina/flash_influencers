@@ -10505,7 +10505,11 @@ html[data-role="brand"] .cprof-row {
   color: var(--cp-ink);
 }
 html[data-role="brand"] .cprof-row + .cprof-row {
+  /* The divider between rows: a 1px line after the icon, not a fill over the whole row. */
   background-image: linear-gradient(var(--cp-line), var(--cp-line));
+  background-size: calc(100% - 56px) 1px;
+  background-repeat: no-repeat;
+  background-position: right top;
 }
 html[data-role="brand"] .cprof-row:active {
   background: #f5f5f7;

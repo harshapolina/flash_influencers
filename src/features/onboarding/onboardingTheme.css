@@ -1,0 +1,64 @@
+/* Onboarding in the app's own look: Outfit, ink #0d0e13, lavender. The old flow paints everything
+   through these variables, so pointing them at our palette restyles every step at once. */
+html :is(.flow-screen, .role-flow, .role-complete, .common-flow, .splash-flow, .intro-flow, .animated-account-success, .account-status-screen) {
+  --role-accent: #5b48d6 !important;
+  --role-accent-strong: #0d0e13 !important;
+  --role-accent-soft: #ece8ff !important;
+  --role-ink: #0d0e13 !important;
+  --auth-green: #5b48d6 !important;
+  --auth-green-deep: #0d0e13 !important;
+  --auth-lime: #b5a6f8 !important;
+  --auth-soft: #ece8ff !important;
+  --auth-ink: #0d0e13 !important;
+  --auth-canvas: #f5f5f7 !important;
+  --auth-line: #e7e5ef !important;
+}
+html :is(.flow-screen, .role-complete, .account-status-screen),
+html :is(.flow-screen, .role-complete, .account-status-screen) * {
+  font-family: "Outfit", system-ui, sans-serif !important;
+  letter-spacing: -0.005em;
+}
+
+/* Primary button: solid ink, always visible. */
+html :is(.flow-screen, .role-complete) :is(.flow-primary, .onboard-primary, .common-action) {
+  min-height: 54px;
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: #0d0e13 !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 14px 30px -18px rgba(13, 14, 19, 0.55) !important;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease;
+}
+html :is(.flow-screen, .role-complete) :is(.flow-primary, .onboard-primary, .common-action) * { color: #fff !important; }
+html :is(.flow-screen, .role-complete) :is(.flow-primary, .onboard-primary, .common-action):active:not(:disabled) { transform: scale(0.97); }
+html :is(.flow-screen, .role-complete) :is(.flow-primary, .onboard-primary, .common-action):disabled { opacity: 0.35; }
+
+/* Header progress. */
+html .role-flow .role-header > div > div { background: #e7e5ef !important; }
+html .role-flow .role-header > div > div i { background: #0d0e13 !important; }
+
+/* Chips: lavender when picked. */
+html .flow-screen .choice-grid button {
+  border: 1px solid #e7e5ef !important;
+  background: #fff !important;
+  color: #0d0e13 !important;
+  border-radius: 999px !important;
+  font-weight: 500 !important;
+}
+html .flow-screen .choice-grid button.active {
+  border-color: #b5a6f8 !important;
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+  font-weight: 600 !important;
+}
+
+/* Fields. */
+html .flow-screen :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus {
+  border-color: #b5a6f8 !important;
+  box-shadow: 0 0 0 3px rgba(181, 166, 248, 0.28) !important;
+  outline: none !important;
+}
+
+/* Footer note. */
+html .role-flow .role-footer { background: linear-gradient(to top, #f5f5f7 70%, rgba(245, 245, 247, 0)) !important; }

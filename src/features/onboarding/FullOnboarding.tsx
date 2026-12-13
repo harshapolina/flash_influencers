@@ -8,19 +8,26 @@ import type { IconName, OnboardingRole } from "../../types";
 import { openAdminConsole } from "../../lib/appMode";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { SocialConnect } from "./SocialConnect";
+import "./onboardingTheme.css";
 
 export function FullOnboarding({
   onFinish,
   initialPhase = "common",
   initialRole = "brand",
+  initialStep = 0,
+  onSignOut,
 }: {
   onFinish: (role: OnboardingRole) => void | Promise<void>;
   initialPhase?: "common" | "role" | "login";
   initialRole?: OnboardingRole;
+  /** Resume a signed-in user's onboarding where they left it. */
+  initialStep?: number;
+  /** Signed-in onboarding: Back on the first step signs out instead of opening the old sign-up. */
+  onSignOut?: () => void;
 }) {
   const { setUser, login, googleLogin, demoEnter } = useAppStore();
   const [phase, setPhase] = useState<"common" | "role" | "login">(initialPhase);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [role, setRole] = useState<OnboardingRole>(initialRole);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -290,6 +297,10 @@ export function FullOnboarding({
       setStep((value) => value - 1);
     }
     else if (phase === "role") {
+      if (onSignOut) {
+        onSignOut();
+        return;
+      }
       setPhase("common");
       setStep(6);
     }

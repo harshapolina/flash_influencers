@@ -212,6 +212,9 @@ authRouter.post("/otp/verify", signInLimit, async (req, res) => {
       .object({
         email: z.string().email(),
         code: z.string().min(4).max(8),
+        /** Sign-up by code: a new email becomes an account of this role. */
+        role: z.enum(["brand", "creator"]).optional(),
+        name: z.string().trim().min(1).max(80).optional(),
       })
       .parse(req.body);
     const email = body.email.toLowerCase().trim();
@@ -238,10 +241,41 @@ authRouter.post("/otp/verify", signInLimit, async (req, res) => {
       if (user) await refreshVerificationFlags(user.id).catch((e) => console.warn("[verification] refresh failed", e));
     }
 
+    // New email + a chosen role: create the account right here. The email is proven by the code,
+    // there is no password to forget, and the account starts restricted until onboarding and
+    // review (face check, social ownership, admin approval) are done.
+    let created = false;
+    if (!user && body.role) {
+      const now = new Date().toISOString();
+      const fresh = {
+        id: nanoid(),
+        // Left for onboarding to fill: a name guessed from the email is often wrong.
+        name: body.name || "",
+        email,
+        passwordHash: await hashPassword(nanoid(32)),
+        authProvider: "password" as const,
+        role: body.role,
+        emailVerified: true,
+        onboardingDone: false,
+        onboardingStep: 0,
+        onboardingPhase: "role" as const,
+        profile: {},
+        applicationStatus: "draft" as const,
+        accountStatus: "restricted" as const,
+        tokenVersion: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await store.createUser(fresh);
+      await store.ensurePrefs(fresh.id, {});
+      user = fresh;
+      created = true;
+    }
+
     if (!user) return ok(res, { verified: true });
 
     const token = await issueUserToken(user);
-    return ok(res, { verified: true, token, user: publicUser(user) });
+    return ok(res, { verified: true, created, token, user: publicUser(user) });
   } catch (error) {
     return fail(res, error);
   }

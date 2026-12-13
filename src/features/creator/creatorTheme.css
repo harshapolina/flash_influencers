@@ -408,3 +408,24 @@ html:is([data-role="creator"], [data-role="brand"]) .booking-error {
   font-weight: 500;
   line-height: 1.35;
 }
+
+/* Earnings: all twelve months fit the card (no hidden Nov/Dec off to the side). */
+.mobile-app:is(.creator-app, .brand-app) .earnings-chart.earnings-chart-months {
+  display: grid !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  grid-auto-flow: column !important;
+  gap: 5px !important;
+  overflow: visible !important;
+}
+.mobile-app:is(.creator-app, .brand-app) .earnings-chart.earnings-chart-months .earnings-bar {
+  width: auto !important;
+  min-width: 0 !important;
+}
+.mobile-app:is(.creator-app, .brand-app) .earnings-chart.earnings-chart-months .earnings-bar-track {
+  width: 100% !important;
+}
+.mobile-app:is(.creator-app, .brand-app) .earnings-chart.earnings-chart-months .earnings-bar small,
+.mobile-app:is(.creator-app, .brand-app) .earnings-chart.earnings-chart-months .earnings-bar > span:last-child {
+  font-size: 10.5px !important;
+  letter-spacing: 0 !important;
+}
