@@ -149,15 +149,6 @@ export function CreatorDetail({
               </span>
             )}
           </div>
-          <h3>Why {firstName} fits your brand</h3>
-          <div className="ai-note">
-            <Icon name="sparkles" />
-            <p>
-              Strong audience overlap with urban women 18–34 and <strong>2.1× higher</strong>{" "}
-              engagement than your category average.
-              <small>AI insight · Results are estimates</small>
-            </p>
-          </div>
           {record && record.brands.length > 0 && (
             <>
               <h3>Brands worked with</h3>

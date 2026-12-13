@@ -1,8 +1,8 @@
-/* Influencer craft layer: one elevation system, printed-paper grain on colour blocks,
+/* Craft layer (influencer and brand apps): one elevation system, printed-paper grain on colour blocks,
    hairline highlights, booking stage tracker, monogram covers, profile completion ring.
    Quiet by design — detail you feel rather than decoration you notice. */
 
-.creator-app {
+:is(.creator-app, .brand-app) {
   --cx-hair: rgba(13, 14, 19, 0.07);
   --cx-elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 0 0.5px var(--cx-hair), 0 1px 2px rgba(13, 14, 19, 0.05),
     0 12px 28px -16px rgba(13, 14, 19, 0.24);
@@ -12,19 +12,19 @@
 }
 
 /* ---------- elevation: every white surface sits on the same light ---------- */
-.creator-app :is(.vis-card, .creator-work-list > article, .earnings-kpi-btn, .earnings-chart-card, .cprof-complete,
+:is(.creator-app, .brand-app) :is(.vis-card, .creator-work-list > article, .earnings-kpi-btn, .earnings-chart-card, .cprof-complete,
   .cprof-stats, .cprof-group, .creator-notif-row, .inbox-v2-list > button, .brand-market-ready > button,
   .earnings-tx-list, .creator-opportunities-screen .opportunity-card-item) {
   box-shadow: var(--cx-elev-1) !important;
 }
 
 /* ---------- colour blocks: grain + top sheen + hairline rim ---------- */
-.creator-app .ch3-card {
+:is(.creator-app, .brand-app) .ch3-card {
   isolation: isolate;
   box-shadow: var(--cx-elev-2);
 }
-.creator-app .ch3-card::before,
-.creator-app .ch3-card::after {
+:is(.creator-app, .brand-app) .ch3-card::before,
+:is(.creator-app, .brand-app) .ch3-card::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -32,23 +32,23 @@
   border-radius: inherit;
   pointer-events: none;
 }
-.creator-app .ch3-card::before {
+:is(.creator-app, .brand-app) .ch3-card::before {
   background-image: var(--cx-grain);
   opacity: 0.12;
   mix-blend-mode: multiply;
 }
-.creator-app .ch3-card::after {
+:is(.creator-app, .brand-app) .ch3-card::after {
   z-index: 0;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0, rgba(255, 255, 255, 0) 38%),
     radial-gradient(120% 70% at 100% 100%, rgba(13, 14, 19, 0.07) 0, transparent 60%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
 }
-.creator-app .ch3-card > :not(.ch3-orb, .ch3-empty-art) {
+:is(.creator-app, .brand-app) .ch3-card > :not(.ch3-orb, .ch3-empty-art) {
   position: relative;
   z-index: 1;
 }
-.creator-app .ch3-card > .ch3-orb { z-index: 1; }
-.creator-app .ch3-card.sky > strong { padding-right: 0; }
+:is(.creator-app, .brand-app) .ch3-card > .ch3-orb { z-index: 1; }
+:is(.creator-app, .brand-app) .ch3-card.sky > strong { padding-right: 0; }
 
 /* "Your plan" count */
 .ch3-count {
@@ -117,7 +117,7 @@
 .ch3-card.sky .ch3-track { margin-top: auto; padding-top: 12px; }
 
 /* ---------- monogram covers (no photo) ---------- */
-.creator-app .brand-market-deals .real-cover.cfx-cover {
+:is(.creator-app, .brand-app) .brand-market-deals .real-cover.cfx-cover {
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 9px),
     radial-gradient(90% 80% at 90% 10%, #e3dcff 0, transparent 55%),
@@ -125,7 +125,7 @@
     #b5a6f8 !important;
   color: transparent !important;
 }
-.creator-app .real-cover.cfx-cover::after {
+:is(.creator-app, .brand-app) .real-cover.cfx-cover::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -133,7 +133,7 @@
   opacity: 0.1;
   mix-blend-mode: multiply;
 }
-.creator-app .real-cover.cfx-cover > .cfx-cover-mono {
+:is(.creator-app, .brand-app) .real-cover.cfx-cover > .cfx-cover-mono {
   position: absolute;
   top: 16px;
   right: 16px;
@@ -152,7 +152,7 @@
 }
 
 /* ---------- Work card tops: fine pinstripe + soft light ---------- */
-.creator-app .work-card-top {
+:is(.creator-app, .brand-app) .work-card-top {
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 60%),
     repeating-linear-gradient(135deg, rgba(13, 14, 19, 0.045) 0 1px, transparent 1px 8px) !important;

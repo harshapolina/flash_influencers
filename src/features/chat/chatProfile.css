@@ -1,0 +1,135 @@
+/* Brand profile sheet (creator taps a brand in chat). */
+.bp-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(13, 14, 19, 0.42);
+}
+.bp-sheet {
+  position: relative;
+  width: min(100%, 480px);
+  padding: 10px 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+  border-radius: 28px 28px 0 0;
+  background: #fff;
+  font-family: "Outfit", system-ui, sans-serif;
+  color: #0d0e13;
+}
+.bp-sheet .sheet-handle { margin: 0 auto 6px; }
+.bp-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f0eff4;
+  color: #0d0e13;
+}
+.bp-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 10px; text-align: center; }
+.bp-logo {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 8px;
+  border-radius: 24px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #d6cdff, #b5a6f8);
+  font-size: 30px;
+  font-weight: 700;
+}
+.bp-logo img { width: 100%; height: 100%; object-fit: cover; }
+.bp-head h2 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.bp-verified {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #5b48d6;
+  color: #fff;
+}
+.bp-person { margin: 0; font-size: 14px; color: #3d3d48; font-weight: 500; }
+.bp-sub { margin: 0; font-size: 13.5px; color: #6b6b78; }
+
+.bp-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 18px 0 14px;
+  padding: 14px 0;
+  border-radius: 18px;
+  background: #f5f5f7;
+}
+.bp-stats > div { display: grid; gap: 2px; text-align: center; }
+.bp-stats > div + div { border-left: 1px solid #e7e5ef; }
+.bp-stats strong { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.bp-stats small { font-size: 12px; color: #6b6b78; }
+
+.bp-notes { display: grid; gap: 8px; margin-bottom: 18px; }
+.bp-notes p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #3d3d48;
+}
+.bp-notes svg { flex: none; color: #5b48d6; }
+
+.bp-actions { display: flex; gap: 10px; }
+.bp-actions button {
+  flex: 1;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 16px;
+  font: 600 15px "Outfit", system-ui, sans-serif;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.bp-actions button:active { transform: scale(0.97); }
+.bp-call { background: #ece8ff; color: #5b48d6; }
+.bp-msg { background: #0d0e13; color: #fff; }
+
+/* Chat header: tap the person (photo or name) to see their profile. */
+.orbit-chat-head .is-tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.orbit-chat-head .is-tappable:active { opacity: 0.7; }
+
+/* Quick replies above the composer. */
+.orbit-chat-quick {
+  display: flex;
+  gap: 8px;
+  padding: 6px 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.orbit-chat-quick::-webkit-scrollbar { display: none; }
+.orbit-chat-quick button {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid #e7e5ef;
+  border-radius: 999px;
+  background: #fff;
+  color: #0d0e13;
+  font: 500 13.5px "Outfit", system-ui, sans-serif;
+  white-space: nowrap;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease;
+}
+.orbit-chat-quick button:active { transform: scale(0.96); background: #ece8ff; }

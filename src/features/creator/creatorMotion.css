@@ -1,9 +1,8 @@
-/* Influencer motion + vector art. Everything here is scoped to .creator-app (or the
-   cfx- prefix), so the brand side never sees it. Entrances use `translate`/`scale`
+/* Motion + vector art for both apps. Scoped to :is(.creator-app, .brand-app) / .brand-app (or the cfx- prefix). Entrances use `translate`/`scale`
    (individual transform properties) with fill-mode `backwards`, so they never fight
    an element's own transform and leave nothing behind once they finish. */
 
-.creator-app {
+:is(.creator-app, .brand-app) {
   --cfx-out: cubic-bezier(0.23, 1, 0.32, 1);
   --cfx-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -27,44 +26,44 @@
   }
 }
 
-.creator-app > .tab-switch > .screen > :not(.status-bar),
-.creator-app > .screen > :not(.status-bar),
-.creator-app .ch3 > *,
-.creator-app .cprof-hero > :not(.status-bar) {
+:is(.creator-app, .brand-app) > .tab-switch > .screen > :not(.status-bar),
+:is(.creator-app, .brand-app) > .screen > :not(.status-bar),
+:is(.creator-app, .brand-app) .ch3 > *,
+:is(.creator-app, .brand-app) .cprof-hero > :not(.status-bar) {
   animation: cfx-rise 0.55s var(--cfx-out) backwards;
 }
-.creator-app > .tab-switch > .screen > :nth-child(2),
-.creator-app > .screen > :nth-child(2),
-.creator-app .ch3 > :nth-child(1) { animation-delay: 30ms; }
-.creator-app > .tab-switch > .screen > :nth-child(3),
-.creator-app > .screen > :nth-child(3),
-.creator-app .ch3 > :nth-child(2) { animation-delay: 80ms; }
-.creator-app > .tab-switch > .screen > :nth-child(4),
-.creator-app > .screen > :nth-child(4),
-.creator-app .ch3 > :nth-child(3) { animation-delay: 140ms; }
-.creator-app > .tab-switch > .screen > :nth-child(5),
-.creator-app > .screen > :nth-child(5),
-.creator-app .ch3 > :nth-child(4) { animation-delay: 190ms; }
-.creator-app > .tab-switch > .screen > :nth-child(6),
-.creator-app > .screen > :nth-child(6),
-.creator-app .ch3 > :nth-child(5) { animation-delay: 230ms; }
-.creator-app > .tab-switch > .screen > :nth-child(n + 7),
-.creator-app > .screen > :nth-child(n + 7),
-.creator-app .ch3 > :nth-child(n + 6) { animation-delay: 270ms; }
+:is(.creator-app, .brand-app) > .tab-switch > .screen > :nth-child(2),
+:is(.creator-app, .brand-app) > .screen > :nth-child(2),
+:is(.creator-app, .brand-app) .ch3 > :nth-child(1) { animation-delay: 30ms; }
+:is(.creator-app, .brand-app) > .tab-switch > .screen > :nth-child(3),
+:is(.creator-app, .brand-app) > .screen > :nth-child(3),
+:is(.creator-app, .brand-app) .ch3 > :nth-child(2) { animation-delay: 80ms; }
+:is(.creator-app, .brand-app) > .tab-switch > .screen > :nth-child(4),
+:is(.creator-app, .brand-app) > .screen > :nth-child(4),
+:is(.creator-app, .brand-app) .ch3 > :nth-child(3) { animation-delay: 140ms; }
+:is(.creator-app, .brand-app) > .tab-switch > .screen > :nth-child(5),
+:is(.creator-app, .brand-app) > .screen > :nth-child(5),
+:is(.creator-app, .brand-app) .ch3 > :nth-child(4) { animation-delay: 190ms; }
+:is(.creator-app, .brand-app) > .tab-switch > .screen > :nth-child(6),
+:is(.creator-app, .brand-app) > .screen > :nth-child(6),
+:is(.creator-app, .brand-app) .ch3 > :nth-child(5) { animation-delay: 230ms; }
+:is(.creator-app, .brand-app) > .tab-switch > .screen > :nth-child(n + 7),
+:is(.creator-app, .brand-app) > .screen > :nth-child(n + 7),
+:is(.creator-app, .brand-app) .ch3 > :nth-child(n + 6) { animation-delay: 270ms; }
 /* The home hero is a container that animates itself: don't double-move it. */
-.creator-app .ch3-screen > .ch3 { animation: none; }
+:is(.creator-app, .brand-app) .ch3-screen > .ch3 { animation: none; }
 
 /* ---------- list rows: cascade in ---------- */
-.creator-app :is(.creator-work-list > article, .creator-notif-list > *, .inbox-v2-list > button,
+:is(.creator-app, .brand-app) :is(.creator-work-list > article, .creator-notif-list > *, .inbox-v2-list > button,
   .earnings-tx-list > *, .earnings-ledger-list > *, .creator-opportunities-screen .opportunity-card-item,
   .ch3-plan > *, .cprof-group > *, .cprof-stats > *, .earnings-kpis > *, .brand-market-deals > *, .creator-market-tools > *) {
   animation: cfx-pop-in 0.5s var(--cfx-out) backwards;
 }
-.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(1) { animation-delay: 120ms; }
-.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(2) { animation-delay: 170ms; }
-.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(3) { animation-delay: 210ms; }
-.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(4) { animation-delay: 245ms; }
-.creator-app :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(n + 5) { animation-delay: 275ms; }
+:is(.creator-app, .brand-app) :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(1) { animation-delay: 120ms; }
+:is(.creator-app, .brand-app) :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(2) { animation-delay: 170ms; }
+:is(.creator-app, .brand-app) :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(3) { animation-delay: 210ms; }
+:is(.creator-app, .brand-app) :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(4) { animation-delay: 245ms; }
+:is(.creator-app, .brand-app) :is(.creator-work-list, .creator-notif-list, .inbox-v2-list, .earnings-ledger-list, .ch3-plan, .cprof-group, .cprof-stats, .earnings-kpis, .brand-market-deals, .creator-market-tools) > :nth-child(n + 5) { animation-delay: 275ms; }
 
 /* Earnings chart bars grow from the baseline. */
 @keyframes cfx-grow {
@@ -72,19 +71,19 @@
     scale: 1 0;
   }
 }
-.creator-app .earnings-bar-fill {
+:is(.creator-app, .brand-app) .earnings-bar-fill {
   transform-origin: 50% 100%;
   animation: cfx-grow 0.7s var(--cfx-out) backwards;
 }
-.creator-app .earnings-bar:nth-child(2) .earnings-bar-fill { animation-delay: 40ms; }
-.creator-app .earnings-bar:nth-child(3) .earnings-bar-fill { animation-delay: 80ms; }
-.creator-app .earnings-bar:nth-child(4) .earnings-bar-fill { animation-delay: 120ms; }
-.creator-app .earnings-bar:nth-child(5) .earnings-bar-fill { animation-delay: 160ms; }
-.creator-app .earnings-bar:nth-child(6) .earnings-bar-fill { animation-delay: 200ms; }
-.creator-app .earnings-bar:nth-child(n + 7) .earnings-bar-fill { animation-delay: 240ms; }
+:is(.creator-app, .brand-app) .earnings-bar:nth-child(2) .earnings-bar-fill { animation-delay: 40ms; }
+:is(.creator-app, .brand-app) .earnings-bar:nth-child(3) .earnings-bar-fill { animation-delay: 80ms; }
+:is(.creator-app, .brand-app) .earnings-bar:nth-child(4) .earnings-bar-fill { animation-delay: 120ms; }
+:is(.creator-app, .brand-app) .earnings-bar:nth-child(5) .earnings-bar-fill { animation-delay: 160ms; }
+:is(.creator-app, .brand-app) .earnings-bar:nth-child(6) .earnings-bar-fill { animation-delay: 200ms; }
+:is(.creator-app, .brand-app) .earnings-bar:nth-child(n + 7) .earnings-bar-fill { animation-delay: 240ms; }
 
 /* Profile progress bar fills in. */
-.creator-app .cprof-progress i {
+:is(.creator-app, .brand-app) .cprof-progress i {
   transform-origin: 0 50%;
   animation: cfx-grow-x 0.9s var(--cfx-out) 0.25s backwards;
 }
@@ -100,7 +99,7 @@
   60% { scale: 1.12; }
   100% { scale: 1.06; }
 }
-.creator-app nav.creator-bottom-nav.tabbar > button.active .nav-icon-wrap svg {
+:is(.creator-app, .brand-app) nav.creator-bottom-nav.tabbar > button.active .nav-icon-wrap svg {
   animation: cfx-icon-pop 0.42s var(--cfx-out);
 }
 
@@ -177,10 +176,10 @@
 .cfx-num { font-variant-numeric: tabular-nums; }
 
 /* ---------- header art inside the lavender bubble ---------- */
-.creator-app .screen.sky-page,
-.creator-app .creator-notifications-screen,
-.creator-app .cprof-hero,
-.creator-app .inbox-v2-hero {
+:is(.creator-app, .brand-app) .screen.sky-page,
+:is(.creator-app, .brand-app) .creator-notifications-screen,
+:is(.creator-app, .brand-app) .cprof-hero,
+:is(.creator-app, .brand-app) .inbox-v2-hero {
   position: relative;
 }
 .cfx-head-art {
@@ -204,10 +203,10 @@
 .cfx-head-art .s1 { top: 6px; left: 18px; }
 .cfx-head-art .s2 { bottom: 18px; right: 2px; animation-delay: 1.1s; }
 /* Keep the header copy and controls above the art. */
-.creator-app .sky-page > .creator-section-head,
-.creator-app .creator-notifications-screen > .creator-overlay-head,
-.creator-app .cprof-hero > *:not(.cfx-head-art),
-.creator-app .inbox-v2-hero > *:not(.cfx-head-art) {
+:is(.creator-app, .brand-app) .sky-page > .creator-section-head,
+:is(.creator-app, .brand-app) .creator-notifications-screen > .creator-overlay-head,
+:is(.creator-app, .brand-app) .cprof-hero > *:not(.cfx-head-art),
+:is(.creator-app, .brand-app) .inbox-v2-hero > *:not(.cfx-head-art) {
   position: relative;
   z-index: 1;
 }
@@ -225,17 +224,17 @@
 .cfx-empty-art > svg {
   overflow: visible;
 }
-.creator-app :is(.work-empty, .empty-inline, .inbox-v2-empty, .real-empty, .empty) {
+:is(.creator-app, .brand-app) :is(.work-empty, .empty-inline, .inbox-v2-empty, .real-empty, .empty) {
   text-align: center;
 }
-.creator-app .work-empty:has(.cfx-empty-art) .work-empty-icon {
+:is(.creator-app, .brand-app) .work-empty:has(.cfx-empty-art) .work-empty-icon {
   display: none;
 }
-.creator-app .real-empty:has(.cfx-empty-art) {
+:is(.creator-app, .brand-app) .real-empty:has(.cfx-empty-art) {
   flex-direction: column;
   align-items: center;
 }
-.creator-app .real-empty:has(.cfx-empty-art) > svg {
+:is(.creator-app, .brand-app) .real-empty:has(.cfx-empty-art) > svg {
   display: none;
 }
 
@@ -281,9 +280,9 @@
   }
 }
 
-.creator-app .ch3-plan-head h2 { position: relative; }
-.creator-app .ch3-card.sky > strong { padding-right: 26px; }
-.creator-app .real-empty:has(.cfx-empty-art) > p {
+:is(.creator-app, .brand-app) .ch3-plan-head h2 { position: relative; }
+:is(.creator-app, .brand-app) .ch3-card.sky > strong { padding-right: 26px; }
+:is(.creator-app, .brand-app) .real-empty:has(.cfx-empty-art) > p {
   display: grid;
   justify-items: center;
   width: 100%;

@@ -33,12 +33,12 @@
   color: #fff !important;
   stroke: #fff !important;
 }
-.mobile-app.creator-app .cprof-edit-row {
+.mobile-app:is(.creator-app, .brand-app) .cprof-edit-row {
   display: flex;
   justify-content: center;
   gap: 8px;
 }
-.mobile-app.creator-app .cprof-edit-row .cprof-edit:first-child {
+.mobile-app:is(.creator-app, .brand-app) .cprof-edit-row .cprof-edit:first-child {
   background: #fff !important;
   color: #0d0e13 !important;
   box-shadow: inset 0 0 0 1px #e4e2ec !important;

@@ -110,11 +110,11 @@ export function SearchArea({
         <div className="sa-actions">
           <button type="button" onClick={locate} disabled={Boolean(locating)}>
             <Icon name="pin" size={13} />
-            {locating ? "Locating…" : "Use my exact location"}
+            {locating ? "Locating…" : "Use my location"}
           </button>
           <button type="button" onClick={onChange}>
             <Icon name="search" size={13} />
-            Search or drag pin
+            Search map
           </button>
         </div>
         {error ? <p className="sa-error">{error}</p> : null}
@@ -171,9 +171,9 @@ function AreaMap({ lat, lon, radiusKm, onTap }: { lat: number; lon: number; radi
     marker.current = L.marker([lat, lon], { icon: pin, interactive: false }).addTo(m);
     circle.current = L.circle([lat, lon], {
       radius: radiusKm * 1000,
-      color: "#278fc5",
+      color: "#5b48d6",
       weight: 1.5,
-      fillColor: "#5cbcf0",
+      fillColor: "#b5a6f8",
       fillOpacity: 0.14,
       interactive: false,
     }).addTo(m);

@@ -109,3 +109,99 @@ export function installBackButton() {
   });
 }
 
+
+/**
+ * Phones in a browser: the system back (Safari's edge swipe, Android's back key) walks the same
+ * in-app stack instead of leaving the site. One guard entry sits on top of history; each back pops
+ * it, we go back one step in the app and put the guard back. With nothing left, the back goes through.
+ */
+let webInstalled = false;
+export function installWebBack() {
+  if (webInstalled || Capacitor.isNativePlatform()) return;
+  const ua = navigator.userAgent;
+  const phone = /iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (!phone) return;
+  webInstalled = true;
+
+  const GUARD = { orbitlyBack: true };
+  if (!(history.state && history.state.orbitlyBack)) history.pushState(GUARD, "");
+  let leaving = false;
+  window.addEventListener("popstate", () => {
+    if (leaving) return;
+    if (handleBack()) history.pushState(GUARD, "");
+    else {
+      leaving = true;
+      history.back();
+    }
+  });
+
+  const standalone = Boolean((navigator as Navigator & { standalone?: boolean }).standalone) || matchMedia("(display-mode: standalone)").matches;
+  if (standalone && /iPhone|iPad|iPod/.test(ua)) installEdgeSwipe();
+}
+
+/**
+ * A Home Screen app on iPhone has no Safari around it, so no swipe-back. Give it one:
+ * drag in from the left edge, a chevron follows the finger, let go past the line to go back.
+ */
+function installEdgeSwipe() {
+  const EDGE = 22;
+  const GO = 72;
+  let start: { x: number; y: number; id: number } | null = null;
+  let dx = 0;
+  let cue: HTMLDivElement | null = null;
+
+  const showCue = (x: number, y: number) => {
+    if (!cue) {
+      cue = document.createElement("div");
+      cue.className = "edge-back-cue";
+      cue.setAttribute("aria-hidden", "true");
+      cue.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
+      document.body.appendChild(cue);
+    }
+    const p = Math.min(1, x / GO);
+    cue.style.top = `${y - 22}px`;
+    cue.style.transform = `translateX(${Math.min(x, GO) * 0.75 - 44}px) scale(${0.7 + p * 0.3})`;
+    cue.style.opacity = String(p);
+    cue.classList.toggle("is-ready", x >= GO);
+  };
+  const hideCue = () => {
+    if (!cue) return;
+    cue.style.opacity = "0";
+    cue.style.transform = "translateX(-44px) scale(0.7)";
+  };
+
+  window.addEventListener(
+    "touchstart",
+    (e) => {
+      const t = e.touches[0];
+      start = e.touches.length === 1 && t.clientX <= EDGE ? { x: t.clientX, y: t.clientY, id: t.identifier } : null;
+      dx = 0;
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!start) return;
+      const t = [...e.touches].find((x) => x.identifier === start!.id);
+      if (!t) return;
+      dx = t.clientX - start.x;
+      if (Math.abs(t.clientY - start.y) > 60 && dx < 30) {
+        start = null;
+        hideCue();
+        return;
+      }
+      if (dx > 6) showCue(dx, t.clientY);
+    },
+    { passive: true },
+  );
+  window.addEventListener("touchend", () => {
+    if (start && dx >= GO) handleBack();
+    start = null;
+    hideCue();
+  });
+  window.addEventListener("touchcancel", () => {
+    start = null;
+    hideCue();
+  });
+}

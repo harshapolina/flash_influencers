@@ -24,6 +24,15 @@ const STATUS_TEXT: Partial<Record<Booking["status"], string>> = {
   disputed: "Under review",
 };
 
+/** "2026-12-12" → "Today" / "13 Dec"; anything else ("Today", "Fri") passes through. */
+function prettyDate(d: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const day = new Date(`${d}T00:00:00+05:30`);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  if (d === today) return "Today";
+  return day.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+}
+
 export const openOfferOf = (b: Booking | null) => b?.offers?.find((o) => o.status === "open") || null;
 const feeOf = (b: Booking) => b.creatorFee ?? b.money?.creatorFee ?? b.price;
 
@@ -82,7 +91,7 @@ export function DealBar({
         <span className="deal-bar-title">
           <small>
             {booking.deliverable}
-            {booking.date ? ` · ${booking.date}${booking.time ? ` ${booking.time}` : ""}` : ""}
+            {booking.date ? ` · ${prettyDate(booking.date)}${booking.time ? ` ${booking.time}` : ""}` : ""}
           </small>
           <strong>
             {formatInr(fee)}
@@ -146,7 +155,7 @@ export function DealBar({
           )}
           {!canChange && booking.status !== "completed" && (
             <p className="deal-note">
-              <Icon name="shield" size={11} /> Price is locked once the shoot starts.
+              <Icon name="shield" size={11} /> Locked once the shoot starts
             </p>
           )}
           {error ? <p className="deal-error">{error}</p> : null}

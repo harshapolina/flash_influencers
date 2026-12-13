@@ -6,6 +6,7 @@ import { Icon } from "../../lib/icons";
 import { addIstDays, formatIstLabel, startOfIstDay, toIstIsoDate } from "../../lib/istDate";
 import { distanceKm, formatDistance, type AppLocation } from "../../lib/location";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
+import { useBackHandler } from "../../lib/backButton";
 import { useAppStore } from "../../store/AppStore";
 import { DemoCheckout, type PayMethod } from "../../features/bookings/DemoCheckout";
 import { AccuracyChip, PreciseLocationSheet } from "../../features/bookings/PreciseLocationSheet";
@@ -110,6 +111,9 @@ export function BookingSheet({
   const [extraIds, setExtraIds] = useState<number[]>([]);
   // Coming from the Book creators form, everything is already filled in: show it as one summary, editable on tap.
   const [editing, setEditing] = useState(!draft);
+  // Editing a request from the summary is a step deeper: back returns to the summary, not out.
+  const editingDraft = Boolean(draft) && editing;
+  useBackHandler(() => setEditing(false), editingDraft);
   const [paying, setPaying] = useState(false);
 
   const barterOnly = paymentType === "barter";
@@ -272,9 +276,14 @@ export function BookingSheet({
       <div className="bottom-sheet booking-sheet ob-sheet bk2" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
         <header className="bk2-head">
+          {editingDraft && (
+            <button type="button" className="bk2-back" onClick={() => setEditing(false)} aria-label="Back">
+              <Icon name="back" size={16} />
+            </button>
+          )}
           <div>
             <span>{bookingType === "instant" ? "INSTANT BOOKING" : "SCHEDULED BOOKING"}</span>
-            <h2>{draft ? "Check your request" : "Build your booking"}</h2>
+            <h2>{editingDraft ? "Edit request" : draft ? "Check your request" : "Build your booking"}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Close">
             <Icon name="close" />
@@ -306,7 +315,7 @@ export function BookingSheet({
               </i>
               <div>
                 <h3>Your request</h3>
-                <small>From your Book creators form · {firstName} sees this before accepting</small>
+                <small>{firstName} sees this first</small>
               </div>
               <button type="button" className="bk2-edit" onClick={() => setEditing(true)}>
                 Edit
@@ -370,7 +379,7 @@ export function BookingSheet({
           <>
         {section(
           `What should ${firstName} make?`,
-          "Pick everything you need, with how many of each",
+          "Pick one or more",
           <DeliverablePicker value={deliverables} onChange={setDeliverables} priceOf={unitPrice} />,
         )}
 
@@ -620,7 +629,7 @@ export function BookingSheet({
               <li className="now">
                 <i>1</i>
                 <span>
-                  Now · 20% token<small>Held by Orbitly, refunded if {firstName} declines</small>
+                  Now · 20% token<small>Refunded if declined</small>
                 </span>
                 <b>{formatInr(token)}</b>
               </li>
@@ -686,8 +695,8 @@ export function BookingSheet({
           title="Reserve with a 20% token"
           subtitle={
             remote
-              ? `Held in escrow. The ${formatInr(total - token)} balance is charged only after you approve the content.`
-              : `Held in escrow. ${formatInr(shootPart)} is due when the shoot ends and the last ${formatInr(total - token - shootPart)} only after you approve the content.`
+              ? `Rest ${formatInr(total - token)} after you approve`
+              : `${formatInr(shootPart)} after the shoot · ${formatInr(total - token - shootPart)} after you approve`
           }
           onCancel={() => setPaying(false)}
           onPaid={(m) => void submit(m)}

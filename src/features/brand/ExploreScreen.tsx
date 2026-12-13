@@ -3,6 +3,7 @@ import { Icon } from "../../lib/icons";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { AppFlow, Creator, ExploreFilters } from "../../types";
+import { HeaderArt } from "../creator/creatorArt";
 
 const PILLS = ["For you", "Fashion", "UGC", "Nearby", "Available"] as const;
 
@@ -117,11 +118,12 @@ export function ExploreScreen({
   return (
     <div className="screen explore-screen explore-screen-v2 sky-page">
       <StatusBar />
+      <HeaderArt variant="discover" />
       <header className="explore-head">
         <div>
           <small>FIND CREATORS</small>
           <h1>Explore</h1>
-          <p>{visibleList.length ? `${visibleList.length} creators` : "Find creators to book"}</p>
+          <p>{visibleList.length ? `${visibleList.length} ${visibleList.length === 1 ? "creator" : "creators"}` : "Find creators to book"}</p>
         </div>
         <button
           type="button"
@@ -138,7 +140,7 @@ export function ExploreScreen({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, city, or niche"
+          placeholder="Search name or city"
           enterKeyHint="search"
         />
         <button type="button" onClick={onFilter} aria-label="Open filters">

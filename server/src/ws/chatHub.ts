@@ -17,7 +17,23 @@ type Outbound =
   | { type: "typing"; threadId: string; userId: string; name?: string }
   | { type: "error"; error: string }
   | { type: "notification"; notification: unknown }
-  | { type: "account"; accountStatus: string };
+  | { type: "account"; accountStatus: string }
+  | CallRelay;
+
+/**
+ * In-app voice calls (WebRTC). The server only relays call set-up between the two people of a
+ * chat thread: nobody's phone number is ever used or shown, and the audio goes peer to peer.
+ */
+type CallAction = "ring" | "accept" | "decline" | "busy" | "end" | "signal" | "unavailable";
+type CallRelay = {
+  type: "call";
+  action: CallAction;
+  threadId: string;
+  callId: string;
+  from?: { userId: string; name?: string; image?: string };
+  data?: unknown;
+};
+const CALL_ACTIONS = new Set<CallAction>(["ring", "accept", "decline", "busy", "end", "signal"]);
 
 export type ChatPayload = {
   kind?: "text" | "offer" | "deal";
@@ -138,6 +154,36 @@ export function attachChatHub(server: HttpServer) {
 
       if (data?.type === "leave" && typeof data.threadId === "string") {
         client.rooms.delete(roomOf(data.threadId));
+        return;
+      }
+
+      if (
+        data?.type === "call" &&
+        typeof data.threadId === "string" &&
+        typeof data.callId === "string" &&
+        data.callId.length <= 64 &&
+        CALL_ACTIONS.has(data.action)
+      ) {
+        const reply = (action: CallAction) => send(ws, { type: "call", action, threadId: data.threadId, callId: data.callId });
+        // SDP and ICE candidates are small; anything bigger isn't a call message.
+        if (JSON.stringify(data.data ?? null).length > 24_000) return reply("end");
+        const fresh = await store.findUserById(client.userId);
+        if (!fresh || !can(fresh, "messages.send")) return reply("unavailable");
+        // Only the two people in this thread can call each other.
+        const mine = await store.findMessageByThread(client.userId, data.threadId);
+        const peerId = mine?.peerUserId;
+        const theirs = peerId ? await store.findMessageByThread(peerId, data.threadId) : null;
+        if (!peerId || !theirs) return reply("unavailable");
+        const delivered = sendToUser(peerId, {
+          type: "call",
+          action: data.action,
+          threadId: data.threadId,
+          callId: data.callId,
+          // How the caller appears to the person being called: their name in that person's inbox.
+          from: { userId: client.userId, name: theirs.peerName, image: theirs.peerImage },
+          data: data.action === "signal" ? data.data : undefined,
+        });
+        if (!delivered && data.action === "ring") reply("unavailable");
         return;
       }
 

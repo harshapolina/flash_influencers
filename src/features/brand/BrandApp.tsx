@@ -17,6 +17,16 @@ import { CampaignScreen } from "./CampaignScreen";
 import { ExploreScreen } from "./ExploreScreen";
 import { InboxScreen } from "./InboxScreen";
 import { BottomNav, ProfileScreen } from "./screens";
+import "../creator/creatorTheme.css";
+import "../creator/creatorPaletteAuto.css";
+import "../creator/creatorPalette.css";
+import "../creator/creatorHome.css";
+import "../creator/creatorPreview.css";
+import "./brandPaletteAuto.css";
+import "./brandTheme.css";
+import { BrandNotifications } from "./BrandNotifications";
+import { LiveDock } from "../bookings/LiveDock";
+import { DynamicIsland } from "../bookings/DynamicIsland";
 
 export function BrandApp() {
   const { state, toggleLike, toggleSaveCreator, filterCreators, addBooking } = useAppStore();
@@ -103,6 +113,61 @@ export function BrandApp() {
     return () => window.removeEventListener(NOTIFICATION_OPEN_EVENT, onAlert);
   }, []);
 
+  // "Book creator" on a profile opened from a chat: book right there, the chat stays underneath.
+  useEffect(() => {
+    const onBook = (event: Event) => {
+      const creator = (event as CustomEvent<Creator>).detail;
+      if (!creator) return;
+      setSelected(creator);
+      setBookingType("scheduled");
+      setSuccessId(null);
+      setBookingOpen(true);
+    };
+    window.addEventListener("orbitly:book-creator", onBook);
+    return () => window.removeEventListener("orbitly:book-creator", onBook);
+  }, []);
+
+  const statusPopup = instantStatus && (
+        <BrandInstantStatusPopup
+          bookingId={instantStatus.bookingId}
+          creator={instantStatus.creator}
+          threadId={instantStatus.threadId}
+          onClose={() => setInstantStatus(null)}
+          onOpenChat={(threadId) => {
+            openChat({
+              threadId,
+              campaign: "Instant booking",
+              peerCreatorId: instantStatus.creator.id,
+            });
+          }}
+        />
+      );
+
+  // Notifications: the creator-style screen, filled from real bookings and chats.
+  if (activeFlow?.name === "notifications") {
+    return (
+      <div className="stage">
+        <div className="mobile-app brand-app">
+          <BrandNotifications
+            onBack={() => setActiveFlow(null)}
+            // Bookings and chats open on top of Notifications, so back returns here.
+            onOpenBooking={(booking) =>
+              setInstantStatus({ bookingId: booking.id, creator: creatorFor(booking.creatorId, booking.creatorName), threadId: booking.threadId })
+            }
+            onOpenThread={(msg) => {
+              openChat({
+                threadId: msg.threadId,
+                peerCreatorId: msg.threadId ? undefined : msg.creatorId,
+                campaign: msg.campaign,
+              });
+            }}
+          />
+          {statusPopup}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="stage">
       <div className="mobile-app brand-app">
@@ -179,6 +244,8 @@ export function BrandApp() {
         {tab === "Inbox" && <InboxScreen onOpen={openFlow} />}
         {tab === "Profile" && <ProfileScreen onOpenFlow={openFlow} />}
         </div>
+        <LiveDock role="brand" />
+        <DynamicIsland role="brand" />
         <BottomNav active={tab} onChange={go} />
       </div>
 
@@ -237,21 +304,7 @@ export function BrandApp() {
           }}
         />
       )}
-      {instantStatus && (
-        <BrandInstantStatusPopup
-          bookingId={instantStatus.bookingId}
-          creator={instantStatus.creator}
-          threadId={instantStatus.threadId}
-          onClose={() => setInstantStatus(null)}
-          onOpenChat={(threadId) => {
-            openChat({
-              threadId,
-              campaign: "Instant booking",
-              peerCreatorId: instantStatus.creator.id,
-            });
-          }}
-        />
-      )}
+      {statusPopup}
 
       <AnimatePresence>
       {activeFlow && (

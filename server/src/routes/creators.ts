@@ -646,7 +646,9 @@ creatorsRouter.get("/:id", optionalAuth, async (req: AuthedRequest, res) => {
   const id = Number(req.params.id);
   const creator = await store.findCreator(id);
   if (!creator) return fail(res, new Error("Creator not found"), 404);
-  if (creator.userId !== req.user?.id && !(await creatorEligible(creator))) {
+  // Hidden from search (busy, paused…) but already talking to this brand: they can still see the profile.
+  const inTouch = req.user ? (await store.listMessages(req.user.id)).some((m) => m.peerCreatorId === id) : false;
+  if (creator.userId !== req.user?.id && !inTouch && !(await creatorEligible(creator))) {
     return fail(res, new Error("Creator not found"), 404);
   }
   const prefs = req.user ? await store.getPrefs(req.user.id) : null;

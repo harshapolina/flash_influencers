@@ -1,7 +1,6 @@
 /* Creator chat thread, camera-messenger style: plain white canvas, no bubbles. Each run of
    messages opens with a small coloured name label and every line carries a thin bar in that
-   person's colour (you = purple, them = orange). Only `.is-snap` (creator role) gets this;
-   the brand side keeps its bubbles. */
+   person's colour (you = purple, them = orange). Both apps use it (`.is-snap`). */
 .orbit-chat-screen.is-snap {
   --snap-me: #5b48d6;
   --snap-them: #ff8a1f;
@@ -183,4 +182,59 @@
   .orbit-chat-dots i {
     animation: none;
   }
+}
+
+/* Booking cards and system notes line up with the messages (18px gutter); notes sit centred. */
+.orbit-chat-screen.is-snap,
+.orbit-chat-screen.is-snap * {
+  font-family: "Outfit", "Inter", system-ui, sans-serif;
+}
+.orbit-chat-screen.is-snap .deal-card {
+  align-self: flex-start !important;
+  width: auto !important;
+  max-width: calc(100% - 36px) !important;
+  min-width: 220px;
+  margin: 8px 18px !important;
+  padding: 12px 14px !important;
+  border: 0 !important;
+  border-left: 3px solid var(--snap-them) !important;
+  border-radius: 4px 16px 16px 4px !important;
+  background: #f7f6fa !important;
+  box-shadow: none !important;
+}
+.orbit-chat-screen.is-snap .deal-card.mine { border-left-color: var(--snap-me) !important; }
+.orbit-chat-screen.is-snap .deal-card small {
+  color: rgba(13, 14, 19, 0.6) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+.orbit-chat-screen.is-snap .deal-card strong {
+  color: #0d0e13 !important;
+  font-size: 22px !important;
+  letter-spacing: -0.02em;
+}
+.orbit-chat-screen.is-snap .deal-card .deal-card-state {
+  align-self: flex-start;
+  padding: 3px 8px !important;
+  border-radius: 999px !important;
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.06em;
+}
+.orbit-chat-screen.is-snap .deal-note-row {
+  width: 100% !important;
+  align-self: stretch !important;
+  justify-content: center !important;
+  margin: 10px 0 !important;
+  padding: 0 18px;
+}
+.orbit-chat-screen.is-snap .deal-note-row span {
+  align-items: center !important;
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
 }

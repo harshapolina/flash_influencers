@@ -44,7 +44,7 @@ export function ShootSpot({ booking, role }: { booking: Booking; role: Role }) {
         <p>
           <small>AREA</small>
           <strong>{booking.location}</strong>
-          <em>The brand's exact location unlocks when you accept.</em>
+          <em>Exact spot unlocks when you accept</em>
         </p>
       </div>
     );

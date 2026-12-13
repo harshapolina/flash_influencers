@@ -1,0 +1,168 @@
+/* iPhone Dynamic Island: a black pill at the top centre that grows into a Live Activity. */
+.dynamic-island-wrap {
+  position: fixed;
+  left: 50%;
+  z-index: 2147483000;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.dynamic-island-wrap.mode-floating { top: 3px; }
+.dynamic-island-wrap.mode-notch { top: calc(env(safe-area-inset-top, 0px) + 3px); }
+
+.dynamic-island {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #fff;
+  font-family: "Outfit", system-ui, sans-serif;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  will-change: width, height;
+}
+.dynamic-island.size-idle { pointer-events: none; cursor: default; }
+.dynamic-island.size-expanded { box-shadow: 0 18px 40px -12px rgba(13, 14, 19, 0.45); }
+.mode-floating .dynamic-island,
+.mode-notch .dynamic-island { box-shadow: 0 10px 28px -10px rgba(13, 14, 19, 0.5); }
+.dynamic-island:focus-visible { outline: 2px solid #b5a6f8; outline-offset: 2px; }
+
+/* Compact: who on the left, status on the right, the camera gap in between. */
+.di-compact {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 6px;
+}
+.is-small .di-compact { padding: 0 9px 0 4px; }
+.mode-floating .di-compact,
+.mode-notch .di-compact { padding: 0 12px 0 4px; }
+.di-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #b5a6f8;
+  color: #0d0e13;
+  font-weight: 700;
+  line-height: 1;
+}
+.di-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.di-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.is-small .di-trail { font-size: 10.5px; gap: 4px; }
+.tone-live .di-trail, .tone-live .di-big { color: #ff6b6b; }
+.tone-action .di-trail, .tone-action .di-big { color: #c9bcff; }
+.tone-ok .di-trail, .tone-ok .di-big { color: #4cd97b; }
+.tone-calm .di-trail, .tone-calm .di-big { color: rgba(255, 255, 255, 0.78); }
+
+.di-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: di-pulse 1.6s ease-in-out infinite;
+}
+.is-small .di-dot { width: 6px; height: 6px; }
+@keyframes di-pulse {
+  50% { opacity: 0.35; }
+}
+
+/* Expanded: a Live Activity card. */
+.di-expanded {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 16px 16px;
+  text-align: left;
+}
+.di-head { display: flex; align-items: center; gap: 12px; }
+.di-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.di-copy strong {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.di-copy small {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.di-big {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.di-detail {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.82);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.di-open {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.di-steps {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.di-steps span { display: grid; gap: 5px; }
+.di-steps i {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.di-steps .done i { background: #b5a6f8; }
+.di-steps .now i { background: linear-gradient(90deg, #b5a6f8 55%, rgba(255, 255, 255, 0.16) 55%); }
+.di-steps em {
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+}
+.di-steps .done em, .di-steps .now em { color: rgba(255, 255, 255, 0.85); }
+
+@media (prefers-reduced-motion: reduce) {
+  .di-dot { animation: none; }
+}
+

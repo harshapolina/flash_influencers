@@ -1,0 +1,591 @@
+/* Brand app on the creator palette (see creatorPalette.css): lavender headers with ink text,
+   white round buttons with ink glyphs. Only brand-specific headers live here; the shared
+   palette files already cover everything both apps use. */
+
+/* Headers on lavender: ink text (white fails contrast on #b5a6f8). */
+.mobile-app.brand-app .sky-page > :is(.simple-head, .explore-head),
+.mobile-app.brand-app .sky-page > :is(.simple-head, .explore-head) :is(h1, h2, strong, span, p),
+.mobile-app.brand-app .brand-profile-hero,
+.mobile-app.brand-app .brand-profile-hero :is(h1, h2, strong, span, p) {
+  color: #0d0e13 !important;
+}
+.mobile-app.brand-app .sky-page > :is(.simple-head, .explore-head) small,
+.mobile-app.brand-app .brand-profile-hero small {
+  color: rgba(13, 14, 19, 0.62) !important;
+}
+.mobile-app.brand-app .sky-page > .status-bar,
+.mobile-app.brand-app .brand-profile-screen > .status-bar {
+  color: #0d0e13 !important;
+}
+
+/* Round buttons in those headers: white with an ink glyph, like the creator side. */
+.mobile-app.brand-app .sky-page > :is(.simple-head, .explore-head) .round-button,
+.mobile-app.brand-app .brand-profile-hero .round-button {
+  background: #fff !important;
+  color: #0d0e13 !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 16px rgba(91, 72, 214, 0.18) !important;
+}
+
+/* Booking "Track" chip: soft lavender with purple label (was light blue). */
+.mobile-app.brand-app .brand-booking-btn.track {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+  border-color: transparent !important;
+}
+
+/* Profile header card: lavender like the creator Profile (was sky blue). */
+.mobile-app.brand-app .brand-profile-hero {
+  background: radial-gradient(circle at 90% 10%, #d6cdff 0, transparent 40%), #b5a6f8 !important;
+  box-shadow: 0 14px 34px rgba(123, 104, 230, 0.22) !important;
+}
+
+/* Brand settings pages (Business profile, Payments & billing, …): palette instead of sky blue. */
+html[data-role="brand"] .bs-page {
+  --bs-blue: #b5a6f8;
+  --bs-blue-deep: #5b48d6;
+  --bs-blue-soft: #ece8ff;
+}
+html[data-role="brand"] .bs-hero {
+  background: radial-gradient(circle at 88% 14%, #d6cdff 0, transparent 44%), #b5a6f8 !important;
+  box-shadow: 0 14px 30px rgba(91, 72, 214, 0.2) !important;
+  color: #0d0e13 !important;
+}
+html[data-role="brand"] .bs-hero :is(h1, strong, b) {
+  color: #0d0e13 !important;
+}
+html[data-role="brand"] .bs-hero :is(small, p, .bs-hero-stats span) {
+  color: rgba(13, 14, 19, 0.66) !important;
+}
+html[data-role="brand"] .bs-hero-stats,
+html[data-role="brand"] .bs-hero-icon {
+  background: rgba(255, 255, 255, 0.45) !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  color: #0d0e13 !important;
+}
+html[data-role="brand"] .bs-card {
+  box-shadow: 0 8px 22px rgba(91, 72, 214, 0.06) !important;
+}
+html[data-role="brand"] .bs-usage i b {
+  background: #7b68e6 !important;
+}
+html[data-role="brand"] :is(.bs-theme-preview b, .bs-theme-preview span) {
+  background: #b5a6f8 !important;
+}
+html[data-role="brand"] .bs-location-pin {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+html[data-role="brand"] .bs-location button {
+  background: #0d0e13 !important;
+}
+html[data-role="brand"] .bs-location-maps {
+  color: #5b48d6 !important;
+}
+
+/* Home header + banner: solid lavender header like the creator tabs, no sky-blue glow left. */
+html[data-role="brand"] .brand-home-enter::before,
+html[data-role="brand"] .brand-home-enter .brand-market-sticky {
+  background: radial-gradient(circle at 86% 10%, #d6cdff 0, transparent 46%), #b5a6f8 !important;
+}
+html[data-role="brand"] .brand-home-enter .brand-market-banner {
+  background:
+    radial-gradient(circle at 84% 16%, #d6cdff6e 0, transparent 31%),
+    radial-gradient(circle at 74% 95%, #ece8ff 0, transparent 36%), #fff !important;
+}
+html[data-role="brand"] .brand-inbox-v2 .inbox-v2-row {
+  border-color: #ece8ff !important;
+}
+html[data-role="brand"] nav.brand-bottom-nav > button > small {
+  color: inherit !important;
+}
+html[data-role="brand"] .brand-home-enter .brand-market-top header :is(small, strong, strong span, p),
+html[data-role="brand"] .brand-home-enter > .status-bar {
+  color: #0d0e13 !important;
+}
+html[data-role="brand"] .brand-home-enter .brand-market-top header small {
+  color: rgba(13, 14, 19, 0.62) !important;
+}
+
+/* Booking sheet: the creator strip is ink (was dark teal). */
+html[data-role="brand"] .bk2-creator {
+  background: radial-gradient(circle at 90% 0%, rgba(181, 166, 248, 0.35) 0, transparent 55%), #0d0e13 !important;
+}
+
+/* Appearance: Dark isn't ready while both apps share the light palette. */
+html[data-role="brand"] .bs-theme-grid > button.soon {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Brand home, lower sections: creator-style cards ----------
+   White cards on the grey canvas with the craft elevation, lavender icon tiles,
+   ink for the selected chip (creator rule: selections are ink). */
+html[data-role="brand"] .bh3-screen :is(.bv2-stat-scroll > button, .bv2-creators article, .bv2-list, .bv2-activity) {
+  background: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 12px 28px -18px rgba(13, 14, 19, 0.28) !important;
+}
+html[data-role="brand"] .bh3-screen .brand-market-ready > button {
+  border-color: transparent !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 12px 28px -18px rgba(13, 14, 19, 0.28) !important;
+}
+html[data-role="brand"] .bh3-screen .bv2-stat-scroll > button > span,
+html[data-role="brand"] .bh3-screen .bv2-activity [class*="tone-"] {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+html[data-role="brand"] .bh3-screen .bv2-creators article span:not(.bv2-creator-image) {
+  color: #5b48d6 !important;
+}
+html[data-role="brand"] .bh3-screen .bv2-chips > button {
+  background: #fff !important;
+  color: rgba(13, 14, 19, 0.7) !important;
+  border-color: transparent !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 6px 14px -10px rgba(13, 14, 19, 0.3) !important;
+}
+html[data-role="brand"] .bh3-screen .bv2-chips > button.active {
+  background: #0d0e13 !important;
+  color: #fff !important;
+}
+html[data-role="brand"] .bh3-screen .bv2-chips > button.active b {
+  background: #fff !important;
+  color: #0d0e13 !important;
+}
+html[data-role="brand"] .bh3-screen .bv2-assistant {
+  background: #0d0e13 !important;
+}
+html[data-role="brand"] .bh3-screen :is(.real-empty) {
+  border-color: #e3e0ee !important;
+}
+
+/* Doodle art in the brand headers (Explore, Campaigns): copy and buttons stay above it. */
+.mobile-app.brand-app .sky-page > :is(.explore-head, .simple-head, .mobile-search, .explore-toolbar, .campaign-tabs) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Booking preference sheet (Schedule / Instant): ink primary, purple eyebrow. */
+html[data-role="brand"] .fc-sheet .apply-preferences {
+  background: #0d0e13 !important;
+  color: #fff !important;
+  box-shadow: 0 12px 26px -12px rgba(13, 14, 19, 0.5) !important;
+}
+html[data-role="brand"] .fc-sheet > header span,
+html[data-role="brand"] .fc-sheet :is(.fc-kicker, header > span, header small) {
+  color: #5b48d6 !important;
+}
+
+/* Notifications: same grey canvas as the rest of the app. */
+.mobile-app.brand-app .creator-notifications-screen {
+  background: #f5f5f7 !important;
+}
+
+/* Live tracking sheet: palette purple instead of the old blue. */
+html[data-role="brand"] .track-sheet .track-gmaps {
+  color: #5b48d6 !important;
+}
+html[data-role="brand"] .track-route-card .dot {
+  border-color: #5b48d6 !important;
+}
+
+/* Settings / flow pages: grey canvas and a lavender-free flat header like the creator pages. */
+html[data-role="brand"] .prototype-flow-screen,
+html[data-role="brand"] .prototype-flow-screen .flow-header,
+html[data-role="brand"] .prototype-flow-screen .flow-scroll {
+  background: #f5f5f7 !important;
+}
+
+/* ===================== Brand element pass ===================== */
+/* Shared Apple-grey tokens → the palette. */
+html[data-role="brand"] {
+  --black: #0d0e13;
+  --label: #0d0e13;
+  --muted: rgba(13, 14, 19, 0.56);
+  --label-2: rgba(13, 14, 19, 0.56);
+  --label-3: rgba(13, 14, 19, 0.36);
+  --line: #e7e5ef;
+  --separator: #e7e5ef;
+  --fill: #f5f5f7;
+}
+
+/* One close button everywhere: soft grey circle, ink cross, press feedback. */
+html[data-role="brand"] :is(
+  button[aria-label="Close"], button[aria-label^="Close "], button[aria-label="Dismiss"],
+  .request-popup-close, .code-sheet-close
+):not(.cview-close):not(.inbox-v2-icon):not(.deck3-round) {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: #f0eff4 !important;
+  color: #0d0e13 !important;
+  box-shadow: none !important;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease !important;
+}
+html[data-role="brand"] :is(
+  button[aria-label="Close"], button[aria-label^="Close "], button[aria-label="Dismiss"],
+  .request-popup-close, .code-sheet-close
+):not(.cview-close):not(.inbox-v2-icon):not(.deck3-round) svg {
+  width: 16px !important;
+  height: 16px !important;
+  color: #0d0e13 !important;
+  stroke: currentColor !important;
+}
+html[data-role="brand"] :is(
+  button[aria-label="Close"], button[aria-label^="Close "], button[aria-label="Dismiss"],
+  .request-popup-close, .code-sheet-close
+):not(.cview-close):not(.inbox-v2-icon):not(.deck3-round):active {
+  transform: scale(0.92) !important;
+  background: #e7e5ef !important;
+}
+/* The toast's dismiss is smaller. */
+html[data-role="brand"] .notify-close {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+}
+
+/* Sheet handles: soft lavender-grey, not blue. */
+html[data-role="brand"] :is(.preference-handle, .sheet-handle) {
+  background: #d9d7e3 !important;
+}
+
+/* Booking form tiles (Instant / Schedule sheet). */
+html[data-role="brand"] :is(.bf-deliv-icon, .bk2-plan-icon) {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+}
+html[data-role="brand"] :is(.bf-deliv.on, .bk2-plan.on) :is(.bf-deliv-icon, .bk2-plan-icon) {
+  background: #0d0e13 !important;
+  color: #fff !important;
+}
+html[data-role="brand"] :is(.bf-deliv.on, .bk2-plan.on) :is(.bf-deliv-icon, .bk2-plan-icon) svg {
+  color: #fff !important;
+  stroke: currentColor !important;
+}
+html[data-role="brand"] :is(.bf-deliv, .bk2-plan, .fc-count, .bk2-sec) {
+  border-color: #e7e5ef !important;
+}
+html[data-role="brand"] :is(.bf-deliv, .bk2-plan) {
+  background: #fff !important;
+}
+html[data-role="brand"] :is(.bf-deliv.on, .bk2-plan.on) {
+  border-color: #0d0e13 !important;
+  box-shadow: 0 0 0 1px #0d0e13 inset !important;
+}
+html[data-role="brand"] :is(.bf-qty, .fc-count) button {
+  background: #fff !important;
+  color: #0d0e13 !important;
+  border: 1px solid #e7e5ef !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+}
+html[data-role="brand"] :is(.bf-qty, .fc-count) button:active { transform: scale(0.92); }
+html[data-role="brand"] .fc-count { background: #f5f5f7 !important; }
+html[data-role="brand"] :is(.bk2-seg, .bf-seg3) { background: #f0eff4 !important; }
+html[data-role="brand"] :is(.bk2-seg, .bf-seg3) > button.on,
+html[data-role="brand"] :is(.bk2-seg, .bf-seg3) > button.active {
+  background: #fff !important;
+  color: #0d0e13 !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 6px 14px -8px rgba(13, 14, 19, 0.25) !important;
+}
+
+/* Matching map: creator labels stay on one line. */
+html[data-role="brand"] .matching-face.map-person span {
+  width: max-content !important;
+  border-radius: 999px;
+}
+html[data-role="brand"] .matching-face.map-person span small {
+  white-space: nowrap !important;
+}
+
+/* Instant creator deck: grey canvas, readable copy on the photo, one set of round actions. */
+html[data-role="brand"] .deck3-layer { background: #f5f5f7 !important; }
+html[data-role="brand"] .deck3-info p,
+html[data-role="brand"] .deck3-more { color: rgba(255, 255, 255, 0.86) !important; }
+html[data-role="brand"] .deck3-more svg { color: currentColor !important; }
+html[data-role="brand"] .deck3-actions > button {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1) !important;
+}
+html[data-role="brand"] .deck3-actions > button:active { transform: scale(0.94) !important; }
+html[data-role="brand"] .deck3-actions > .skip {
+  background: #fff !important;
+  color: #0d0e13 !important;
+  border: 0 !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 10px 24px -14px rgba(13, 14, 19, 0.35) !important;
+}
+html[data-role="brand"] .deck3-actions > .skip svg { color: #0d0e13 !important; }
+html[data-role="brand"] .deck3-actions > .details {
+  background: #fff !important;
+  color: #0d0e13 !important;
+  border: 0 !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 10px 24px -14px rgba(13, 14, 19, 0.35) !important;
+}
+html[data-role="brand"] .deck3-actions > .request {
+  background: #0d0e13 !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: 0 14px 28px -12px rgba(13, 14, 19, 0.55) !important;
+}
+html[data-role="brand"] .deck3-actions > .request svg { color: #fff !important; }
+
+/* Creator metrics strip: labels fit their cell (Outfit runs wider than Manrope). */
+html[data-role="brand"] .bv2-creator-metrics small {
+  font-size: 10px !important;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+html[data-role="brand"] .bv2-creator-metrics > span { min-width: 0; }
+/* Primary actions are ink across the brand app. */
+html[data-role="brand"] .deck3-primary {
+  background: #0d0e13 !important;
+  color: #fff !important;
+  box-shadow: 0 14px 28px -14px rgba(13, 14, 19, 0.55) !important;
+}
+html[data-role="brand"] .deck3-primary svg { color: #fff !important; }
+
+/* Switches: knob on the left when off (it was always on the right), ink when on. */
+html[data-role="brand"] .toggle {
+  width: 42px !important;
+  height: 26px !important;
+  border-radius: 999px !important;
+  background: #e7e5ef !important;
+  transition: background-color 200ms ease;
+}
+html[data-role="brand"] .toggle.active { background: #0d0e13 !important; }
+html[data-role="brand"] .toggle b {
+  width: 22px !important;
+  height: 22px !important;
+  top: 2px !important;
+  left: 2px !important;
+  right: auto !important;
+  box-shadow: 0 2px 4px rgba(13, 14, 19, 0.2);
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+html[data-role="brand"] .toggle.active b { transform: translateX(16px); }
+
+/* Booking detail: icons that lead a line of text stay inline; rating stars visible on lavender. */
+html[data-role="brand"] .ob-small > svg:first-child {
+  display: inline-block !important;
+  vertical-align: -1px;
+  margin-right: 5px;
+}
+html[data-role="brand"] .ob-stars button { color: rgba(13, 14, 19, 0.32) !important; }
+html[data-role="brand"] .ob-stars button:active { transform: scale(0.9); }
+html[data-role="brand"] .ob-stars button:is(.on, .active, [aria-checked="true"]) { color: #f5b82e !important; }
+html[data-role="brand"] .ob-stars button:is(.on, .active, [aria-checked="true"]) svg { fill: currentColor; }
+
+/* Request status sheet: the title says it, so the repeating paragraph goes; ink map pin. */
+html[data-role="brand"] .request-status-popup:not(.declined):not(.expired):not(.cancelled) > p {
+  display: none !important;
+}
+html[data-role="brand"] .request-status-popup > h2 { margin-bottom: 4px; }
+html[data-role="brand"] .apin-head { background: #0d0e13 !important; }
+
+/* Empty states that carry clay art don't also need the small icon. */
+html[data-role="brand"] .real-empty .cfx-empty-art ~ svg { display: none !important; }
+
+/* Deck: copy on the photo reads left-aligned, top-bar buttons match. */
+html[data-role="brand"] .deck3-more {
+  justify-self: start !important;
+  align-self: flex-start !important;
+  justify-content: flex-start !important;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+}
+html[data-role="brand"] .deck3-bar .deck3-round {
+  width: 40px !important;
+  height: 40px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #fff !important;
+  color: #0d0e13 !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 8px 18px -12px rgba(13, 14, 19, 0.35) !important;
+}
+
+/* ---------- Book creators form: fewer words, quicker taps ---------- */
+html:is([data-role]) .preference-sheet.fc-sheet .bk2-sec-head small { display: none; }
+html:is([data-role]) .preference-sheet.fc-sheet .bk2-sec-head { align-items: center; margin-bottom: 14px; }
+html:is([data-role]) .preference-sheet.fc-sheet .bk2-sec-head h3 { font-size: 17px; }
+
+/* What: 4 icon tiles a row, one word each. */
+.fc-sheet .bf-deliv-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+html:is([data-role]) .fc-sheet .bf-deliv-tiles > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-height: 86px;
+  padding: 12px 4px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  background: #f5f5f7;
+  color: #0d0e13;
+  font: 600 12px/1.2 "Outfit", system-ui, sans-serif;
+  text-align: center;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, border-color 160ms ease;
+}
+html:is([data-role]) .fc-sheet .bf-deliv-tiles > button:active { transform: scale(0.96); }
+.fc-sheet .bf-deliv-tiles > button > span {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #5b48d6;
+}
+.fc-sheet .bf-deliv-tiles > button > span > i {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ece8ff;
+  border-radius: 50%;
+  background: #5b48d6;
+  color: #fff;
+}
+html:is([data-role]) .fc-sheet .bf-deliv-tiles > button.on {
+  border-color: #5b48d6;
+  background: #ece8ff;
+}
+
+/* How many of each, only for what's picked. */
+.fc-sheet .bf-deliv-counts {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+/* Same look as the "Creators" row under it, so the how-many rows read as one group. */
+html:is([data-role]) .fc-sheet :is(.bf-deliv-counts > div, .fc-count) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 50px;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 10px 12px !important;
+  border: 1px solid #e7e5ef;
+  border-radius: 14px;
+  background: #f5f5f7;
+  font: 700 15px/18px "Outfit", system-ui, sans-serif;
+  color: #0d0e13;
+}
+html:is([data-role]) .fc-sheet :is(.bf-deliv-counts, .fc-count) .bf-qty {
+  margin: 0 !important;
+  width: 112px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px;
+  border: 1px solid #e7e5ef;
+  border-radius: 10px;
+  background: #fff;
+}
+html:is([data-role]) .fc-sheet :is(.bf-deliv-counts, .fc-count) .bf-qty button {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e7e5ef;
+  border-radius: 50%;
+  background: #fff;
+  color: #0d0e13;
+  font: 700 15px/1 "Outfit", system-ui, sans-serif;
+}
+html:is([data-role]) .fc-sheet :is(.bf-deliv-counts, .fc-count) .bf-qty b { font: 700 15px "Outfit", system-ui, sans-serif; }
+html:is([data-role]) .fc-sheet .bf-deliv-counts { gap: 6px; margin-top: 10px; }
+html:is([data-role]) .fc-sheet .bf-deliv-counts + .fc-count { margin-top: 6px; }
+html:is([data-role]) .fc-sheet .bf-deliv-tiles + .fc-count { margin-top: 10px; }
+html:is([data-role]) .fc-sheet .fc-count strong { font: 700 15px/18px "Outfit", system-ui, sans-serif; }
+
+/* One-line segmented choices (posted on, on-site/remote). */
+.fc-sheet .fc-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #f0eff4;
+}
+html:is([data-role]) .fc-sheet .fc-seg > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #6b6b78;
+  font: 600 13px "Outfit", system-ui, sans-serif;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+html:is([data-role]) .fc-sheet .fc-seg > button.on {
+  background: #fff;
+  color: #0d0e13;
+  box-shadow: 0 1px 2px rgba(13, 14, 19, 0.08), 0 4px 12px -4px rgba(13, 14, 19, 0.12);
+}
+.fc-sheet .fc-seg > button svg { flex: none; }
+
+/* Budget: payment type without the explainers. */
+html:is([data-role]) .fc-sheet .bf-seg3 small { display: none; }
+html:is([data-role]) .fc-sheet .bf-seg3 > button { min-height: 44px; justify-content: center; text-align: center; }
+html:is([data-role]) .fc-sheet .bf-seg3 > button strong { white-space: nowrap; font-size: 14px; }
+
+/* Search area: chips are enough, no slider too. */
+.fc-sheet .sa-range { display: none; }
+html:is([data-role]) .fc-sheet .sa-chips button.on {
+  background: #0d0e13 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff;
+}
+
+/* Optional fold-outs: a plus instead of a step number. */
+html:is([data-role]) .fc-sheet .fc-more > summary > i {
+  background: #ece8ff;
+  color: #5b48d6;
+}
+html:is([data-role]) .fc-sheet .fc-more[open] > summary > i { transform: rotate(45deg); }
+html:is([data-role]) .fc-sheet .fc-more > summary > i { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+
+@media (max-width: 359px) {
+  .fc-sheet .bf-deliv-tiles { gap: 6px; }
+  html:is([data-role]) .fc-sheet .bf-deliv-tiles > button { font-size: 11px; min-height: 80px; }
+  .fc-sheet .bf-deliv-tiles > button > span { width: 34px; height: 34px; }
+  html:is([data-role]) .fc-sheet .fc-seg > button { font-size: 12px; gap: 4px; }
+}
+
+html:is([data-role]) .fc-sheet .bf-seg3 > button { min-width: 0; padding-left: 4px; padding-right: 4px; }
+html:is([data-role]) .fc-sheet .sa-actions > button { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
+html:is([data-role]) .fc-sheet .fc-actions small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 389px) {
+  html:is([data-role]) .fc-sheet .bf-seg3 > button strong { font-size: 13px; }
+}
+@media (max-width: 359px) {
+  html:is([data-role]) .fc-sheet .bf-seg3 > button strong { font-size: 12px; }
+  html:is([data-role]) .fc-sheet .sa-place .accuracy-chip,
+  html:is([data-role]) .fc-sheet .sa-place > :last-child:not(.sa-text) { display: none; }
+}

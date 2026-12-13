@@ -639,7 +639,7 @@ bookingsRouter.post("/", requireCapability("bookings.create"), async (req: Authe
         const creatorInbox = await store.findMessageByThread(creator.userId, threadId);
         if (creatorInbox) {
           await store.updateMessage(creatorInbox.id, {
-            preview: `${req.user!.name} sent a ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${when}${offerText}.${body.payAfterConfirm ? "" : " Token secured."}`,
+            preview: `${req.user!.name} sent ${/^[aeiou]/i.test(typeLabel) ? "an" : "a"} ${typeLabel.toLowerCase()} request for ${body.deliverable} on ${when}${offerText}.${body.payAfterConfirm ? "" : " Token secured."}`,
             campaign: `${req.user!.name} · ${body.deliverable}`,
             time: "now",
             unread: 1,
@@ -920,6 +920,57 @@ bookingsRouter.post("/:id/offer/accept", requireCapability("bookings.progress"),
 });
 
 // ── trip to the shoot spot ───────────────────────────
+
+/**
+ * How far the creator is from the shoot spot, by road, from the GPS fix their phone sends.
+ * Gives distance and time only, never the spot's coordinates, so it is safe before they accept.
+ * Rounded to 100 m so repeated calls can't pin the spot down.
+ */
+bookingsRouter.post("/:id/distance", async (req: AuthedRequest, res) => {
+  try {
+    if (req.user!.role !== "creator") return fail(res, new Error("Creators only"), 403);
+    const a = await access(req, req.params.id);
+    if ("error" in a) return fail(res, new Error(a.error), a.status);
+    const geo = a.booking.geo;
+    if (!geo) return ok(res, { distance: null });
+    const body = (req.body || {}) as { lat?: unknown; lon?: unknown; accuracy?: unknown };
+    let from: { lat: number; lon: number } | null = null;
+    let accuracy: number | null = null;
+    let source: "gps" | "saved" = "gps";
+    const lat = Number(body.lat);
+    const lon = Number(body.lon);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+      from = { lat, lon };
+      accuracy = Number.isFinite(Number(body.accuracy)) ? Math.round(Number(body.accuracy)) : null;
+    } else {
+      const me = await store.findCreatorByUserId(req.user!.id);
+      if (typeof me?.lat === "number" && typeof me?.lon === "number") {
+        from = { lat: me.lat, lon: me.lon };
+        source = "saved";
+      }
+    }
+    if (!from) return ok(res, { distance: null });
+    const R = 6371;
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const dLat = toRad(geo.lat - from.lat);
+    const dLon = toRad(geo.lon - from.lon);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(from.lat)) * Math.cos(toRad(geo.lat)) * Math.sin(dLon / 2) ** 2;
+    const straightKm = 2 * R * Math.asin(Math.sqrt(h));
+    const route = await drivingRoute(from, geo).catch(() => null);
+    const round = (km: number) => Math.round(km * 10) / 10;
+    return ok(res, {
+      distance: {
+        roadKm: route ? round(route.distanceMeters / 1000) : null,
+        etaMin: route ? Math.max(1, Math.round(route.durationSeconds / 60)) : null,
+        straightKm: round(straightKm),
+        source,
+        accuracyM: accuracy,
+      },
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+});
 
 /** Road route from the creator's latest trip position to the shoot spot, for drawing on the map. */
 bookingsRouter.get("/:id/journey/route", async (req: AuthedRequest, res) => {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { googleMapsPlaceUrl } from "../../lib/maps/googleMapsLinks";
 import { Icon } from "../../lib/icons";
-import type { ThemePreference } from "../../lib/preferences";
+import { DARK_READY, type ThemePreference } from "../../lib/preferences";
 import { useAppStore } from "../../store/AppStore";
 import { api } from "../../lib/api";
 import { useSocialAccounts, type SocialPlatform } from "../../lib/useSocialAccounts";
@@ -1009,24 +1009,30 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
         <>
           <Section kicker="THEME" title="Choose a look">
             <div className="bs-theme-grid">
-              {(["Light", "Dark"] as ThemePreference[]).map((theme) => (
-                <button
-                  key={theme}
-                  type="button"
-                  className={prefs.theme === theme ? "active" : ""}
-                  onClick={() => {
-                    setTheme(theme);
-                    flash(`${theme} theme applied`);
-                  }}
-                >
-                  <i className={`bs-theme-preview ${theme.toLowerCase()}`}>
-                    <b />
-                    <span />
-                  </i>
-                  <strong>{theme}</strong>
-                  <small>{`${theme} interface`}</small>
-                </button>
-              ))}
+              {(["Light", "Dark"] as ThemePreference[]).map((theme) => {
+                const soon = theme === "Dark" && !DARK_READY;
+                const active = DARK_READY ? prefs.theme === theme : theme === "Light";
+                return (
+                  <button
+                    key={theme}
+                    type="button"
+                    className={`${active ? "active" : ""}${soon ? " soon" : ""}`}
+                    disabled={soon}
+                    aria-disabled={soon}
+                    onClick={() => {
+                      setTheme(theme);
+                      flash(`${theme} theme applied`);
+                    }}
+                  >
+                    <i className={`bs-theme-preview ${theme.toLowerCase()}`}>
+                      <b />
+                      <span />
+                    </i>
+                    <strong>{theme}</strong>
+                    <small>{soon ? "Coming soon" : `${theme} interface`}</small>
+                  </button>
+                );
+              })}
             </div>
           </Section>
           <Section kicker="MOTION" title="Animation">

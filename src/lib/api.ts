@@ -146,6 +146,21 @@ export async function referenceObjectUrl(fileId: string) {
   throw new Error("Could not load file");
 }
 
+/** The other person in a chat. Brands come with a short public card; never a phone or email. */
+export type BrandCard = {
+  kind: "brand";
+  company: string;
+  industry?: string;
+  city?: string;
+  memberSince: string;
+  verified: boolean;
+  bookingsWithYou: number;
+  completedWithYou: number;
+  totalBookings: number;
+  completedTotal: number;
+};
+export type ChatPeer = { id?: string; name: string; image: string; creatorId?: number; profile?: BrandCard };
+
 export const api = {
   health: () => request<{ ok: boolean }>("/health"),
   register: (body: { name: string; email: string; password: string; role: "brand" | "creator" }) =>
@@ -251,6 +266,17 @@ export const api = {
     request<{ likedIds: number[]; liked: boolean }>(`/creators/${id}/like`, { method: "POST" }),
   saveCreator: (id: number) =>
     request<{ savedIds: number[]; saved: boolean }>(`/creators/${id}/save`, { method: "POST" }),
+  bookingDistance: (id: string, fix?: { lat: number; lon: number; accuracy?: number }) =>
+    request<{
+      distance: {
+        roadKm: number | null;
+        etaMin: number | null;
+        straightKm: number;
+        source: "gps" | "saved";
+        accuracyM: number | null;
+      } | null;
+    }>(`/bookings/${id}/distance`, { method: "POST", body: JSON.stringify(fix || {}) }),
+  creator: (id: number) => request<{ creator: import("../types").Creator; liked: boolean; saved: boolean }>(`/creators/${id}`),
   creatorTrackRecord: (id: number) => request<{ trackRecord: TrackRecord }>(`/creators/${id}/track-record`),
   myCreatorProfile: () =>
     request<{ creator: import("../types").Creator }>("/creators/me"),
@@ -471,7 +497,7 @@ export const api = {
       threadId: string;
       bookingId?: string;
       campaign: string;
-      peer: { id?: string; name: string; image: string };
+      peer: ChatPeer;
       messages: import("../types").ChatLine[];
     }>(`/messages/thread/${threadId}`),
   openThread: (body: { threadId?: string; peerCreatorId?: number; campaign?: string }) =>
@@ -479,7 +505,7 @@ export const api = {
       threadId: string;
       bookingId?: string;
       campaign: string;
-      peer: { id?: string; name: string; image: string };
+      peer: ChatPeer;
       messages: import("../types").ChatLine[];
     }>("/messages/open", {
       method: "POST",

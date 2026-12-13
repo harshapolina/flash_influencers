@@ -13,9 +13,9 @@ import { SearchArea } from "./SearchArea";
 import "../../bookings/bookings.css";
 
 const POST_PLANS: { id: ContentPlan; title: string; note: string; icon: IconName }[] = [
-  { id: "creator", title: "Creator's page", note: "Posted as a collab", icon: "instagram" },
-  { id: "brand", title: "Brand's page", note: "Edited video for you", icon: "briefcase" },
-  { id: "raw", title: "Raw footage", note: "You edit it", icon: "camera" },
+  { id: "creator", title: "Their page", note: "Posted as a collab", icon: "instagram" },
+  { id: "brand", title: "Your page", note: "Edited video for you", icon: "briefcase" },
+  { id: "raw", title: "Raw clips", note: "You edit it", icon: "camera" },
 ];
 
 function sheetHeight() {
@@ -218,6 +218,9 @@ export function CreatorSearchPreferences({
     onSearch(draft);
   };
 
+  // Saved spots are only worth a row when one of them isn't the place already shown on the map.
+  const otherSpots = savedSpots.some((sp) => !(state.location && samePlace(state.location, sp)));
+
   let step = 0;
   const section = (title: string, hint: string | null, children: ReactNode) => {
     step += 1;
@@ -258,7 +261,6 @@ export function CreatorSearchPreferences({
           <div>
             <span>{mode === "instant" ? "INSTANT · AVAILABLE NOW" : `SCHEDULED · ${scheduledDay.toUpperCase()}`}</span>
             <h2>Book creators</h2>
-            <p>One form — we match creators and fill in your request.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close">
             <Icon name="close" size={17} />
@@ -268,13 +270,12 @@ export function CreatorSearchPreferences({
         <div className="preference-scroll fc-scroll">
           {section(
             "What do you need?",
-            "Pick everything you want, with how many of each",
+            null,
             <>
-              <DeliverablePicker value={d.deliverables} onChange={(v: BookingDeliverable[]) => set("deliverables", v)} />
+              <DeliverablePicker compact value={d.deliverables} onChange={(v: BookingDeliverable[]) => set("deliverables", v)} />
               <div className="fc-count">
                 <div>
-                  <strong>Creators needed</strong>
-                  <small>How many creators should do this</small>
+                  <strong>Creators</strong>
                 </div>
                 <div className="bf-qty">
                   <button type="button" aria-label="Fewer creators" onClick={() => set("count", Math.max(1, d.count - 1))}>
@@ -288,22 +289,20 @@ export function CreatorSearchPreferences({
               </div>
               {social && (
                 <div className="bk2-field fc-gap">
-                  <span>WHERE WILL IT BE POSTED?</span>
-                  <div className="bk2-plans" role="radiogroup" aria-label="Where the content is posted">
+                  <span>POSTED ON</span>
+                  <div className="fc-seg" role="radiogroup" aria-label="Where the content is posted">
                     {POST_PLANS.map((p) => (
                       <button
                         key={p.id}
                         type="button"
                         role="radio"
                         aria-checked={(d.contentPlan || "creator") === p.id}
-                        className={`bk2-plan ${(d.contentPlan || "creator") === p.id ? "on" : ""}`}
+                        title={p.note}
+                        className={(d.contentPlan || "creator") === p.id ? "on" : ""}
                         onClick={() => set("contentPlan", p.id)}
                       >
-                        <span className="bk2-plan-icon">
-                          <Icon name={p.icon} size={16} />
-                        </span>
-                        <strong>{p.title}</strong>
-                        <small>{p.note}</small>
+                        <Icon name={p.icon} size={14} />
+                        {p.title}
                       </button>
                     ))}
                   </div>
@@ -313,22 +312,20 @@ export function CreatorSearchPreferences({
           )}
 
           {section(
-            "Where & when",
-            mode === "instant" ? "Today, as soon as a creator can reach you" : null,
+            mode === "instant" ? "Where?" : "Where & when",
+            null,
             <>
-              <div className="bk2-seg">
-                <button type="button" className={!d.remote ? "on" : ""} onClick={() => set("remote", false)}>
-                  <Icon name="pin" size={14} /> On-site
-                  <small>Creator comes to you</small>
+              <div className="fc-seg" role="radiogroup" aria-label="Shoot format">
+                <button type="button" role="radio" aria-checked={!d.remote} className={!d.remote ? "on" : ""} onClick={() => set("remote", false)}>
+                  <Icon name="pin" size={14} /> They come to you
                 </button>
-                <button type="button" className={d.remote ? "on" : ""} onClick={() => set("remote", true)}>
+                <button type="button" role="radio" aria-checked={d.remote} className={d.remote ? "on" : ""} onClick={() => set("remote", true)}>
                   <Icon name="briefcase" size={14} /> Remote
-                  <small>They shoot on their own</small>
                 </button>
               </div>
               <div className="bk2-field fc-gap">
-                <span>{d.remote ? "FIND CREATORS NEAR" : "SHOOT SPOT"}</span>
-                {savedSpots.length > 0 && (
+                {otherSpots && <span>{d.remote ? "FIND CREATORS NEAR" : "SAVED SPOTS"}</span>}
+                {otherSpots && (
                   <div className="bk2-chips small fc-saved">
                     {savedSpots.map((s) => (
                       <button
@@ -392,7 +389,7 @@ export function CreatorSearchPreferences({
 
           {section(
             "Budget",
-            "Your total for all creators",
+            null,
             <>
               <PaymentTypePicker
                 value={d.paymentType}
@@ -402,7 +399,7 @@ export function CreatorSearchPreferences({
               />
               {d.paymentType !== "barter" && (
                 <label className="bf-input bf-money">
-                  <span>Total budget (INR)</span>
+                  <span>{d.count > 1 ? `Total for ${d.count} creators` : "Total"}</span>
                   <input
                     inputMode="numeric"
                     value={d.budget ? d.budget.toLocaleString("en-IN") : ""}
@@ -417,10 +414,17 @@ export function CreatorSearchPreferences({
             </>,
           )}
 
-          {section(
-            "Anything else?",
-            "Optional — helps creators say yes faster",
-            <>
+          <details className="bk2-sec bf-collapse fc-more">
+            <summary>
+              <i aria-hidden="true">
+                <Icon name="plus" size={13} />
+              </i>
+              <div>
+                <h3>Add a note</h3>
+                <small>{d.brief.trim() || d.references.length ? "Added · tap to edit" : "Optional"}</small>
+              </div>
+              <Icon name="chevron" size={14} />
+            </summary>
               <textarea
                 className="bk2-textarea"
                 maxLength={800}
@@ -439,15 +443,16 @@ export function CreatorSearchPreferences({
                 <span>REFERENCES</span>
                 <ReferencesField value={d.references} onChange={(r: BookingReference[]) => set("references", r)} />
               </div>
-            </>,
-          )}
+          </details>
 
-          <details className="bk2-sec bf-collapse">
+          <details className="bk2-sec bf-collapse fc-more">
             <summary>
-              <i>{step + 1}</i>
+              <i aria-hidden="true">
+                <Icon name="plus" size={13} />
+              </i>
               <div>
                 <h3>Creator preferences</h3>
-                <small>{prefCount ? `${prefCount} set · tap to change` : social ? "Optional · niche, gender, language, reach" : "Optional · niche, gender, language"}</small>
+                <small>{prefCount ? `${prefCount} set` : "Optional"}</small>
               </div>
               <Icon name="chevron" size={14} />
             </summary>

@@ -1,3 +1,4 @@
+import "./requestPopup.css";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useSheetDrag } from "../../lib/useSheetDrag";
 import { createPortal } from "react-dom";
@@ -6,6 +7,7 @@ import { api } from "../../lib/api";
 import { onBookingChanged, onOpenLiveBooking } from "../../lib/bookingEvents";
 import { Icon } from "../../lib/icons";
 import { toIstIsoDate } from "../../lib/istDate";
+import { formatAccuracy, formatDistance, locatePrecisely, type GpsFix } from "../../lib/location";
 import { useOrbitOverlay } from "../../lib/useOrbitOverlay";
 import { useAppStore } from "../../store/AppStore";
 import { BookingBrief } from "../bookings/BookingBrief";
@@ -14,6 +16,75 @@ import { ShootPanel, ShootSpot } from "../bookings/ShootPanel";
 import { TripPanel } from "../bookings/TripPanel";
 import "../bookings/bookings.css";
 import type { Booking } from "../../types";
+
+/**
+ * How far the shoot spot is, by road, from where the creator is standing right now.
+ * Uses a fresh high-accuracy GPS fix; the server answers with distance and time only, so the
+ * exact spot stays hidden until they accept.
+ */
+type Distance = { roadKm: number | null; etaMin: number | null; straightKm: number; source: "gps" | "saved"; accuracyM: number | null };
+const driveTime = (min: number) =>
+  min < 60 ? `${min} min drive` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""} drive`;
+function RequestDistance({ booking }: { booking: Booking }) {
+  const remote = /^remote/i.test(booking.location || "");
+  const [state, setState] = useState<{ d: Distance | null; loading: boolean; gpsOff: boolean }>({ d: null, loading: true, gpsOff: false });
+
+  useEffect(() => {
+    if (remote) return;
+    let alive = true;
+    const ask = (fix?: GpsFix, gpsOff = false) =>
+      api
+        .bookingDistance(booking.id, fix ? { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy } : undefined)
+        .then(({ distance }) => alive && setState({ d: distance, loading: false, gpsOff }))
+        .catch(() => alive && setState({ d: null, loading: false, gpsOff }));
+    const job = locatePrecisely(undefined, { targetM: 30, maxWaitMs: 8000 });
+    job.promise.then((fix) => ask(fix)).catch(() => ask(undefined, true));
+    return () => {
+      alive = false;
+      job.cancel();
+    };
+  }, [booking.id, remote]);
+
+  if (remote)
+    return (
+      <div className="ibp-where">
+        <span className="ibp-where-icon"><Icon name="briefcase" size={18} /></span>
+        <p><strong>Remote shoot</strong><small>No travel · the brand ships the product</small></p>
+      </div>
+    );
+
+  const { d, loading, gpsOff } = state;
+  const km = d ? (d.roadKm ?? d.straightKm) : null;
+  return (
+    <div className="ibp-where" aria-live="polite">
+      <span className="ibp-where-icon"><Icon name="pin" size={18} /></span>
+      <p>
+        {loading ? (
+          <strong className="ibp-where-loading">Finding the distance…</strong>
+        ) : km != null ? (
+          <strong>
+            {formatDistance(km)} away
+            {d?.etaMin != null && <em> · {driveTime(d.etaMin)}</em>}
+          </strong>
+        ) : (
+          <strong>{booking.location || "Area shared"}</strong>
+        )}
+        <small>
+          {km != null
+            ? `${d?.roadKm != null ? "By road" : "Straight line"} from ${d?.source === "gps" ? "you" : "your saved spot"}${
+                d?.accuracyM ? ` (GPS ${formatAccuracy(d.accuracyM)})` : ""
+              } · ${booking.location}`
+            : gpsOff
+              ? "Turn on location to see how far it is"
+              : `${booking.location} · exact spot after you accept`}
+        </small>
+      </p>
+      <span className="ibp-where-lock" title="Exact spot unlocks when you accept">
+        <Icon name="lock" size={12} />
+      </span>
+    </div>
+  );
+}
 
 const isInstant = (b: Booking) => b.bookingType === "instant" || b.mode === "instant";
 
@@ -36,6 +107,9 @@ function pickBooking(list: Booking[], dismissed: string[], today: string) {
 
 /** Live bookings the creator has already looked at this session. */
 const seenLive = new Set<string>();
+/** Requests the creator dismissed this session: kept outside the component so leaving Home
+ *  (which remounts the popup) doesn't bring a dismissed request straight back. */
+let dismissedThisSession: string[] = [];
 
 /**
  * Creator-side booking popup.
@@ -62,7 +136,13 @@ export function InstantBookingPopup({
   const [counterOpen, setCounterOpen] = useState(false);
   const [counterAmount, setCounterAmount] = useState("");
   const [error, setError] = useState("");
-  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [dismissed, setDismissedState] = useState<string[]>(() => dismissedThisSession);
+  const setDismissed = useCallback((next: (ids: string[]) => string[]) => {
+    setDismissedState((ids) => {
+      dismissedThisSession = next(ids);
+      return dismissedThisSession;
+    });
+  }, []);
   const current = useRef<Booking | null>(null);
   current.current = booking;
 
@@ -275,17 +355,18 @@ export function InstantBookingPopup({
 
         {pending ? (
           <>
-            <div className="ibp-icon" aria-hidden>
-              <Icon name="briefcase" size={22} />
+            <div className="ibp-hero">
+              <span className={`ibp-pill${isInstant(booking) ? " is-instant" : ""}`}>
+                <i aria-hidden /> {isInstant(booking) ? "Instant request" : "New request"}
+              </span>
+              <h2 className="ibp-title">
+                {brand} wants you{isInstant(booking) ? " now" : ""}
+              </h2>
+              <p className="ibp-amount">{formatInr(myCounter ? payoutFor(myCounter.amount) : payout)}</p>
+              <span className="ibp-amount-label">
+                {myCounter ? "Your price · your payout if they agree" : offer ? "Their offer · your payout" : "You get paid"}
+              </span>
             </div>
-            <small className="ibp-eyebrow">{isInstant(booking) ? "Instant booking request" : "New booking request"}</small>
-            <h2 className="ibp-title">
-              {brand} wants to book you{isInstant(booking) ? " now" : ""}
-            </h2>
-            <p className="ibp-amount">{formatInr(myCounter ? payoutFor(myCounter.amount) : payout)}</p>
-            <span className="ibp-amount-label">
-              {myCounter ? "Your price · your payout if they agree" : offer ? "Their offer · your payout" : "Your payout"}
-            </span>
             {roundsUsed > 0 || counterOpen ? (
               <div className="ibp-rounds" aria-label={`Price suggestions: ${Math.min(roundsUsed + (counterOpen && !myCounter ? 1 : 0), MAX_PRICE_ROUNDS)} of ${MAX_PRICE_ROUNDS}`}>
                 <span className="ibp-rounds-dots" aria-hidden>
@@ -316,12 +397,19 @@ export function InstantBookingPopup({
                 Nothing changes for them unless they agree.
               </p>
             ) : null}
-            <BookingBrief booking={booking} />
-            <ShootSpot booking={booking} role="creator" />
+            <RequestDistance booking={booking} />
+            <BookingBrief booking={booking} chips />
             {error ? <p className="booking-error ibp-error">{error}</p> : null}
             {counterOpen && !myCounter ? (
               <form
                 className="ibp-counter"
+                ref={(el) => {
+                  // On small phones the form opens below the fold: bring it into view.
+                  if (el && !el.dataset.shown) {
+                    el.dataset.shown = "1";
+                    window.setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "end" }), 60);
+                  }
+                }}
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (counterValid && !busy) void sendCounter(typed);
@@ -352,8 +440,8 @@ export function InstantBookingPopup({
                       ? "That's the price already offered. Accept the request instead."
                       : `Choose between ${formatInr(minFee)} and ${formatInr(maxFee)}.`
                     : typed
-                      ? `You'd get ${formatInr(payoutFor(typed))} after Orbitly's ${Math.round(commissionRate * 100)}% fee. ${brand} only pays this if they accept.`
-                      : `${brand} offered ${formatInr(fee)}. Send the price you'd accept; they can agree or decline it.${roundsLeft === 1 ? " This is your last suggestion." : ""}`}
+                      ? `You get ${formatInr(payoutFor(typed))} after the ${Math.round(commissionRate * 100)}% fee`
+                      : `${brand} offered ${formatInr(fee)}${roundsLeft === 1 ? " · last suggestion" : ""}`}
                 </small>
                 <div className="ibp-actions">
                   <button type="button" className="incoming-decline" disabled={!!busy} onClick={() => setCounterOpen(false)}>
@@ -407,7 +495,7 @@ export function InstantBookingPopup({
             )}
             <p className="ibp-trust">
               <Icon name="shield" size={12} />
-              <span>{booking.confirm ? "You confirm the final details together before anything is paid." : "The brand's token is already secured in escrow."}</span>
+              <span>{booking.confirm ? "Nothing is paid until you both confirm" : "Token secured by Orbitly"}</span>
             </p>
           </>
         ) : (

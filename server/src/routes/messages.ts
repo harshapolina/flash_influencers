@@ -21,6 +21,26 @@ function isNumericId(value: string) {
   return /^\d+$/.test(value);
 }
 
+/** What a creator sees when they tap a brand in chat. Never the brand's phone or email. */
+async function brandCard(brand: NonNullable<Awaited<ReturnType<typeof store.findUserById>>>, viewerId: string) {
+  const p = (brand.profile || {}) as Record<string, unknown>;
+  const loc = (p.location || {}) as { city?: string; label?: string };
+  const withYou = (await store.listBookings({ brandUserId: brand.id })).filter((b) => b.creatorUserId === viewerId);
+  const all = await store.listBookings({ brandUserId: brand.id });
+  return {
+    kind: "brand" as const,
+    company: typeof p.company === "string" ? p.company : brand.name,
+    industry: typeof p.industry === "string" ? p.industry : undefined,
+    city: brand.city || loc.city || undefined,
+    memberSince: brand.createdAt,
+    verified: Boolean(brand.identityVerified || brand.phoneVerified || brand.emailVerified),
+    bookingsWithYou: withYou.length,
+    completedWithYou: withYou.filter((b) => b.status === "completed").length,
+    totalBookings: all.length,
+    completedTotal: all.filter((b) => b.status === "completed").length,
+  };
+}
+
 async function loadThreadPayload(userId: string, threadId: string) {
   const inbox = await store.findMessageByThread(userId, threadId);
   if (!inbox) return null;
@@ -35,6 +55,8 @@ async function loadThreadPayload(userId: string, threadId: string) {
       id: inbox.peerUserId,
       name: inbox.peerName || peer?.name || "Chat",
       image: inbox.peerImage || "",
+      creatorId: inbox.peerCreatorId,
+      profile: peer?.role === "brand" ? await brandCard(peer, userId) : undefined,
     },
     messages: chat.map((m) => ({
       id: m.id,

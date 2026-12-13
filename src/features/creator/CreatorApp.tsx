@@ -1,3 +1,5 @@
+import { LiveDock } from "../bookings/LiveDock";
+import { DynamicIsland } from "../bookings/DynamicIsland";
 import { useEffect, useState } from "react";
 import { NOTIFICATION_OPEN_EVENT } from "../../components/BookingNotifications";
 import { onOpenBookingChat } from "../../lib/bookingEvents";
@@ -202,6 +204,8 @@ export function CreatorApp() {
             />
           )}
         </div>
+        <LiveDock role="creator" />
+        <DynamicIsland role="creator" />
         <CreatorBottomNav active={tab} onChange={setTab} />
         <InstantBookingPopup
           onOpenWork={() => setTab("Work")}

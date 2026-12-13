@@ -1,0 +1,189 @@
+/* In-app voice call: a dark, calm full screen like the iPhone call screen. */
+.call-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 56px) 24px calc(env(safe-area-inset-bottom, 0px) + 44px);
+  overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #2b2550 0%, #15131f 55%, #0d0e13 100%);
+  color: #fff;
+  font-family: "Outfit", system-ui, sans-serif;
+  text-align: center;
+}
+@media (min-width: 768px) {
+  .call-screen { left: 50%; right: auto; width: min(100%, 480px); transform: translateX(-50%); }
+}
+.call-backdrop {
+  position: absolute;
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(42px) saturate(1.2);
+  opacity: 0.32;
+  pointer-events: none;
+}
+.call-screen > :not(.call-backdrop) { position: relative; }
+
+.call-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  font-weight: 500;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.call-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: -6vh;
+}
+.call-avatar {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #b5a6f8;
+  color: #0d0e13;
+  font-size: 44px;
+  font-weight: 700;
+}
+html .call-avatar img,
+html .call-avatar span {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+}
+.call-avatar.is-ringing::before,
+.call-avatar.is-ringing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(181, 166, 248, 0.55);
+  animation: call-ring 2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+.call-avatar.is-ringing::after { animation-delay: 1s; }
+@keyframes call-ring {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(1.7); opacity: 0; }
+}
+.call-who h2 {
+  margin: 0;
+  max-width: 86vw;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.call-who p {
+  margin: 0;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.66);
+}
+.call-who p.is-timer { color: #fff; font-variant-numeric: tabular-nums; }
+.call-warn {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 159, 10, 0.16);
+  color: #ffc66b;
+  font-size: 12.5px;
+}
+
+.call-actions {
+  width: 100%;
+  max-width: 320px;
+  min-height: 100px;
+  display: flex;
+  justify-content: center;
+  gap: 56px;
+}
+.call-actions.two { justify-content: space-between; gap: 0; padding: 0 12px; }
+.call-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: 500 14px "Outfit", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.call-btn > span {
+  width: 74px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
+}
+.call-btn:active > span { transform: scale(0.94); }
+.call-btn.accept > span { background: #34c759; }
+.call-btn.decline > span { background: #ff3b30; }
+.call-btn.decline svg { transform: rotate(135deg); }
+.call-btn.glass > span {
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.call-btn.glass.on > span { background: #fff; color: #0d0e13; }
+.call-btn:disabled { opacity: 0.45; }
+.is-incoming .call-btn.accept > span { animation: call-nudge 1.6s ease-in-out infinite; }
+@keyframes call-nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@media (max-height: 600px) {
+  .call-screen { padding-top: calc(env(safe-area-inset-top, 0px) + 24px); padding-bottom: 24px; }
+  .call-avatar { width: 92px; height: 92px; font-size: 36px; }
+  .call-who h2 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-avatar.is-ringing::before,
+  .call-avatar.is-ringing::after,
+  .is-incoming .call-btn.accept > span { animation: none; }
+}
+
+/* Call button in the chat header. */
+.orbit-chat-head .orbit-chat-call {
+  margin-left: auto;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #ece8ff;
+  color: #5b48d6;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.orbit-chat-head .orbit-chat-call:active { transform: scale(0.94); }
+.orbit-chat-head .orbit-chat-call:disabled { opacity: 0.4; }
+
+/* During a call the screen is the call; the booking pill in the island steps aside. */
+body:has(.call-screen) .dynamic-island-wrap { display: none; }

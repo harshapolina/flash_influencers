@@ -27,7 +27,11 @@ export type IconName =
   | "camera"
   | "bookmark"
   | "plus"
-  | "mic";
+  | "mic"
+  | "phone"
+  | "mic-off"
+  | "lock"
+  | "volume";
 
 export type OnboardingRole = "brand" | "creator";
 

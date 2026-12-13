@@ -74,12 +74,11 @@ export function resolveTheme(theme: ThemePreference): "light" | "dark" {
   return theme === "Dark" ? "dark" : "light";
 }
 
-/** The influencer app is designed light-only for now; dark would leave dark cards on a light page. */
-export const CREATOR_DARK_READY = false;
+/** Both apps share one light-only palette for now; dark would leave white cards on a dark page. */
+export const DARK_READY = false;
 
 export function applyDocumentTheme(theme: ThemePreference, reduceMotion: boolean) {
-  const creatorSide = document.documentElement.dataset.role === "creator";
-  const resolved = creatorSide && !CREATOR_DARK_READY ? "light" : resolveTheme(theme);
+  const resolved = DARK_READY ? resolveTheme(theme) : "light";
   document.documentElement.setAttribute("data-theme", resolved);
   document.documentElement.style.colorScheme = resolved;
   document.documentElement.classList.toggle("reduce-motion", reduceMotion);

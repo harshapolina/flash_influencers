@@ -460,8 +460,8 @@ export function CreatorWorkScreen({
         {(
           [
             ["active", "Active", counts.active],
-            ["applications", "Applications", counts.applications],
-            ["completed", "Completed", counts.completed],
+            ["applications", "Applied", counts.applications],
+            ["completed", "Done", counts.completed],
           ] as const
         ).map(([id, label, count]) => (
           <button

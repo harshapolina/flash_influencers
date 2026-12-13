@@ -119,7 +119,7 @@ export function locatePrecisely(
         finish(() =>
           reject(
             err.code === err.PERMISSION_DENIED
-              ? new LocationError("Location permission is blocked. Allow it in your browser or phone settings.", "denied")
+              ? new LocationError("Location is off. Pick a spot on the map.", "denied")
               : err.code === err.TIMEOUT
                 ? new LocationError("Couldn't get a GPS fix. Move near a window or outdoors.", "timeout")
                 : new LocationError("Location is unavailable. Turn on device location (GPS).", "unavailable"),

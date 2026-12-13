@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="30%" cy="20%" r="95%">
+      <stop offset="0" stop-color="#2a2547"/>
+      <stop offset="0.55" stop-color="#14131f"/>
+      <stop offset="1" stop-color="#0d0e13"/>
+    </radialGradient>
+    <radialGradient id="planet" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ece8ff"/>
+      <stop offset="0.5" stop-color="#b5a6f8"/>
+      <stop offset="1" stop-color="#5b48d6"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g transform="rotate(-24 512 512)">
+    <ellipse cx="512" cy="512" rx="350" ry="128" fill="none" stroke="#7b68e6" stroke-width="34" stroke-opacity="0.55"/>
+  </g>
+  <circle cx="512" cy="512" r="196" fill="url(#planet)"/>
+  <g transform="rotate(-24 512 512)">
+    <path d="M162 512 A350 128 0 0 0 862 512" fill="none" stroke="#d6cdff" stroke-width="34" stroke-linecap="round"/>
+  </g>
+  <circle cx="808" cy="318" r="46" fill="#ffffff"/>
+</svg>

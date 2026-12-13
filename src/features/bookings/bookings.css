@@ -3888,3 +3888,19 @@ html[data-theme="dark"] .bk2-bar { background: rgba(18, 21, 18, 0.96); }
   cursor: pointer;
 }
 .bk2-review-spot small { font-weight: 500; color: var(--muted); text-decoration: none; }
+
+/* Back arrow while editing a request from its summary. */
+.bk2-head .bk2-back {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-right: 10px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f0eff4;
+  color: #0d0e13;
+}
+.bk2-head:has(.bk2-back) > div { flex: 1; min-width: 0; text-align: left; }
+.bk2-head .bk2-back:active { transform: scale(0.92); }

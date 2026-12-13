@@ -19,7 +19,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Calendar day (IST) a booking happens on, as YYYY-MM-DD. "Today" / instant → the day it was made. */
-function bookingDay(b: Booking): string {
+export function bookingDay(b: Booking): string {
   const raw = (b.date || "").trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const made = toIstIsoDate(new Date(b.createdAt || Date.now()));
@@ -37,7 +37,7 @@ function bookingDay(b: Booking): string {
 }
 
 /** Seven days centred on today (3 before, today, 3 after), in IST. */
-function currentWeek() {
+export function currentWeek() {
   const todayIso = toIstIsoDate();
   const [y, mo, d] = todayIso.split("-").map(Number);
   const today = new Date(Date.UTC(y, mo - 1, d));
@@ -53,7 +53,7 @@ function currentWeek() {
   });
 }
 
-const prettyDay = (iso: string) => {
+export const prettyDay = (iso: string) => {
   const [, m, d] = iso.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]}`;
 };
@@ -390,7 +390,7 @@ const STAGES = ["Requested", "Booked", "Shooting", "Delivered"] as const;
 const STAGE_OF: Partial<Record<Booking["status"], number>> = { pending: 0, accepted: 1, in_progress: 2, delivered: 3 };
 
 /** Four-step booking progress: done steps solid, the live step shimmers. */
-function StageTrack({ status }: { status: Booking["status"] }) {
+export function StageTrack({ status }: { status: Booking["status"] }) {
   const at = STAGE_OF[status] ?? 0;
   return (
     <span className="ch3-track" role="img" aria-label={`Step ${at + 1} of 4: ${STAGES[at]}`}>

@@ -320,8 +320,8 @@ export function InstantCreatorDeck({
                     </h2>
                     <p>
                       {current.handle ? `${current.handle} · ` : ""}
-                      {current.followers} {current.followers === "1" ? "follower" : "followers"} ·{" "}
-                      {current.engagement} engagement
+                      {current.followers} {current.followers === "1" ? "follower" : "followers"}
+                      {current.engagement && current.engagement !== "—" ? ` · ${current.engagement} engagement` : ""}
                     </p>
                     <div className="deck3-tags">
                       {tags.map((tag) => (

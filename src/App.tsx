@@ -4,6 +4,7 @@ import { FullOnboarding } from "./features/onboarding/FullOnboarding";
 import { BrandApp } from "./features/brand/BrandApp";
 import { CreatorApp } from "./features/creator/CreatorApp";
 import { ChatProvider } from "./features/chat/ChatProvider";
+import { CallLayer } from "./features/calls/CallScreen";
 import { AppStoreProvider, useAppStore } from "./store/AppStore";
 import { AccountStatusScreen } from "./features/account/AccountStatusScreen";
 import { Suspense, lazy, useEffect, useState } from "react";
@@ -55,6 +56,8 @@ function AuthGate() {
   return (
     <ChatProvider>
       {isCreator ? <CreatorApp /> : <BrandApp />}
+      {/* In-app calls ring on any screen; keyed so a new sign-in opens a fresh line. */}
+      <CallLayer key={`call-${state.user.id}`} />
       {/* After the app, so its listener is ready for a notification tap on launch. */}
       <BookingNotifications
         key={state.user.id}

@@ -12,11 +12,14 @@ export function DeliverablePicker({
   value,
   onChange,
   priceOf,
+  compact,
 }: {
   value: BookingDeliverable[];
   onChange: (next: BookingDeliverable[]) => void;
   /** Optional price shown under each tile (for one of it). */
   priceOf?: (type: DeliverableType) => string;
+  /** Icon tiles with one label each; how-many steppers sit in a short list under the grid. */
+  compact?: boolean;
 }) {
   const qty = (t: DeliverableType) => value.find((d) => d.type === t)?.qty || 0;
   const set = (t: DeliverableType, n: number) => {
@@ -24,6 +27,52 @@ export function DeliverablePicker({
     const next = n > 0 ? [...rest, { type: t, qty: Math.min(20, n) }] : rest;
     onChange(DELIVERABLES.map((d) => next.find((x) => x.type === d.id)).filter((x): x is BookingDeliverable => Boolean(x)));
   };
+  if (compact) {
+    const picked = value.filter((v) => v.qty > 0);
+    return (
+      <>
+        <div className="bf-deliv-tiles">
+          {DELIVERABLES.map((d) => {
+            const n = qty(d.id);
+            return (
+              <button key={d.id} type="button" className={n ? "on" : ""} aria-pressed={n > 0} onClick={() => set(d.id, n ? 0 : 1)}>
+                <span aria-hidden>
+                  <Icon name={d.icon} size={17} />
+                  {n > 0 && (
+                    <i>
+                      <Icon name="check" size={10} />
+                    </i>
+                  )}
+                </span>
+                {d.label}
+              </button>
+            );
+          })}
+        </div>
+        {picked.length > 0 && (
+          <div className="bf-deliv-counts">
+            {picked.map((p) => {
+              const d = DELIVERABLES.find((x) => x.id === p.type)!;
+              return (
+                <div key={p.type}>
+                  <span>{d.label}</span>
+                  <div className="bf-qty" aria-label={`${d.label} quantity`}>
+                    <button type="button" aria-label={`One less ${d.label}`} onClick={() => set(d.id, p.qty - 1)}>
+                      −
+                    </button>
+                    <b>{p.qty}</b>
+                    <button type="button" aria-label={`One more ${d.label}`} onClick={() => set(d.id, p.qty + 1)}>
+                      +
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </>
+    );
+  }
   return (
     <div className="bf-deliv-grid">
       {DELIVERABLES.map((d) => {

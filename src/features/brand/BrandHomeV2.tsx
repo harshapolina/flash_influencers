@@ -8,7 +8,8 @@ import { SectionTitle } from "../../components/ui/SectionTitle";
 import { istScheduleOptions } from "../../lib/istDate";
 import { useAppStore } from "../../store/AppStore";
 import { PreciseLocationSheet } from "../bookings/PreciseLocationSheet";
-import { LiveBookingCard } from "../bookings/LiveBookingCard";
+import { BrandHomeTop } from "./BrandHomeTop";
+import { EmptyArt } from "../creator/creatorArt";
 import {
   loadBookingSearchMode,
   saveBookingSearchMode,
@@ -329,125 +330,45 @@ export function BrandHomeV2({
     .join("") || "OR";
 
   return (
-    <div className={`screen brand-v2 brand-home-enter${preferencesOpen ? " prefs-open" : ""}`} ref={pageRef}>
-      <div className="brand-market-sticky">
-        <StatusBar />
-        <section className="brand-market-top">
-          <header>
-            <button className="brand-market-avatar" type="button" onClick={onProfile} aria-label="Open profile">
-              {initials}
-            </button>
-            {exactOpen && (
-              <PreciseLocationSheet
-                current={state.location}
-                subtitle="Creators are ranked by distance from this exact spot."
-                onSave={setExactLocation}
-                onClose={() => setExactOpen(false)}
-              />
-            )}
-            <button
-              type="button"
-              className="creator-location-chip"
-              onClick={() => setExactOpen(true)}
-              aria-label="Set exact location"
-            >
-              <small>
-                <Icon name="pin" size={12} /> BRAND WORKSPACE
-              </small>
-              <strong>
-                {state.user?.name || "The Loom"}{" "}
-                <span>
-                  ·{" "}
-                  {state.location?.label ||
-                    (state.locationStatus === "loading" ? "Detecting…" : "Set location")}
-                </span>{" "}
-                <Icon name="chevron" size={13} />
-              </strong>
-            </button>
-            <button
-              className="brand-market-bell"
-              type="button"
-              onClick={() => openFlow?.({ name: "notifications", role: "brand" })}
-              aria-label="Open notifications"
-            >
-              <Icon name="bell" size={19} />
-              <i />
-            </button>
-          </header>
-        </section>
-      </div>
-
-      <div className="brand-market-search">
-        <Icon name="search" size={20} />
-        <input
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search creators, campaigns or niches"
-          onKeyDown={(event) => {
-            if (event.key === "Enter") onExplore();
-          }}
+    <div className={`screen brand-v2 brand-home-enter ch3-screen bh3-screen${preferencesOpen ? " prefs-open" : ""}`} ref={pageRef}>
+      <StatusBar />
+      {exactOpen && (
+        <PreciseLocationSheet
+          current={state.location}
+          subtitle="Creators are ranked by distance from this exact spot."
+          onSave={setExactLocation}
+          onClose={() => setExactOpen(false)}
         />
-        <button type="button" onClick={() => setPreferencesOpen(true)} aria-label="Search filters">
-          <Icon name="filter" size={17} />
-        </button>
-      </div>
-
-      <section className="brand-market-banner">
-        <div className="brand-market-banner-copy">
-          <span>BRAND COMMAND CENTRE</span>
-          <h1>
-            Make the next
-            <br />
-            move count.
-          </h1>
-          <p>Everything you need to launch, review, and measure campaigns.</p>
-          <div className="brand-online-status">
-            <span>
-              <i />
-              <strong>
-                {creators.length} {creators.length === 1 ? "creator" : "creators"} online
-              </strong>
-            </span>
-            {avgReply !== null ? <small>Average response · {formatMinutes(avgReply)}</small> : null}
-          </div>
-          <div className="brand-market-mode-actions">
-            <button
-              type="button"
-              className={`instant-avail-btn${instantOn ? " on active" : ""}`}
-              onClick={() => void openInstantMode()}
-              aria-label="Open Instant search"
-            >
-              <span className="instant-fill" aria-hidden="true">
-                <span className="instant-water" ref={instantFillRef}>
-                  <i />
-                </span>
-              </span>
-              <span className="instant-avail-label">
-                <Icon name="trending" size={14} />
-                Instant
-              </span>
-            </button>
-            <button
-              type="button"
-              className={searchMode === "schedule" ? "active" : ""}
-              onClick={() => {
-                setBookingMode("schedule");
-                setPreferencesOpen(true);
-              }}
-            >
-              <Icon name="calendar" size={14} />
-              Schedule
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <LiveBookingCard role="brand" creators={allCreators} />
+      )}
+      <BrandHomeTop
+        name={state.user?.name || "Brand"}
+        location={state.location?.label || (state.locationStatus === "loading" ? "Detecting…" : "Set location")}
+        bookings={state.bookings}
+        online={creators}
+        campaignsActive={ownCampaigns.filter((c) => c.status !== "completed").length}
+        instantOn={instantOn}
+        onProfile={onProfile}
+        onLocation={() => setExactOpen(true)}
+        onNotifications={() => openFlow?.({ name: "notifications", role: "brand" })}
+        onInstant={() => void openInstantMode()}
+        onSchedule={() => {
+          setBookingMode("schedule");
+          setPreferencesOpen(true);
+        }}
+        onExplore={onExplore}
+        onCampaigns={onCampaigns}
+        onSearch={(query) => {
+          setSearchQuery(query);
+          onExplore();
+        }}
+        onFilters={() => setPreferencesOpen(true)}
+      />
 
       <SectionTitle title="Campaigns for you" action="See all" onClick={onCampaigns} />
       <div className="brand-market-deals">
         {ownCampaigns.length === 0 ? (
           <div className="real-empty">
+            <EmptyArt kind="briefcase" size={110} />
             <Icon name="briefcase" size={18} />
             <p>
               <strong>No campaigns yet</strong>
@@ -477,10 +398,11 @@ export function BrandHomeV2({
       <div className="brand-market-ready">
         {creators.length === 0 && (
           <div className="real-empty">
+            <EmptyArt kind="search" size={110} />
             <Icon name="user" size={18} />
             <p>
               <strong>Nobody is available right now</strong>
-              <small>Try Schedule to book a creator for another day.</small>
+              <small>Try Schedule</small>
             </p>
           </div>
         )}
@@ -791,7 +713,7 @@ export function BrandHomeV2({
             <Icon name="check" size={18} />
             <p>
               <strong>Nothing needs you right now</strong>
-              <small>Content to review and creator replies will show up here.</small>
+              <small>Reviews and replies land here</small>
             </p>
           </div>
         )}
@@ -889,7 +811,7 @@ export function BrandHomeV2({
             <Icon name="arrow" size={16} />
           </button>
         </div>
-        <p>Recommendations are directional and require your confirmation.</p>
+        <p>You confirm every step</p>
       </section>
 
       {matchStage !== null && (

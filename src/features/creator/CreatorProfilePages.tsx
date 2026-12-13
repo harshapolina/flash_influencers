@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type SocialAccount } from "../../lib/api";
 import { Icon } from "../../lib/icons";
-import { CREATOR_DARK_READY, type ThemePreference } from "../../lib/preferences";
+import { DARK_READY, type ThemePreference } from "../../lib/preferences";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 import type { Creator } from "../../types";
@@ -469,8 +469,8 @@ export function CreatorProfilePage({
           <h2>Display</h2>
           <div className="appearance-options creator-appearance-options">
             {(["Light", "Dark"] as ThemePreference[]).map((theme) => {
-              const soon = theme === "Dark" && !CREATOR_DARK_READY;
-              const active = soon ? false : CREATOR_DARK_READY ? prefs.theme === theme : theme === "Light";
+              const soon = theme === "Dark" && !DARK_READY;
+              const active = soon ? false : DARK_READY ? prefs.theme === theme : theme === "Light";
               return (
                 <button
                   key={theme}
@@ -499,7 +499,7 @@ export function CreatorProfilePage({
               <b />
             </i>
           </button>
-          <p className="page-note">{CREATOR_DARK_READY ? "Theme applies across Orbitly on this device and is saved locally." : "Dark mode for creators is on its way. Reduce motion is saved on this device."}</p>
+          <p className="page-note">{DARK_READY ? "Theme applies across Orbitly on this device and is saved locally." : "Dark mode is on its way. Reduce motion is saved on this device."}</p>
         </section>
       )}
 

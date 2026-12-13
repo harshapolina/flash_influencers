@@ -1,0 +1,269 @@
+/* Creator request pop-up, creator-app style: one white list card instead of boxed tiles,
+   Outfit, the lavender / ink palette, and as few words as possible. */
+html[data-role="creator"] .instant-booking-popup,
+html[data-role="creator"] .instant-booking-popup * {
+  font-family: "Outfit", "Inter", system-ui, sans-serif !important;
+}
+html[data-role="creator"] .instant-booking-popup { background: #f5f5f7 !important; }
+html[data-role="creator"] .instant-booking-popup .ibp-icon {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+  box-shadow: none !important;
+}
+html[data-role="creator"] .instant-booking-popup .ibp-eyebrow { color: #5b48d6 !important; letter-spacing: 0.12em; }
+html[data-role="creator"] .instant-booking-popup .ibp-title {
+  color: #0d0e13 !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+html[data-role="creator"] .instant-booking-popup .ibp-amount { color: #0d0e13 !important; letter-spacing: -0.03em; }
+html[data-role="creator"] .instant-booking-popup .ibp-amount-label { color: rgba(13, 14, 19, 0.45) !important; }
+
+/* Brief: a single list card. */
+html[data-role="creator"] .instant-booking-popup .bbrief-grid {
+  display: block !important;
+  padding: 2px 16px !important;
+  border-radius: 22px !important;
+  background: #fff !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 12px 28px -18px rgba(13, 14, 19, 0.28) !important;
+}
+html[data-role="creator"] .instant-booking-popup .bbrief-tile {
+  display: flex !important;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 0 !important;
+  padding: 13px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-role="creator"] .instant-booking-popup .bbrief-tile + .bbrief-tile { border-top: 1px solid #efedf4 !important; }
+html[data-role="creator"] .instant-booking-popup .bbrief-icon { display: none !important; }
+html[data-role="creator"] .instant-booking-popup .bbrief-tile small {
+  flex: none;
+  color: rgba(13, 14, 19, 0.5) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[data-role="creator"] .instant-booking-popup .bbrief-tile strong {
+  color: #0d0e13 !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  text-align: right;
+}
+
+/* Area (locked spot): a quiet row, not a dashed box. */
+html[data-role="creator"] .instant-booking-popup .ob-spot-card {
+  border: 0 !important;
+  border-radius: 22px !important;
+  background: #fff !important;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 12px 28px -18px rgba(13, 14, 19, 0.28) !important;
+}
+html[data-role="creator"] .instant-booking-popup .ob-spot-card :is(span, i):first-child {
+  background: #ece8ff !important;
+  color: #5b48d6 !important;
+  border: 0 !important;
+}
+
+/* Actions: ink accept, white decline, a plain text link to suggest a price. */
+html[data-role="creator"] .instant-booking-popup .incoming-accept {
+  background: #0d0e13 !important;
+  color: #fff !important;
+  border: 0 !important;
+}
+html[data-role="creator"] .instant-booking-popup .incoming-decline {
+  background: #fff !important;
+  color: #0d0e13 !important;
+  border: 1px solid #e7e5ef !important;
+}
+html[data-role="creator"] .instant-booking-popup :is(.incoming-accept, .incoming-decline):active { transform: scale(0.97); }
+html[data-role="creator"] .instant-booking-popup .ibp-counter-open {
+  width: auto !important;
+  margin: 2px auto 0 !important;
+  padding: 8px 12px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #5b48d6 !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+html[data-role="creator"] .instant-booking-popup .ibp-trust { color: rgba(13, 14, 19, 0.45) !important; }
+/* The X already dismisses. */
+html[data-role="creator"] .instant-booking-popup:not(.accepted) .request-keep-swiping.ibp-secondary { display: none !important; }
+/* One close button style, same as the brand app. */
+html[data-role="creator"] .instant-booking-popup .request-popup-close {
+  width: 36px !important;
+  height: 36px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #ecebf1 !important;
+  color: #0d0e13 !important;
+  box-shadow: none !important;
+}
+html[data-role="creator"] .instant-booking-popup .bbrief-tile {
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+}
+html[data-role="creator"] .instant-booking-popup .bbrief-tile > * { margin: 0 !important; }
+
+/* ── Request, v2: payout header, how far it is, and the ask as pills. ── */
+.instant-booking-popup .ibp-hero {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 4px 0 12px;
+  padding: 18px 20px 20px;
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(181, 166, 248, 0.45), transparent 60%),
+    #0d0e13;
+  color: #fff;
+  text-align: left;
+  overflow: hidden;
+}
+.instant-booking-popup .ibp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #d6cdff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.instant-booking-popup .ibp-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b5a6f8;
+}
+.instant-booking-popup .ibp-pill.is-instant i {
+  background: #5ee08a;
+  box-shadow: 0 0 0 0 rgba(94, 224, 138, 0.6);
+  animation: ibp-live 1.6s ease-out infinite;
+}
+@keyframes ibp-live {
+  to { box-shadow: 0 0 0 7px rgba(94, 224, 138, 0); }
+}
+html[data-role="creator"] .instant-booking-popup .ibp-hero .ibp-title {
+  margin: 8px 0 10px !important;
+  color: #fff !important;
+  font-size: 19px !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  line-height: 1.2;
+}
+html[data-role="creator"] .instant-booking-popup .ibp-hero .ibp-amount {
+  margin: 0 !important;
+  color: #fff !important;
+  font-size: 40px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  text-align: left !important;
+}
+html[data-role="creator"] .instant-booking-popup .ibp-hero .ibp-amount-label {
+  color: rgba(255, 255, 255, 0.55) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[data-role="creator"] .instant-booking-popup .ibp-hero + .ibp-rounds { margin-top: 0; }
+
+/* Distance row. */
+.instant-booking-popup .ibp-where {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(13, 14, 19, 0.04), 0 12px 28px -18px rgba(13, 14, 19, 0.28);
+  text-align: left;
+}
+.instant-booking-popup .ibp-where-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #ece8ff;
+  color: #5b48d6;
+}
+.instant-booking-popup .ibp-where p { flex: 1; min-width: 0; margin: 0; display: grid; gap: 2px; }
+.instant-booking-popup .ibp-where strong { color: #0d0e13; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.instant-booking-popup .ibp-where strong em { font-style: normal; font-weight: 500; color: #5b48d6; }
+.instant-booking-popup .ibp-where small {
+  color: rgba(13, 14, 19, 0.5);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.instant-booking-popup .ibp-where-loading { color: rgba(13, 14, 19, 0.45) !important; font-weight: 500 !important; }
+.instant-booking-popup .ibp-where-lock {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f5f5f7;
+  color: rgba(13, 14, 19, 0.45);
+}
+
+/* The ask, as pills. */
+.instant-booking-popup .bbrief-chips { margin: 0 0 14px; }
+.instant-booking-popup .bbrief-chips ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.instant-booking-popup .bbrief-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #ebe9f1;
+  color: #0d0e13;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.instant-booking-popup .bbrief-chips li svg { color: #5b48d6; }
+.instant-booking-popup .bbrief-chips-note {
+  display: flex;
+  gap: 6px;
+  margin: 10px 2px 0;
+  color: rgba(13, 14, 19, 0.6);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+}
+.instant-booking-popup .bbrief-chips-note svg { flex: none; margin-top: 2px; color: #5b48d6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .instant-booking-popup .ibp-pill.is-instant i { animation: none; }
+}
+.instant-booking-popup :is(.ibp-hero, .ibp-where, .bbrief-chips) {
+  align-self: stretch;
+  width: 100%;
+  box-sizing: border-box;
+}
+.instant-booking-popup .ibp-hero { margin-top: 44px; }

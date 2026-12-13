@@ -76,7 +76,7 @@ export function MapPin({
       accuracy && accuracy > 15
         ? L.circle([lat, lon], {
             radius: Math.min(accuracy, 5000),
-            color: "#5cbcf0",
+            color: "#7b68e6",
             weight: 1,
             fillOpacity: 0.12,
             interactive: false,

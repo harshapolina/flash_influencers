@@ -7,6 +7,7 @@ import { CreateCampaignSheet } from "../../components/sheets/CreateCampaignSheet
 import { StatusBar } from "../../components/ui/StatusBar";
 import { BookingDetailSheet, STATUS_LABEL } from "../bookings/BookingDetailSheet";
 import type { AppFlow, Booking } from "../../types";
+import { EmptyArt, HeaderArt } from "../creator/creatorArt";
 
 type CampaignTab = "Active" | "Applications" | "Completed";
 
@@ -89,6 +90,7 @@ export function CampaignScreen({
     <div className="screen simple-screen brand-campaigns-screen sky-page">
       {trackingId && <BookingTrackScreen bookingId={trackingId} onClose={() => setTrackingId(null)} />}
       <StatusBar />
+      <HeaderArt variant="work" />
       <header className="simple-head brand-campaigns-head">
         <div>
           <small>YOUR WORK</small>
@@ -112,7 +114,7 @@ export function CampaignScreen({
             onClick={() => setActiveTab(tab)}
             key={tab}
           >
-            {tab}
+            {tab === "Applications" ? "Requests" : tab === "Completed" ? "Done" : tab}
             {tab === "Active" && live.length > 0 && <span>{live.length}</span>}
             {tab === "Applications" && pending.length > 0 && <span>{pending.length}</span>}
             {tab === "Completed" && done.length > 0 && <span>{done.length}</span>}
@@ -124,10 +126,11 @@ export function CampaignScreen({
         <div className="brand-campaigns-panel">
           {live.length === 0 && (
             <div className="real-empty">
+              <EmptyArt kind="briefcase" size={110} />
               <Icon name="briefcase" size={18} />
               <p>
                 <strong>No live bookings</strong>
-                <small>Bookings a creator has accepted show up here until the shoot is paid.</small>
+                <small>Accepted bookings show here</small>
               </p>
             </div>
           )}
@@ -246,7 +249,7 @@ export function CampaignScreen({
       {activeTab === "Applications" && (
         <div className="brand-campaigns-panel">
           <div className="brand-section-head">
-            <h3 className="small-title">Applications</h3>
+            <h3 className="small-title">Requests</h3>
             {pending.length > 3 && (
               <button
                 type="button"
@@ -289,10 +292,11 @@ export function CampaignScreen({
                 ))
               : (
                   <div className="real-empty">
+                    <EmptyArt kind="clock" size={110} />
                     <Icon name="user" size={18} />
                     <p>
                       <strong>No requests waiting</strong>
-                      <small>Booking requests and offers that creators haven't answered yet appear here.</small>
+                      <small>Requests waiting on a reply</small>
                     </p>
                   </div>
                 )}
@@ -341,10 +345,11 @@ export function CampaignScreen({
                 ))
               : (
                   <div className="real-empty">
+                    <EmptyArt kind="check" size={110} />
                     <Icon name="check" size={18} />
                     <p>
                       <strong>Nothing completed yet</strong>
-                      <small>Finished and paid bookings are kept here.</small>
+                      <small>Paid and finished bookings</small>
                     </p>
                   </div>
                 )}

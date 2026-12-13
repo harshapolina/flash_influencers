@@ -447,3 +447,82 @@ button[aria-label="Next month"] {
   display: inline-grid;
   place-items: center;
 }
+
+/* Swipe-back cue for the iPhone Home Screen app. */
+.edge-back-cue {
+  position: fixed;
+  left: 0;
+  z-index: 2147483001;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(13, 14, 19, 0.72);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: background-color 150ms ease;
+}
+.edge-back-cue.is-ready { background: #5b48d6; }
+
+/* iPhone: Safari zooms the page into any text field under 16px. Keep fields at 16px so it never does. */
+html[data-ios] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+  font-size: 16px !important;
+}
+/* iPhone: no "Copy / Share" callout or text selection when a button or tile is long-pressed. */
+html[data-ios] :is(button, a, [role="button"], [role="tab"], nav) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* iPhone: keep text the size we set when the phone is turned sideways. */
+html[data-ios] {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* On a real phone the OS draws the status bar, so the painted 9:41 row (a desktop-preview prop) stays empty. */
+html[data-phone] .status-bar > * { visibility: hidden; }
+
+/* Map credits: a small "i" in the corner; tap to read (see lib/mapCredit.ts). */
+html :is(.leaflet-control-attribution, .track-credit, .real-map-credit, .maplibregl-ctrl-attrib):not(.is-open) {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 0 !important;
+  margin: 0 6px 6px 0 !important;
+  overflow: hidden !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  box-shadow: 0 1px 3px rgba(13, 14, 19, 0.16) !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: transparent !important;
+  cursor: pointer;
+  pointer-events: auto !important;
+  display: grid !important;
+  place-items: center;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html :is(.leaflet-control-attribution, .track-credit, .real-map-credit, .maplibregl-ctrl-attrib):not(.is-open) > * { display: none !important; }
+html :is(.leaflet-control-attribution, .track-credit, .real-map-credit, .maplibregl-ctrl-attrib):not(.is-open)::before {
+  content: "i";
+  font: italic 700 11px/1 Georgia, serif;
+  color: #6b6b78;
+}
+html :is(.leaflet-control-attribution, .track-credit, .real-map-credit, .maplibregl-ctrl-attrib).is-open {
+  max-width: 80%;
+  padding: 3px 8px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  font-size: 10px !important;
+  line-height: 1.3 !important;
+  color: #6b6b78 !important;
+  pointer-events: auto !important;
+  cursor: pointer;
+}

@@ -18,7 +18,7 @@ type ChatSocketHandlers = {
   onStatus?: (status: "connecting" | "open" | "closed") => void;
 };
 
-function resolveWsBases() {
+export function resolveWsBases() {
   if (import.meta.env.VITE_WS_URL) return [String(import.meta.env.VITE_WS_URL)];
   if (import.meta.env.VITE_API_URL) {
     try {

@@ -37,7 +37,16 @@ function whenText(b: Booking) {
  * Everything the brand asked for, laid out so the creator can decide before accepting:
  * what to make, where it goes, how long the shoot is, when, where, and the brand's notes.
  */
-export function BookingBrief({ booking: b, compact = false }: { booking: Booking; compact?: boolean }) {
+export function BookingBrief({
+  booking: b,
+  compact = false,
+  chips = false,
+}: {
+  booking: Booking;
+  compact?: boolean;
+  /** One glanceable row of pills (request pop-up): only what's set, no labels. */
+  chips?: boolean;
+}) {
   const brand = b.brandName || "The brand";
   const plan = PLAN_FOR_CREATOR[b.contentPlan || "creator"];
   const length = durationLabel(b.durationMins);
@@ -63,6 +72,28 @@ export function BookingBrief({ booking: b, compact = false }: { booking: Booking
     .map((l) => l.replace(/^[•\-*]\s*/, "").trim())
     .filter(Boolean);
 
+  if (chips) {
+    const pills = tiles.filter((t) => t.value && t.value !== "Not set" && t.value !== "To be confirmed");
+    return (
+      <section className="bbrief bbrief-chips" aria-label="What the brand needs">
+        <ul>
+          {pills.map((t) => (
+            <li key={t.label} aria-label={`${t.label}: ${t.value}`}>
+              <Icon name={t.icon} size={13} />
+              {t.value}
+            </li>
+          ))}
+        </ul>
+        {lines.length > 0 && (
+          <p className="bbrief-chips-note">
+            <Icon name="sparkles" size={12} /> {lines.slice(0, 2).join(" · ")}
+            {lines.length > 2 ? ` +${lines.length - 2} more` : ""}
+          </p>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section className={`bbrief${compact ? " compact" : ""}`} aria-label="What the brand needs">
       {b.deliverables && b.deliverables.length > 1 && (
@@ -86,6 +117,7 @@ export function BookingBrief({ booking: b, compact = false }: { booking: Booking
           </div>
         ))}
       </div>
+      {(lines.length > 0 || b.references?.length || !compact) && (
       <div className="bbrief-req">
         <small>
           <Icon name="sparkles" size={12} /> {brand.toUpperCase()}'S REQUIREMENTS
@@ -101,6 +133,7 @@ export function BookingBrief({ booking: b, compact = false }: { booking: Booking
         )}
         {b.references?.length ? <ReferenceList refs={b.references} from={brand} /> : null}
       </div>
+      )}
     </section>
   );
 }

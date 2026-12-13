@@ -1,138 +1,167 @@
 import { motion } from "motion/react";
-import { brandCampaigns } from "../../data";
+import { useState } from "react";
+import { formatCompactInr } from "../../data";
+import { CountUp } from "../creator/creatorArt";
 import { haptic } from "../../lib/haptics";
 import { Icon } from "../../lib/icons";
 import type { AppFlow, BrandTab, IconName } from "../../types";
 import { StatusBar } from "../../components/ui/StatusBar";
 import { useAppStore } from "../../store/AppStore";
 
-export function ProfileScreen({ onOpenFlow }: { onOpenFlow?: (flow: AppFlow) => void }) {
-  const { state, resetSession } = useAppStore();
-  const company =
-    (typeof state.user?.profile.company === "string" && state.user.profile.company) ||
-    state.user?.email ||
-    "Brand account";
-  const initials = (state.user?.name || "OR")
-    .split(" ")
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || "")
-    .join("");
+type RowTint = "blue" | "green" | "violet" | "amber" | "pink" | "slate";
 
-  const openSection = (label: string) =>
-    onOpenFlow?.({
-      name: "profile-section",
-      role: "brand",
-      title: label,
-    });
+function ProfileRow({ icon, tint, label, value, onClick }: { icon: IconName; tint: RowTint; label: string; value?: string; onClick?: () => void }) {
+  return (
+    <button type="button" className="cprof-row" onClick={onClick}>
+      <span className={`cprof-row-icon tint-${tint}`} aria-hidden="true">
+        <Icon name={icon} size={16} />
+      </span>
+      <span className="cprof-row-label">{label}</span>
+      {value && <span className="cprof-row-value">{value}</span>}
+      <Icon name="chevron" size={15} />
+    </button>
+  );
+}
+
+/** Brand profile, laid out like the creator Profile: lavender hero with the photo,
+ * a stats strip from real bookings, grouped settings rows and a sign-out sheet. */
+export function ProfileScreen({ onOpenFlow }: { onOpenFlow?: (flow: AppFlow) => void }) {
+  const { state, resetSession, demoEnter } = useAppStore();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const profile = (state.user?.profile || {}) as Record<string, unknown>;
+  const company = (typeof profile.company === "string" && profile.company) || "Brand account";
+  const name = state.user?.name || "Brand";
+  const city = state.location?.city || state.location?.label?.split(",")[0] || "";
+  const logo = state.user?.avatarUrl || "";
+
+  // Real numbers from this brand's bookings (money only from finished work).
+  const bookings = state.bookings || [];
+  const finished = bookings.filter((b) => ["completed", "delivered"].includes(b.status));
+  const spent = finished.reduce((sum, b) => sum + (b.price || 0), 0);
+  const creatorsWorked = new Set(bookings.filter((b) => b.status !== "declined").map((b) => b.creatorId)).size;
+
+  const openSection = (label: string) => onOpenFlow?.({ name: "profile-section", role: "brand", title: label });
 
   return (
-    <div className="screen profile-screen brand-profile-screen">
-      <StatusBar />
-      <header className="profile-top brand-profile-hero">
-        <button
-          className="round-button"
-          type="button"
-          aria-label="Open notifications"
-          onClick={() => onOpenFlow?.({ name: "notifications", role: "brand" })}
-        >
-          <Icon name="bell" size={18} />
-        </button>
-        <div className="profile-photo">
-          <span>{initials}</span>
-        </div>
-        <h1>{state.user?.name || "Brand"}</h1>
-        <p>{company}</p>
-        <span className="verified-account">
-          <Icon name="shield" size={13} /> Business verified
-        </span>
-        <button
-          type="button"
-          className="brand-profile-edit"
-          onClick={() => openSection("Business profile")}
-        >
-          Edit business profile
-        </button>
-      </header>
-
-      <div className="profile-numbers brand-profile-stats">
-        <div>
-          <strong>{Math.max(state.bookings.length, brandCampaigns.length)}</strong>
-          <span>Campaigns</span>
-        </div>
-        <div>
-          <strong>{state.likedIds.length + state.savedIds.length}</strong>
-          <span>Saved</span>
-        </div>
-        <div>
-          <strong>{state.creatorsCache.length || 4}</strong>
-          <span>Creators</span>
-        </div>
-      </div>
-
-      <section className="brand-profile-section">
-        <header className="brand-profile-section-head">
-          <div>
-            <small>WORKSPACE</small>
-            <strong>Business & billing</strong>
-          </div>
-        </header>
-        <div className="profile-menu brand-profile-menu">
-          {(
-            [
-              ["Business profile", "user"],
-              ["Payments & billing", "wallet"],
-              ["Team management", "user"],
-              ["Subscription", "sparkles"],
-            ] as const
-          ).map(([label, icon]) => (
-            <button key={label} type="button" onClick={() => openSection(label)}>
-              <span>
-                <Icon name={icon} size={17} />
-              </span>
-              <strong>{label}</strong>
-              {label === "Subscription" && <b>GROWTH</b>}
-              <Icon name="chevron" size={15} />
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="brand-profile-section">
-        <header className="brand-profile-section-head">
-          <div>
-            <small>ACCOUNT</small>
-            <strong>Preferences</strong>
-          </div>
-        </header>
-        <div className="profile-menu brand-profile-menu">
-          {(
-            [
-              ["Security & password", "shield"],
-              ["Notifications", "bell"],
-              ["Language & region", "pin"],
-              ["Connected integrations", "link"],
-              ["Appearance", "sparkles"],
-              ["Help & support", "message"],
-              ["About Orbitly", "user"],
-            ] as const
-          ).map(([label, icon]) => (
-            <button key={label} type="button" onClick={() => openSection(label)}>
-              <span>
-                <Icon name={icon} size={17} />
-              </span>
-              <strong>{label}</strong>
-              <Icon name="chevron" size={15} />
-            </button>
-          ))}
-          <button type="button" className="brand-profile-signout" onClick={resetSession}>
-            <span>
-              <Icon name="close" size={17} />
-            </span>
-            <strong>Sign out</strong>
-            <Icon name="chevron" size={15} />
+    <div className="screen cprof bprof">
+      <header className="cprof-hero">
+        <StatusBar />
+        <div className="cprof-bar">
+          <span />
+          <button
+            className="cprof-icon-btn"
+            type="button"
+            aria-label="Notifications"
+            onClick={() => onOpenFlow?.({ name: "notifications", role: "brand" })}
+          >
+            <Icon name="bell" size={18} />
           </button>
         </div>
+        <div className="cprof-identity">
+          <div className="cprof-photo-wrap">
+            <div className="cprof-photo">
+              {logo ? <img src={logo} alt="" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+            </div>
+          </div>
+          <h1>
+            {name}
+            {state.user?.emailVerified && (
+              <span className="cprof-verified" role="img" aria-label="Verified business">
+                <Icon name="check" size={11} />
+              </span>
+            )}
+          </h1>
+          <p>{[company, city].filter(Boolean).join(" · ")}</p>
+          <div className="cprof-edit-row">
+            <button type="button" className="cprof-edit" onClick={() => openSection("Business profile")}>
+              Edit business
+            </button>
+            <button type="button" className="cprof-edit" onClick={() => openSection("Payments & billing")}>
+              Billing
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section className="cprof-stats" aria-label="Your activity">
+        <div>
+          <strong>
+            <CountUp value={bookings.length} />
+          </strong>
+          <span>Bookings</span>
+        </div>
+        <div>
+          <strong>{spent ? <CountUp value={spent} format={(n) => formatCompactInr(Math.round(n))} /> : "—"}</strong>
+          <span>Spent</span>
+        </div>
+        <div>
+          <strong>
+            <CountUp value={creatorsWorked} />
+          </strong>
+          <span>{creatorsWorked === 1 ? "Creator" : "Creators"}</span>
+        </div>
       </section>
+
+      <h2 className="cprof-group-title">Workspace</h2>
+      <div className="cprof-group">
+        <ProfileRow icon="user" tint="blue" label="Business profile" onClick={() => openSection("Business profile")} />
+        <ProfileRow icon="wallet" tint="green" label="Payments & billing" onClick={() => openSection("Payments & billing")} />
+        <ProfileRow icon="user" tint="violet" label="Team management" onClick={() => openSection("Team management")} />
+        <ProfileRow icon="sparkles" tint="amber" label="Subscription" value="Growth" onClick={() => openSection("Subscription")} />
+      </div>
+
+      <h2 className="cprof-group-title">Preferences</h2>
+      <div className="cprof-group">
+        <ProfileRow icon="shield" tint="slate" label="Security & password" onClick={() => openSection("Security & password")} />
+        <ProfileRow icon="bell" tint="slate" label="Notifications" onClick={() => openSection("Notifications")} />
+        <ProfileRow icon="pin" tint="slate" label="Language & region" onClick={() => openSection("Language & region")} />
+        <ProfileRow icon="link" tint="slate" label="Connected integrations" onClick={() => openSection("Connected integrations")} />
+        <ProfileRow icon="sparkles" tint="slate" label="Appearance" onClick={() => openSection("Appearance")} />
+      </div>
+
+      <h2 className="cprof-group-title">Support</h2>
+      <div className="cprof-group">
+        <ProfileRow icon="message" tint="slate" label="Help & support" onClick={() => openSection("Help & support")} />
+        <ProfileRow icon="user" tint="slate" label="About Orbitly" onClick={() => openSection("About Orbitly")} />
+      </div>
+
+      <h2 className="cprof-group-title">Testing</h2>
+      <div className="cprof-group">
+        <ProfileRow
+          icon="briefcase"
+          tint="slate"
+          label={demoBusy ? "Starting Influencer demo…" : "Start Influencer demo"}
+          onClick={() => {
+            if (demoBusy) return;
+            setDemoBusy(true);
+            void demoEnter("creator").catch(() => setDemoBusy(false));
+          }}
+        />
+      </div>
+
+      <div className="cprof-group">
+        <button type="button" className="cprof-signout" onClick={() => setConfirmSignOut(true)}>
+          Sign out
+        </button>
+      </div>
+      <p className="cprof-foot">{state.user?.email}</p>
+
+      {confirmSignOut && (
+        <div className="cprof-sheet-layer" onPointerDown={(e) => e.target === e.currentTarget && setConfirmSignOut(false)}>
+          <div className="cprof-sheet" role="alertdialog" aria-modal="true" aria-labelledby="bprof-signout-title">
+            <div className="cprof-sheet-card">
+              <p id="bprof-signout-title">Sign out of Orbitly? You can sign back in any time.</p>
+              <button type="button" className="danger" onClick={resetSession} autoFocus>
+                Sign out
+              </button>
+            </div>
+            <button type="button" className="cprof-sheet-cancel" onClick={() => setConfirmSignOut(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -146,7 +175,7 @@ export function BottomNav({ active, onChange }: { active: BrandTab; onChange: (t
     ["Profile", "user"],
   ];
   return (
-    <nav className="bottom-nav tabbar" aria-label="Primary navigation">
+    <nav className="bottom-nav brand-bottom-nav tabbar" aria-label="Primary navigation">
       {tabs.map(([label, icon]) => (
         <button
           className={active === label ? "active" : ""}

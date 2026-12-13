@@ -291,15 +291,15 @@ export function CreatorMatchLoader({
   });
 
   const steps = [
-    ["Understanding your request", "Reading your brand, audience, location and budget"],
-    ["Curating creator profiles", "Scanning verified profiles across your preferred niches"],
+    ["Understanding your request", "Brand, budget, location"],
+    ["Curating creator profiles", "Verified profiles only"],
     [
       mode === "instant" ? "Checking live availability" : `Checking ${scheduledDay} availability`,
       mode === "instant"
-        ? "Confirming creators who can respond right now"
-        : "Comparing creator calendars and campaign capacity",
+        ? "Who can come now"
+        : "Calendars and capacity",
     ],
-    ["Ranking your best matches", "Balancing audience fit, engagement, pricing and reliability"],
+    ["Ranking your best matches", "Fit, price, reliability"],
     [
       "Your matches are ready",
       `${total} ${total === 1 ? "creator fits" : "creators fit"} this request`,
@@ -506,7 +506,7 @@ export function CreatorMatchLoader({
                   <p>
                     {result?.radiusExpanded
                       ? `No Instant creators inside ${formatKm(radius)}${center?.label ? ` of ${center.label}` : ""}. Showing the nearest Instant-available creators instead.`
-                      : `Ranked by niche fit, distance, budget, audience quality and platform, within ${formatKm(radius)}${center?.label ? ` of ${center.label}` : " of you"}.`}
+                      : `Best fit within ${formatKm(radius)}`}
                   </p>
                 </div>
 
@@ -564,11 +564,6 @@ export function CreatorMatchLoader({
               </div>
             )}
           </div>
-        )}
-        {stage < 4 && (
-          <small className="matching-disclaimer">
-            AI recommendations are estimates. You approve every invitation.
-          </small>
         )}
       </div>
     </div>,

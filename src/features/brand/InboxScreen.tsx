@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useAppStore } from "../../store/AppStore";
 import { useChat } from "../chat/ChatProvider";
 import { InboxV2 } from "../chat/InboxV2";
+import { EmptyArt, HeaderArt } from "../creator/creatorArt";
 import { api } from "../../lib/api";
 import type { AppFlow } from "../../types";
 
@@ -36,6 +37,8 @@ export function InboxScreen({
       // Creators' live profile photos (from their connected accounts) when we have them.
       imageFor={(msg) => state.creatorsCache.find((c) => c.id === msg.creatorId)?.image}
       emptyText="When creators reply to bookings or campaigns, threads show up here."
+      heroArt={<HeaderArt variant="inbox" />}
+      emptyArt={<EmptyArt kind="chat" />}
       newChat={{
         title: "New chat",
         hint: "Message any creator on Orbitly",

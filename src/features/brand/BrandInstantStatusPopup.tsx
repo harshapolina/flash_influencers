@@ -199,39 +199,39 @@ export function BrandInstantStatusPopup({
               : "REQUEST SENT";
   const title = closed
     ? status === "expired"
-      ? `${firstName} didn't respond in time.`
+      ? `${firstName} didn't respond in time`
       : cancelled
         ? closedByAgreement
-          ? `Booking with ${firstName} closed.`
+          ? `Booking with ${firstName} closed`
           : booking?.cancel?.reason === "Brand declined the creator's price"
-            ? `You declined ${firstName}'s price.`
+            ? `You declined ${firstName}'s price`
             : booking?.cancel?.by === "creator"
-            ? `${firstName} cancelled the booking.`
-            : `You cancelled this booking.`
-        : `${firstName} declined your request.`
+            ? `${firstName} cancelled the booking`
+            : `You cancelled this booking`
+        : `${firstName} declined your request`
     : done
       ? booking?.shotAt
-        ? `Content approved. All paid.`
-        : `Shoot with ${firstName} is complete.`
+        ? `Content approved. All paid`
+        : `Shoot with ${firstName} is complete`
       : wrapped
         ? delivered
-          ? `${firstName} sent the content.`
-          : `Shoot with ${firstName} is wrapped.`
+          ? `${firstName} sent the content`
+          : `Shoot with ${firstName} is wrapped`
       : started
         ? shootDone
-          ? `${firstName} finished the shoot.`
-          : `Shooting with ${firstName}.`
+          ? `${firstName} finished the shoot`
+          : `Shooting with ${firstName}`
         : accepted
-          ? `${firstName} accepted your request.`
+          ? `${firstName} accepted`
           : counter
-            ? `${firstName} suggested ${priceRound > 1 ? "another" : "a different"} price.`
+            ? `${firstName} suggested ${priceRound > 1 ? "another" : "a different"} price`
             : declinedPrice
-              ? `You declined ${firstName}'s price.`
+              ? `You declined ${firstName}'s price`
               : groupWaiting > 0 && rawStatus !== "pending"
-            ? `Waiting on ${groupWaiting} more creator${groupWaiting === 1 ? "" : "s"}.`
+            ? `Waiting on ${groupWaiting} more creator${groupWaiting === 1 ? "" : "s"}`
             : groupWaiting > 0
-              ? `Your request is with ${firstName} and ${groupWaiting} more.`
-              : `Your request is with ${firstName}.`;
+              ? `Your request is with ${firstName} and ${groupWaiting} more`
+              : `Sent to ${firstName}`;
   const body = closed
     ? cancelled
       ? `${formatInr(m?.refunded ?? 0)} refunded to you${(m?.paidOut ?? 0) > 0 ? `, ${formatInr(m?.paidOut ?? 0)} paid to ${firstName} for the late cancel` : ""}.`
