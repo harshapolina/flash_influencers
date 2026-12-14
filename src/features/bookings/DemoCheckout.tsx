@@ -97,7 +97,7 @@ export function DemoCheckout({
               Simulate a failed payment
             </button>
             <p className="ob-small center">
-              <Icon name="shield" size={11} /> Held by Orbitly until you approve
+              <Icon name="shield" size={11} /> Held by TheHype until you approve
             </p>
           </>
         )}

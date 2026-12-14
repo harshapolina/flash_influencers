@@ -34,7 +34,7 @@ export function UsersPage({ query }: { query: URLSearchParams }) {
     go("users", { ...params, page: 1, ...patch });
   }
 
-  const exportCsv = () => run(async () => downloadBlob(await adminApi.exportUsers(params), `orbitly-users-${new Date().toISOString().slice(0, 10)}.csv`), "Export downloaded. It was recorded in the audit log.");
+  const exportCsv = () => run(async () => downloadBlob(await adminApi.exportUsers(params), `thehype-users-${new Date().toISOString().slice(0, 10)}.csv`), "Export downloaded. It was recorded in the audit log.");
 
   const bulk = async (action: "suspend" | "restore") => {
     const reason = await ask({ title: `${action === "suspend" ? "Suspend" : "Restore"} ${selected.size} account(s)`, confirmLabel: action === "suspend" ? "Suspend" : "Restore", danger: action === "suspend" });

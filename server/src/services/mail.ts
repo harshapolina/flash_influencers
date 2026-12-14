@@ -83,28 +83,23 @@ export async function sendOtpEmail(to: string, code: string, purpose: "verify" |
     };
   }
 
-  const subject =
-    purpose === "login" ? "Your Orbitly login code" : "Verify your Orbitly account";
-  const from = config.smtp.from || config.smtp.user || "Orbitly <noreply@orbitly.app>";
+  const action = purpose === "login" ? "sign in to" : "verify your email for";
+  const subject = `${code} is your TheHype code`;
+  const from = config.smtp.from || "TheHype <hello@editcomedia.com>";
 
   const info = await withTimeout(
     transporter.sendMail({
       from,
       to,
       subject,
-      text: `Your Orbitly verification code is ${code}. It expires in 5 minutes.`,
-      html: `
-      <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#f7f8f5;border-radius:16px;">
-        <h2 style="margin:0 0 8px;color:#191c19;">Orbitly</h2>
-        <p style="color:#5f655e;margin:0 0 20px;">Use this one-time code to ${
-          purpose === "login" ? "log in" : "verify your email"
-        }:</p>
-        <div style="font-size:32px;letter-spacing:8px;font-weight:700;background:#fff;border:1px solid #dde1d8;border-radius:12px;padding:16px;text-align:center;color:#191c19;">
-          ${code}
-        </div>
-        <p style="color:#939891;font-size:13px;margin:20px 0 0;">This code expires in 5 minutes. If you didn’t request it, you can ignore this email.</p>
-      </div>
-    `,
+      text: `Your TheHype code is ${code}\n\nUse it to ${action} TheHype. It expires in 5 minutes.\n\nIf you didn't ask for this code, you can ignore this email. Someone may have typed your address by mistake.\n\nTheHype · hello@editcomedia.com`,
+      html: emailLayout({
+        preheader: `${code} is your code. It expires in 5 minutes.`,
+        heading: "Your sign-in code",
+        body: `<p style="margin:0 0 24px;">Use this code to ${action} TheHype. It expires in <b>5 minutes</b>.</p>
+          <div style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:10px;color:#0d0e13;background:#f3f0ff;border:1px solid #e1dbff;border-radius:14px;padding:18px 0;text-align:center;">${code}</div>
+          <p style="margin:24px 0 0;color:#6b6f7b;font-size:13px;line-height:20px;">Didn't ask for this code? You can ignore this email. Someone may have typed your address by mistake, and nothing changes without the code.</p>`,
+      }),
     }),
     15000,
     "sendMail",
@@ -120,6 +115,37 @@ export async function sendOtpEmail(to: string, code: string, purpose: "verify" |
     etherealUser: etherealUser || undefined,
     delivered: true,
   };
+}
+
+/**
+ * One look for every TheHype email: white card on a soft grey page, ink wordmark, lavender accent,
+ * table layout and inline styles so Gmail, Outlook and Apple Mail all render it the same.
+ */
+function emailLayout({ preheader, heading, body }: { preheader: string; heading: string; body: string }) {
+  const year = new Date().getFullYear();
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>TheHype</title></head>
+<body style="margin:0;padding:0;background:#f5f5f7;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f7;">
+    <tr><td align="center" style="padding:40px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+        <tr><td style="padding:0 4px 20px;">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#b5a6f8;margin-right:8px;vertical-align:middle;"></span><span style="font-size:20px;font-weight:800;letter-spacing:-0.4px;color:#0d0e13;vertical-align:middle;">TheHype</span>
+        </td></tr>
+        <tr><td style="background:#ffffff;border-radius:20px;padding:36px 32px;border:1px solid #ececf1;">
+          <h1 style="margin:0 0 12px;font-size:22px;line-height:28px;font-weight:700;letter-spacing:-0.3px;color:#0d0e13;">${heading}</h1>
+          <div style="font-size:15px;line-height:23px;color:#3b3e48;">${body}</div>
+        </td></tr>
+        <tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:#8b8e99;">
+          TheHype connects brands with creators for shoots and collaborations.<br>
+          Questions? Reply to this email or write to <a href="mailto:hello@editcomedia.com" style="color:#5b48d6;text-decoration:none;">hello@editcomedia.com</a>.<br>
+          &copy; ${year} TheHype
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
 }
 
 function escapeHtml(value: string) {
@@ -139,9 +165,9 @@ export async function sendMail(
   const attempts = Math.max(1, opts.attempts ?? 3);
   const transporter = await getTransporter();
   if (!transporter) return { delivered: false, attempts: 0, error: "no mail transport configured" };
-  const from = config.smtp.from || config.smtp.user || "Orbitly <noreply@orbitly.app>";
+  const from = config.smtp.from || "TheHype <hello@editcomedia.com>";
   const linkHtml = opts.link
-    ? `<p style="margin:20px 0 0"><a href="${escapeHtml(opts.link.href)}" style="background:#171918;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none">${escapeHtml(opts.link.label)}</a></p>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0;"><tr><td style="background:#0d0e13;border-radius:12px;"><a href="${escapeHtml(opts.link.href)}" style="display:inline-block;padding:13px 22px;color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;">${escapeHtml(opts.link.label)}</a></td></tr></table>`
     : "";
   let lastError = "";
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -152,7 +178,11 @@ export async function sendMail(
           to,
           subject,
           text: opts.link ? `${text}\n\n${opts.link.label}: ${opts.link.href}` : text,
-          html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#f7f8f5;border-radius:16px;"><h2 style="margin:0 0 8px;color:#191c19;">Orbitly</h2><p style="color:#3f453e;white-space:pre-line">${escapeHtml(text)}</p>${linkHtml}</div>`,
+          html: emailLayout({
+            preheader: text.split("\n")[0].slice(0, 120),
+            heading: escapeHtml(subject),
+            body: `<p style="margin:0;white-space:pre-line;">${escapeHtml(text)}</p>${linkHtml}`,
+          }),
         }),
         15000,
         "sendMail",

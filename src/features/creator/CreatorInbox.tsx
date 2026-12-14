@@ -24,7 +24,7 @@ export function CreatorInbox({
         onOpenThread
           ? {
               title: "Message a brand",
-              hint: "Brands you’ve worked with on Orbitly",
+              hint: "Brands you’ve worked with on TheHype",
               // Creators can message brands they already have a chat with.
               loadPeople: (messages) => {
                 const seen = new Map<string, NewChatPerson>();

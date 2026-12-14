@@ -23512,7 +23512,7 @@ textarea {
   font-size: 11px;
   color: #858a84;
 }
-/* Shared type scale for insight / activity / Orbitly AI */
+/* Shared type scale for insight / activity / TheHype AI */
 .brand-v2 .bv2-insight,
 .brand-v2 .bv2-activity,
 .brand-v2 .bv2-assistant {
@@ -25657,7 +25657,7 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
 
 /* Brand mobile nav uses the shared floating dock below. */
 
-/* Orbitly login translated from the green commerce reference. */
+/* TheHype login translated from the green commerce reference. */
 .orbitly-login-screen {
   min-height: 100dvh;
   overflow-x: hidden;
@@ -26813,7 +26813,7 @@ html[data-theme="dark"] .creator-home-availability-card .creator-home-availabili
   }
 }
 
-/* Unified Orbitly entry experience: splash, authentication, and account setup. */
+/* Unified TheHype entry experience: splash, authentication, and account setup. */
 .splash-flow,
 .intro-flow,
 .common-flow,
@@ -31860,7 +31860,7 @@ body.orbit-overlay-open .creator-bottom-nav {
   }
 }
 
-/* Inbox v2 · Orbitly sky-blue theme (matches the home screen header) ──────── */
+/* Inbox v2 · TheHype sky-blue theme (matches the home screen header) ──────── */
 .inbox-v2 {
   --inbox-ink: var(--brand-ink, #171817);
   --inbox-muted: #6f7680;
@@ -33850,7 +33850,7 @@ html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-incom
 html[data-theme="dark"] .mobile-app .brand-campaigns-screen .brand-task-list > * + * {
   border-color: var(--line) !important;
 }
-/* Orbitly AI banner: pastel gradient → deep tinted gradient */
+/* TheHype AI banner: pastel gradient → deep tinted gradient */
 html[data-theme="dark"] .mobile-app .creator-opportunities-screen .creator-ai-match-banner {
   border-color: #2a2f4a !important;
   background: linear-gradient(120deg, #1c1a33, #12262b) !important;
@@ -34069,7 +34069,7 @@ html[data-theme="dark"] .mobile-app .screen.inbox-v2 {
   background: #0b0c0b !important;
 }
 
-/* ── Dark mode: Orbitly login (brand + creator) ───────────────────────────── */
+/* ── Dark mode: TheHype login (brand + creator) ───────────────────────────── */
 html[data-theme="dark"] .mobile-app .flow-screen:has(.orbitly-login-form) {
   background: #0b0c0b !important;
 }
@@ -35975,7 +35975,7 @@ html[data-theme="dark"] .match-schedule-days button.best {
   color: #278fc5;
 }
 
-/* Account picker: quiet entry to the admin console for the Orbitly team. */
+/* Account picker: quiet entry to the admin console for the TheHype team. */
 .account-pick .account-pick-team {
   display: inline-flex;
   align-items: center;

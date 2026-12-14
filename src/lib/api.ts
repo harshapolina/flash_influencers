@@ -113,7 +113,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   if (!res) {
     throw new Error(
-      "Cannot reach Orbitly API. Start the server (`npm --prefix server run dev`) and keep Wi‑Fi on the same network (or USB with adb reverse).",
+      "Cannot reach TheHype API. Start the server (`npm --prefix server run dev`) and keep Wi‑Fi on the same network (or USB with adb reverse).",
     );
   }
   const data = await res.json().catch(() => ({}));

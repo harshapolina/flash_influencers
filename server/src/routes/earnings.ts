@@ -23,11 +23,11 @@ function enrichTransactions(txs: Transaction[], campaigns: Campaign[]) {
         campaignId: undefined,
       };
     }
-    if (/orbitly/i.test(tx.name) || /fee/i.test(tx.status)) {
+    if (/orbitly|thehype/i.test(tx.name) || /fee/i.test(tx.status)) {
       return {
         ...tx,
-        brand: tx.brand || "Orbitly",
-        client: tx.client || "Orbitly",
+        brand: tx.brand || "TheHype",
+        client: tx.client || "TheHype",
         business: tx.business || tx.desc || "Platform fee",
         campaignId: undefined,
       };
@@ -128,13 +128,13 @@ earningsRouter.post("/settle", async (req: AuthedRequest, res) => {
   await store.createTransaction({
     id: nanoid(),
     creatorUserId: req.user!.id,
-    name: "Orbitly",
+    name: "TheHype",
     desc: "Dues cleared",
     amount: `+₹${dues.toLocaleString("en-IN")}`,
     status: "Paid",
     createdAt: new Date().toISOString(),
-    brand: "Orbitly",
-    client: "Orbitly",
+    brand: "TheHype",
+    client: "TheHype",
     business: "Commission dues cleared",
   });
   return ok(res, { ok: true, cleared: dues });

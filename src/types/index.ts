@@ -241,7 +241,7 @@ export type Booking = {
   filledBy?: string;
   /** Creator's trip to the shoot spot, shared live with the brand. */
   journey?: BookingJourney;
-  /** How the brand settles the balance at the end: through Orbitly (default) or paid to the creator directly. */
+  /** How the brand settles the balance at the end: through TheHype (default) or paid to the creator directly. */
   balanceMode?: "app" | "direct";
   /** Where the content goes: creator's page (collab), edited video for the brand's page, or raw footage. */
   contentPlan?: ContentPlan;
@@ -388,9 +388,9 @@ export type BookingMoney = {
   balanceDue: number;
   refunded: number;
   paidOut: number;
-  /** Balance the brand paid the creator outside Orbitly. */
+  /** Balance the brand paid the creator outside TheHype. */
   direct: number;
-  /** Commission the creator owes Orbitly after a direct payment. */
+  /** Commission the creator owes TheHype after a direct payment. */
   commissionDue: number;
   /** 40% the brand pays when the shoot is confirmed (held until delivery). */
   shootPayment: number;

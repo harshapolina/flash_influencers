@@ -104,7 +104,7 @@ function txBusiness(tx: any) {
 }
 
 function canOpenCampaign(tx: any) {
-  return Boolean(tx?.campaignId) && !/bank transfer|orbitly/i.test(tx?.name || "");
+  return Boolean(tx?.campaignId) && !/bank transfer|orbitly|thehype/i.test(tx?.name || "");
 }
 
 function EarningsLedgerPage({
@@ -153,7 +153,7 @@ function EarningsLedgerPage({
               <span className={`tx-icon ${isPending ? "tx-pending" : "tx-paid"}`}>
                 <Icon
                   name={
-                    tx.name === "Orbitly" || tx.name === "Bank transfer" ? "wallet" : "briefcase"
+                    tx.name === "TheHype" || tx.name === "Bank transfer" ? "wallet" : "briefcase"
                   }
                   size={16}
                 />
@@ -385,7 +385,7 @@ export function CreatorEarningsScreen({
       </section>
       {dues > 0 && (
         <p className="ob-paymode-note earnings-dues-note">
-          <Icon name="shield" size={12} /> A brand paid you directly, so Orbitly's commission wasn't covered. Clear the {formatMoney(dues)} to
+          <Icon name="shield" size={12} /> A brand paid you directly, so TheHype's commission wasn't covered. Clear the {formatMoney(dues)} to
           accept new bookings — it's taken from your next payout otherwise.
         </p>
       )}
@@ -523,7 +523,7 @@ export function CreatorEarningsScreen({
           <div key={tx.id || i}>
             <span className={`tx-icon tx-${i % 3}`}>
               <Icon
-                name={tx.name === "Orbitly" || tx.name === "Bank transfer" ? "wallet" : "briefcase"}
+                name={tx.name === "TheHype" || tx.name === "Bank transfer" ? "wallet" : "briefcase"}
                 size={16}
               />
             </span>

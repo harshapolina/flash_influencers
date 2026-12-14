@@ -30,7 +30,7 @@ function AuthGate() {
     return (
       <div className="stage">
         <div className="mobile-app" style={{ display: "grid", placeItems: "center" }}>
-          <p>Loading Orbitly…</p>
+          <p>Loading TheHype…</p>
         </div>
       </div>
     );

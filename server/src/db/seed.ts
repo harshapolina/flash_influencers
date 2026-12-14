@@ -332,13 +332,13 @@ const transactions: Transaction[] = [
   {
     id: "tx-3",
     creatorUserId: "system",
-    name: "Orbitly",
+    name: "TheHype",
     desc: "Platform fee",
     amount: "−₹1,920",
     status: "Fee",
     createdAt: now.toISOString(),
-    brand: "Orbitly",
-    client: "Orbitly",
+    brand: "TheHype",
+    client: "TheHype",
     business: "Platform fee",
   },
   {

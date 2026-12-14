@@ -42,7 +42,7 @@ export class AccountLockedError extends Error {
   status = 403;
   code = "ACCOUNT_BLOCKED";
   constructor() {
-    super("This account has been blocked. If you think this is a mistake, write to the Orbitly support team.");
+    super("This account has been blocked. If you think this is a mistake, write to the TheHype support team.");
   }
 }
 

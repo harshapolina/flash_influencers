@@ -168,12 +168,12 @@ export function ShootPanel({
         <p className="hs2-sub">
           {b.balanceMode === "direct"
             ? role === "brand"
-              ? `Token ${formatInr(m?.token ?? 0)} through Orbitly, balance paid to ${peer} yourself.`
+              ? `Token ${formatInr(m?.token ?? 0)} through TheHype, balance paid to ${peer} yourself.`
               : (m?.commissionDue ?? 0) > 0
-                ? `${formatInr(m?.commissionDue ?? 0)} commission is due to Orbitly — clear it in Earnings.`
+                ? `${formatInr(m?.commissionDue ?? 0)} commission is due to TheHype — clear it in Earnings.`
                 : `The rest of your payout was released from escrow.`
             : role === "brand"
-            ? `Total ${formatInr(m?.paid ?? 0)} paid to Orbitly. ${peer} receives their fee minus commission.`
+            ? `Total ${formatInr(m?.paid ?? 0)} paid to TheHype. ${peer} receives their fee minus commission.`
             : `Fee ${formatInr(b.creatorFee ?? 0)} minus ${Math.round((b.commissionRate ?? 0) * 100)}% commission. It shows in Earnings.`}
         </p>
       </section>
@@ -794,7 +794,7 @@ function ContentStage({ booking: b, role, peer, onBooking }: { booking: Booking;
         <p className="hs3-ask">{late ? "The content is late" : b.revisionNote ? "Changes sent" : "Content is on the way"}</p>
         <p className="hs3-copy">
           {late
-            ? `Give ${peer} more time, or report it — Orbitly support can return the held ${formatInr(m?.shootPayment ?? 0)}.`
+            ? `Give ${peer} more time, or report it — TheHype support can return the held ${formatInr(m?.shootPayment ?? 0)}.`
             : b.revisionNote
               ? `You asked: “${b.revisionNote}”. ${peer} will send the updated version here.`
               : `${plan.brandWait(peer)}.`}
@@ -837,7 +837,7 @@ function ContentStage({ booking: b, role, peer, onBooking }: { booking: Booking;
           disabled={!!busy}
           onClick={() => void act("mode", () => api.bookingAction(b.id, "balance-mode", { mode: direct ? "app" : "direct" }))}
         >
-          <Icon name="wallet" size={12} /> {direct ? "Pay through Orbitly instead" : `Paid ${peer} directly instead?`}
+          <Icon name="wallet" size={12} /> {direct ? "Pay through TheHype instead" : `Paid ${peer} directly instead?`}
         </button>
         {panel === "changes" ? (
           textPanel("changes")

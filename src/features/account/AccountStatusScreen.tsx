@@ -79,7 +79,7 @@ export function AccountStatusScreen({ user, onApproved, onSignOut }: { user: Api
 
           {info.application.reason && (
             <section className="acs-card">
-              <h2>Message from Orbitly</h2>
+              <h2>Message from TheHype</h2>
               <p>{info.application.reason}</p>
             </section>
           )}
@@ -164,7 +164,7 @@ function headline(info: AccountStatusInfo): { chip: string; title: string; body:
     case "pending_review": return { chip: "In review", title: "Your application is in review", body: "We review every profile by hand. This usually takes 1–3 working days.", tone: "info" };
     case "under_review": return { chip: "Being reviewed", title: "A reviewer is looking at your profile", body: "We'll notify you as soon as there's a decision.", tone: "info" };
     case "info_required": return { chip: "Action needed", title: "We need a little more from you", body: "Update the items below, then resubmit.", tone: "warn" };
-    case "waitlisted": return { chip: "Waitlisted", title: "You're on the waitlist", body: "We're opening Orbitly in phases. We'll invite you as soon as there's room.", tone: "warn" };
+    case "waitlisted": return { chip: "Waitlisted", title: "You're on the waitlist", body: "We're opening TheHype in phases. We'll invite you as soon as there's room.", tone: "warn" };
     case "rejected": return { chip: "Not approved", title: "Your application wasn't approved", body: "You can contact support to appeal.", tone: "bad" };
     case "withdrawn": return { chip: "Withdrawn", title: "You withdrew your application", body: "Apply again whenever you're ready.", tone: "warn" };
     default: return { chip: "Restricted", title: "Your account is restricted", body: "Contact support for help.", tone: "warn" };
@@ -304,7 +304,7 @@ function Support({ appeal }: { appeal: boolean }) {
           {tickets.map((t) => (
             <li key={t.id}>
               <div className="acs-req-title">{t.subject} <span className="acs-muted">· {t.status.replace("_", " ")}</span></div>
-              {t.messages.map((m, i) => <p key={i} className={m.fromType === "admin" ? "acs-reply" : "acs-muted"}>{m.fromType === "admin" ? "Orbitly: " : "You: "}{m.text}</p>)}
+              {t.messages.map((m, i) => <p key={i} className={m.fromType === "admin" ? "acs-reply" : "acs-muted"}>{m.fromType === "admin" ? "TheHype: " : "You: "}{m.text}</p>)}
             </li>
           ))}
         </ul>

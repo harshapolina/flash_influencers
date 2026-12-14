@@ -164,7 +164,7 @@ export function ConfirmTerms({ booking: b, role, onBooking }: { booking: Booking
           <DemoCheckout
             amount={m?.token ?? 0}
             title="Confirm with a 20% token"
-            subtitle={`Held in escrow by Orbitly. The rest is paid as the work happens.`}
+            subtitle={`Held in escrow by TheHype. The rest is paid as the work happens.`}
             onCancel={() => setPaying(false)}
             onPaid={async (method) => {
               await run(() => api.payBooking(b.id, method));

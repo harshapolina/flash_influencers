@@ -291,7 +291,7 @@ async function onRelay(m: Relay) {
       status: "incoming",
       callId: m.callId,
       threadId: m.threadId,
-      peer: { name: m.from?.name || "Orbitly user", image: m.from?.image },
+      peer: { name: m.from?.name || "TheHype user", image: m.from?.image },
       outgoing: false,
     });
     playTone("ring");

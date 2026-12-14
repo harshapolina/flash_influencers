@@ -73,7 +73,7 @@ export function CloseBookingPanel({
         </div>
         <p className="cb-note">
           {role === "brand"
-            ? `If you agree, the shoot ends here and ${formatInr(held)} held by Orbitly is refunded to you.`
+            ? `If you agree, the shoot ends here and ${formatInr(held)} held by TheHype is refunded to you.`
             : `If you agree, the shoot ends here and the brand's ${formatInr(held)} held payment is refunded to them.`}
         </p>
         {error ? <p className="booking-error">{error}</p> : null}
@@ -110,7 +110,7 @@ export function CloseBookingPanel({
     );
 
   const consequence = started
-    ? `The shoot has started, so ${peer} has to agree. When they do, ${formatInr(held)} held by Orbitly ${role === "brand" ? "is refunded to you" : "goes back to the brand"}.`
+    ? `The shoot has started, so ${peer} has to agree. When they do, ${formatInr(held)} held by TheHype ${role === "brand" ? "is refunded to you" : "goes back to the brand"}.`
     : outcome
       ? outcome.toCreator > 0
         ? `Inside 24 hours of the shoot: ${formatInr(outcome.toCreator)} goes to ${peer} for the late cancel, ${formatInr(outcome.refund)} is refunded to you.`

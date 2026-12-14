@@ -41,7 +41,7 @@ export function InboxScreen({
       emptyArt={<EmptyArt kind="chat" />}
       newChat={{
         title: "New chat",
-        hint: "Message any creator on Orbitly",
+        hint: "Message any creator on TheHype",
         // Fresh, unfiltered list (the home screen's cache may hold filtered results).
         loadPeople: async () => {
           const { creators } = await api.listCreators({

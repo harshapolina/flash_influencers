@@ -376,7 +376,7 @@ export function CreatorAvailabilityStudio() {
                   if (locked) {
                     flash(
                       status === "booked"
-                        ? "Locked by an Orbitly booking"
+                        ? "Locked by an TheHype booking"
                         : "Busy on Google Calendar",
                     );
                   }

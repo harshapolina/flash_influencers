@@ -1,4 +1,4 @@
-/* Orbitly notifications service worker: shows booking pop-ups when the app is closed. */
+/* TheHype notifications service worker: shows booking pop-ups when the app is closed. */
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -8,14 +8,14 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Orbitly", body: event.data ? event.data.text() : "" };
+    data = { title: "TheHype", body: event.data ? event.data.text() : "" };
   }
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       // The open app already shows its own pop-up for this; avoid a duplicate.
       if (windows.some((client) => client.visibilityState === "visible")) return;
-      await self.registration.showNotification(data.title || "Orbitly", {
+      await self.registration.showNotification(data.title || "TheHype", {
         body: data.body || "",
         icon: "/favicon.png",
         badge: "/favicon.png",

@@ -166,7 +166,7 @@ export function SocialConnect({ onUser }: { onUser?: (user: ApiUser) => void } =
         <div className="field-stack" style={{ marginTop: 14 }}>
           {open === "instagram" ? (
             <p className="flow-error" style={{ color: "inherit" }}>
-              Instagram opens its own login. You approve Orbitly there, and only then are followers, following, and recent posts imported. Orbitly never asks for your Instagram password.
+              Instagram opens its own login. You approve TheHype there, and only then are followers, following, and recent posts imported. TheHype never asks for your Instagram password.
             </p>
           ) : (
             <label>

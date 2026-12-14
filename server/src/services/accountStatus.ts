@@ -68,7 +68,7 @@ async function closeOpenBookings(user: User, why: string) {
 
 const COPY: Partial<Record<AccountStatus, { title: string; body: string }>> = {
   suspended: { title: "Your account is suspended", body: "New marketplace activity is paused on your account. You can still see existing bookings and contact support." },
-  active: { title: "Your account access is restored", body: "Your Orbitly account is active again." },
+  active: { title: "Your account access is restored", body: "Your TheHype account is active again." },
   restricted: { title: "Your account access is restored", body: "You can sign in again and continue your application." },
   deactivated: { title: "Account deactivated", body: "Your account is deactivated. Sign in to reactivate it." },
   deletion_pending: { title: "Account deletion requested", body: "We've received your deletion request. Your account will be deleted after review; sign in to cancel." },

@@ -77,7 +77,7 @@ adminMiscRouter.get(
     const events = await AuditLogModel.find(auditFilter(q), { mac: 0 }).sort({ seq: 1 }).limit(50_000).lean();
     await audit({ actor: actorOf(req), action: "audit.export", category: "export", meta: { filters: q, rows: events.length }, req });
     res.setHeader("Content-Type", "application/x-ndjson");
-    res.setHeader("Content-Disposition", `attachment; filename="orbitly-audit-${new Date().toISOString().slice(0, 10)}.ndjson"`);
+    res.setHeader("Content-Disposition", `attachment; filename="thehype-audit-${new Date().toISOString().slice(0, 10)}.ndjson"`);
     res.setHeader("Cache-Control", "no-store");
     res.send(events.map((e) => JSON.stringify(lean(e))).join("\n"));
   }),

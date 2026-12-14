@@ -301,7 +301,7 @@ export function CreatorOpportunitiesScreen({
           <Icon name="sparkles" size={20} />
         </span>
         <div className="ai-match-copy">
-          <small>ORBITLY AI</small>
+          <small>THEHYPE AI</small>
           <strong>{list.length} matches</strong>
           <div className="ai-match-ticker" aria-label={aiTicker}>
             <div className="ai-match-ticker-track">

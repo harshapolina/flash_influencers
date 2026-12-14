@@ -28,7 +28,7 @@ export function vapidKeys(): Promise<VapidKeys> {
       keys = webpush.generateVAPIDKeys();
       await store.setSetting("vapid", keys);
     }
-    webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:notifications@orbitly.app", keys.publicKey, keys.privateKey);
+    webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:hello@editcomedia.com", keys.publicKey, keys.privateKey);
     return keys;
   })().catch((error) => {
     vapid = null;

@@ -170,7 +170,7 @@ export function CreatorDetail({
             )}
           </div>
           {promotions.length === 0 ? (
-            <p className="detail-empty">{record ? "No completed shoots on Orbitly yet." : "Loading…"}</p>
+            <p className="detail-empty">{record ? "No completed shoots on TheHype yet." : "Loading…"}</p>
           ) : (
             <div className="detail-promos">
               {(showAllWork ? promotions : promotions.slice(0, 3)).map((p) => (

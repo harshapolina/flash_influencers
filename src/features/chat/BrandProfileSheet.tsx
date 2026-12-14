@@ -69,13 +69,13 @@ export function BrandProfileSheet({
           </div>
           <div>
             <strong>{since(card.memberSince)}</strong>
-            <small>On Orbitly</small>
+            <small>On TheHype</small>
           </div>
         </div>
 
         <div className="bp-notes">
           <p>
-            <Icon name="shield" size={15} /> Payments held by Orbitly until the work is approved
+            <Icon name="shield" size={15} /> Payments held by TheHype until the work is approved
           </p>
           <p>
             <Icon name="lock" size={15} /> Calls and chat stay in the app · numbers stay private

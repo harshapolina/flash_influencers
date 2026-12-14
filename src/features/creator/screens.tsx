@@ -294,7 +294,7 @@ type ProfilePage =
   | "Language & region"
   | "Connected apps"
   | "Appearance"
-  | "About Orbitly"
+  | "About TheHype"
   | "Creator support";
 
 function ProfileRow({
@@ -659,7 +659,7 @@ export function CreatorAppProfile({
           See your full profile as brands do
           <Icon name="arrow" size={15} />
         </button>
-        <small className="cbp-note">Filled in automatically from your shoots on Orbitly.</small>
+        <small className="cbp-note">Filled in automatically from your shoots on TheHype.</small>
       </section>
       {cropFile && (
         <PhotoCropSheet
@@ -756,7 +756,7 @@ export function CreatorAppProfile({
       <h2 className="cprof-group-title">Support</h2>
       <div className="cprof-group">
         <ProfileRow icon="message" tint="slate" label="Creator support" onClick={() => open("Creator support")} />
-        <ProfileRow icon="user" tint="slate" label="About Orbitly" onClick={() => open("About Orbitly")} />
+        <ProfileRow icon="user" tint="slate" label="About TheHype" onClick={() => open("About TheHype")} />
       </div>
 
       <h2 className="cprof-group-title">Testing</h2>
@@ -787,7 +787,7 @@ export function CreatorAppProfile({
         >
           <div className="cprof-sheet" role="alertdialog" aria-modal="true" aria-labelledby="cprof-signout-title">
             <div className="cprof-sheet-card">
-              <p id="cprof-signout-title">Sign out of Orbitly? You can sign back in any time.</p>
+              <p id="cprof-signout-title">Sign out of TheHype? You can sign back in any time.</p>
               <button type="button" className="danger" onClick={resetSession} autoFocus>
                 Sign out
               </button>

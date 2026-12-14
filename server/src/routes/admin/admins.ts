@@ -46,10 +46,10 @@ async function issueInvite(admin: { id: string; email: string; name: string }, r
   const link = `${config.adminAppUrl}#invite=${encodeURIComponent(token)}`;
   const mail = await sendMail(
     admin.email,
-    reset ? "Reset your Orbitly Admin sign-in" : "You're invited to Orbitly Admin",
+    reset ? "Reset your TheHype Admin sign-in" : "You're invited to TheHype Admin",
     reset
       ? `Hi ${admin.name}, a super admin reset your admin sign-in. Set a new password and enrol your authenticator app. This link expires in 72 hours.`
-      : `Hi ${admin.name}, you've been invited to administer Orbitly. Set your password and enrol an authenticator app (required). This link expires in 72 hours.`,
+      : `Hi ${admin.name}, you've been invited to administer TheHype. Set your password and enrol an authenticator app (required). This link expires in 72 hours.`,
     { link: { href: link, label: reset ? "Reset sign-in" : "Accept invitation" } },
   );
   return { delivered: mail.delivered, link: mail.delivered ? undefined : link };

@@ -72,7 +72,7 @@ export function newTotpSecret() {
 }
 
 export function otpauthUri(secretB32: string, email: string) {
-  const issuer = "Orbitly Admin";
+  const issuer = "TheHype Admin";
   return `otpauth://totp/${encodeURIComponent(`${issuer}:${email}`)}?secret=${secretB32}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=${STEP_SECONDS}`;
 }
 

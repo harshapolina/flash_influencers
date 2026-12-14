@@ -304,7 +304,7 @@ export function InstantBookingPopup({
   const roundsUsed = myPrices.length;
   const roundsLeft = Math.max(0, MAX_PRICE_ROUNDS - roundsUsed);
   const lastDeclined = !myCounter ? [...myPrices].reverse().find((o) => o.status === "declined") : undefined;
-  // Prices are agreed on the creator's fee; the payout is that fee minus Orbitly's commission.
+  // Prices are agreed on the creator's fee; the payout is that fee minus TheHype's commission.
   const fee = offer?.amount ?? booking.creatorFee ?? booking.money?.creatorFee ?? payout;
   const commissionRate =
     booking.commissionRate ?? (booking.money?.creatorFee ? (booking.money.commission ?? 0) / booking.money.creatorFee : 0);
@@ -495,7 +495,7 @@ export function InstantBookingPopup({
             )}
             <p className="ibp-trust">
               <Icon name="shield" size={12} />
-              <span>{booking.confirm ? "Nothing is paid until you both confirm" : "Token secured by Orbitly"}</span>
+              <span>{booking.confirm ? "Nothing is paid until you both confirm" : "Token secured by TheHype"}</span>
             </p>
           </>
         ) : (

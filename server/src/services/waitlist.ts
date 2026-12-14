@@ -169,7 +169,7 @@ export async function sendInvitation(opts: { entry: WaitlistEntry; actor: AuditA
   void notifyAccount(
     user,
     "You're invited to continue",
-    `There's room for you now. Open Orbitly and accept your invitation before ${invitation.expiresAt.slice(0, 10)} to continue to final review. Link: ${link}`,
+    `There's room for you now. Open TheHype and accept your invitation before ${invitation.expiresAt.slice(0, 10)} to continue to final review. Link: ${link}`,
     `invite:${invitation.id}`,
   );
   return { invitationId: invitation.id, expiresAt: invitation.expiresAt };

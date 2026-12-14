@@ -47,8 +47,8 @@ async function start() {
   startJobs();
 
   server.listen(config.port, () => {
-    console.log(`Orbitly API listening on http://localhost:${config.port}`);
-    console.log(`Orbitly chat WS on ws://localhost:${config.port}/ws/chat`);
+    console.log(`TheHype API listening on http://localhost:${config.port}`);
+    console.log(`TheHype chat WS on ws://localhost:${config.port}/ws/chat`);
     if (config.smtp.user) console.log(`[mail] SMTP account configured`);
     if (config.allowDemoLogin) console.log("[security] demo login is ENABLED (development)");
   });

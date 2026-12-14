@@ -106,7 +106,7 @@ export function nextStep(b: Booking, role: Role) {
         ? { icon: "camera" as const, text: "Content delivered · review and approve", tone: "warn" }
         : { icon: "clock" as const, text: `Delivered · waiting for ${peer} to approve`, tone: "" };
     default:
-      return { icon: "shield" as const, text: "Under review by Orbitly", tone: "warn" };
+      return { icon: "shield" as const, text: "Under review by TheHype", tone: "warn" };
   }
 }
 

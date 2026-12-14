@@ -32,7 +32,7 @@ const NAV: NavItem[] = [
   { path: "account", label: "My account" },
 ];
 
-/** `onExit` is set when the console runs inside the Orbitly app: it leads back to the account picker. */
+/** `onExit` is set when the console runs inside the TheHype app: it leads back to the account picker. */
 export function AdminApp({ onExit }: { onExit?: () => void } = {}) {
   return (
     <ToastProvider>
@@ -114,7 +114,7 @@ function Console({ session, signOut, onExit }: { session: Session; signOut: () =
       <div className="adm-shell">
         <nav className="adm-nav" aria-label="Admin sections">
           <div className="adm-brand">
-            Orbitly <span>Admin</span>
+            TheHype <span>Admin</span>
             <div className="adm-top-actions">
               <button type="button" className="btn link" onClick={signOut}>Sign out</button>
               {onExit && <button type="button" className="btn link" onClick={onExit}>Exit</button>}
@@ -130,7 +130,7 @@ function Console({ session, signOut, onExit }: { session: Session; signOut: () =
             <div style={{ color: "#fff", fontWeight: 600 }}>{session.admin.name}</div>
             <div>{session.admin.roleIds.join(", ")}</div>
             <button className="btn link" style={{ color: "var(--lime)", paddingLeft: 0 }} onClick={signOut}>Sign out</button>
-            {onExit && <button className="btn link" style={{ color: "#aab0a7", paddingLeft: 0, display: "block" }} onClick={onExit}>Back to Orbitly app</button>}
+            {onExit && <button className="btn link" style={{ color: "#aab0a7", paddingLeft: 0, display: "block" }} onClick={onExit}>Back to TheHype app</button>}
           </div>
         </nav>
         <main className="adm-main">
@@ -285,7 +285,7 @@ function SignIn({ onSignedIn, onInvite, onExit }: { onSignedIn: (s: Session) => 
   return (
     <div className="auth">
       <div className="card">
-        <div className="adm-brand" style={{ padding: 0 }}>Orbitly <span style={{ color: "var(--lime-deep)" }}>Admin</span></div>
+        <div className="adm-brand" style={{ padding: 0 }}>TheHype <span style={{ color: "var(--lime-deep)" }}>Admin</span></div>
         {step === "password" && (
           <form className="stack" onSubmit={submitPassword}>
             <h1>Sign in</h1>
@@ -348,7 +348,7 @@ function SignIn({ onSignedIn, onInvite, onExit }: { onSignedIn: (s: Session) => 
             {step === "recover" && <button type="button" className="btn link" onClick={() => { setCode(""); setStep("code"); }}>Use authenticator code instead</button>}
           </form>
         )}
-        {onExit && <button type="button" className="btn link adm-exit" onClick={onExit}>← Back to Orbitly app</button>}
+        {onExit && <button type="button" className="btn link adm-exit" onClick={onExit}>← Back to TheHype app</button>}
       </div>
     </div>
   );
@@ -386,7 +386,7 @@ function InviteAccept({ token, onDone }: { token: string; onDone: () => void }) 
   return (
     <div className="auth">
       <div className="card">
-        <div className="adm-brand" style={{ padding: 0 }}>Orbitly <span style={{ color: "var(--lime-deep)" }}>Admin</span></div>
+        <div className="adm-brand" style={{ padding: 0 }}>TheHype <span style={{ color: "var(--lime-deep)" }}>Admin</span></div>
         {done ? (
           <>
             <h1>Password set</h1>

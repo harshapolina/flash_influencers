@@ -32,7 +32,7 @@ const statusLine = (c: CallState, timer: string) =>
   c.status === "outgoing"
     ? "Calling…"
     : c.status === "incoming"
-      ? "Orbitly voice call"
+      ? "TheHype voice call"
       : c.status === "connecting"
         ? "Connecting…"
         : c.status === "active"

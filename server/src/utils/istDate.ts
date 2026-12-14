@@ -1,4 +1,4 @@
-/** Orbitly server dates use India Standard Time (Asia/Kolkata). */
+/** TheHype server dates use India Standard Time (Asia/Kolkata). */
 
 export const IST_TIME_ZONE = "Asia/Kolkata";
 

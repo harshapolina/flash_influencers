@@ -130,7 +130,7 @@ export function isCreatorFreeOnDate(
 export const DAY_STATUS_LABEL: Record<DayStatus, string> = {
   open: "Open for collabs",
   closed: "Unavailable",
-  booked: "Orbitly booking",
+  booked: "TheHype booking",
   google: "Google Calendar",
   personal: "Personal block",
 };

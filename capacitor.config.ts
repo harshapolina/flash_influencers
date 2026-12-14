@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.orbitly.creator",
-  appName: "Orbitly",
+  appName: "TheHype",
   webDir: "dist",
   server: {
     androidScheme: "http",

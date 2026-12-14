@@ -1,4 +1,4 @@
-// Orbitly payment protection — pure rules shared by the booking routes (no I/O here, fully unit-tested).
+// TheHype payment protection — pure rules shared by the booking routes (no I/O here, fully unit-tested).
 //
 // Money model (demo payments until Razorpay is wired):
 //   Brand pays a 20% token → held in escrow, never sent to the creator up front. New bookings pay it after
@@ -606,7 +606,7 @@ export function approve(b: Booking, now: number, auto = false, balanceLabel?: st
   const payments = [...(b.payments || [])];
   const commissionPct = Math.round((b.commissionRate ?? 0) * 100);
   if (b.balanceMode === "direct" && !auto) {
-    // Brand paid the creator outside Orbitly. Orbitly keeps its fees from the token it holds;
+    // Brand paid the creator outside TheHype. TheHype keeps its fees from the token it holds;
     // whatever is left goes to the creator, and a shortfall becomes a minus balance they owe.
     if (m.balanceDue > 0) payments.push(pay("direct", m.balanceDue, "Balance paid directly to the creator", now));
     const net = m.payout - m.balanceDue - released;
@@ -710,7 +710,7 @@ export function openDispute(b: Booking, by: Role, reason: string, now: number): 
   };
 }
 
-/** Orbitly support decision (demo button for now): refund the brand or release payment to the creator. */
+/** TheHype support decision (demo button for now): refund the brand or release payment to the creator. */
 export function resolveDispute(b: Booking, outcome: "refund" | "release", now: number): Booking {
   if (b.status !== "disputed" || !b.dispute) deny("No open issue on this booking");
   if (outcome === "release") {

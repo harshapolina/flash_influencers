@@ -26,7 +26,7 @@ const FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 
 async function create() {
   await ensureDefaultRoles();
-  const password = `Orbitly-Demo-${randomBytes(6).toString("base64url")}-9`;
+  const password = `TheHype-Demo-${randomBytes(6).toString("base64url")}-9`;
   const secret = newTotpSecret();
   const now = new Date().toISOString();
   const existing = await AdminUserModel.findOne({ email: EMAIL }).lean();
@@ -57,7 +57,7 @@ async function create() {
   writeFileSync(
     FILE,
     [
-      "# Orbitly DEMO admin (development only). Remove with: npm --prefix server run admin:demo -- --remove",
+      "# TheHype DEMO admin (development only). Remove with: npm --prefix server run admin:demo -- --remove",
       `DEMO_ADMIN_EMAIL=${EMAIL}`,
       `DEMO_ADMIN_PASSWORD=${password}`,
       "# Sign-in code: run  npm --prefix server run admin:demo -- --code",

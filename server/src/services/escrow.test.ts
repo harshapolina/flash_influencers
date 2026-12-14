@@ -63,7 +63,7 @@ describe("fees and tokens", () => {
 
   it("platform cut never depends on the balance being paid in-app", () => {
     const m = E.moneyOf(make());
-    // what Orbitly keeps (brand fee + commission) is smaller than the token it already holds
+    // what TheHype keeps (brand fee + commission) is smaller than the token it already holds
     expect(m.brandFee + m.commission).toBeLessThanOrEqual(m.token + m.balance);
     expect(m.token).toBeGreaterThan(m.brandFee);
   });
@@ -330,7 +330,7 @@ describe("delivery, approval and payout", () => {
     expect(b.status).toBe("completed");
     expect(m.paid).toBe(10800);
     expect(m.paidOut).toBe(8500);
-    expect(m.held).toBe(2300); // brand fee 800 + commission 1,500 = Orbitly revenue
+    expect(m.held).toBe(2300); // brand fee 800 + commission 1,500 = TheHype revenue
   });
 
   it("limits revisions to what was included", () => {
@@ -447,7 +447,7 @@ describe("paying the balance directly", () => {
     const m = E.moneyOf(done);
     expect(m.direct).toBe(8640);
     expect(m.balanceDue).toBe(0);
-    // Creator got 8,640 directly but earns 8,500 → owes 140; Orbitly keeps the 2,160 token.
+    // Creator got 8,640 directly but earns 8,500 → owes 140; TheHype keeps the 2,160 token.
     expect(m.commissionDue).toBe(140);
     expect(m.paidOut).toBe(0);
   });

@@ -1,4 +1,4 @@
-/** Orbitly runs on India Standard Time (Asia/Kolkata, UTC+5:30). */
+/** TheHype runs on India Standard Time (Asia/Kolkata, UTC+5:30). */
 
 export const IST_TIME_ZONE = "Asia/Kolkata";
 

@@ -228,7 +228,7 @@ export type Booking = {
   filledBy?: string;
   /** Creator's trip to the shoot spot, shared live with the brand. */
   journey?: BookingJourney;
-  /** How the brand settles the balance at the end: through Orbitly (default) or paid to the creator directly. */
+  /** How the brand settles the balance at the end: through TheHype (default) or paid to the creator directly. */
   balanceMode?: "app" | "direct";
   /** Where the content goes: posted on the creator's page (collab), edited video for the brand's page, or raw footage. */
   contentPlan?: ContentPlan;

@@ -787,7 +787,7 @@ export function BrandHomeV2({
             <Icon name="sparkles" size={19} />
           </span>
           <div>
-            <small>ORBITLY AI</small>
+            <small>THEHYPE AI</small>
             <strong>Your marketing assistant</strong>
           </div>
         </div>

@@ -34,6 +34,8 @@ export function SignIn() {
   const [note, setNote] = useState("");
   const [resendIn, setResendIn] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  // Typing, paste, autofill and the button can all fire within one render: check each code once.
+  const checking = useRef(false);
   const googleReady = Boolean(getGoogleClientId());
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 
@@ -71,7 +73,8 @@ export function SignIn() {
   };
 
   const verify = async (value = code) => {
-    if (value.length !== 6 || busy) return;
+    if (value.length !== 6 || busy || checking.current) return;
+    checking.current = true;
     setBusy(true);
     setError("");
     try {
@@ -81,6 +84,8 @@ export function SignIn() {
       setCode("");
       codeRef.current?.focus();
       setBusy(false);
+    } finally {
+      checking.current = false;
     }
   };
 
@@ -143,14 +148,14 @@ export function SignIn() {
               <span className="si-mark" aria-hidden>
                 <i />
               </span>
-              Orbitly
+              TheHype
             </div>
             <h1>
               Book creators.
               <br />
               Get booked.
             </h1>
-            <p className="si-lead">Pick how you'll use Orbitly. You can sign in or join on the next step.</p>
+            <p className="si-lead">Pick how you'll use TheHype. You can sign in or join on the next step.</p>
 
             <button type="button" className="si-choice is-creator" onClick={() => pick("creator")}>
               <span className="si-choice-icon">
@@ -185,7 +190,7 @@ export function SignIn() {
               </div>
               {error && <p className="si-error">{error}</p>}
               <button type="button" className="si-team" onClick={openAdminConsole}>
-                <Icon name="shield" size={13} /> Orbitly team
+                <Icon name="shield" size={13} /> TheHype team
               </button>
             </div>
           </motion.main>

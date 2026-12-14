@@ -322,7 +322,7 @@ export function FullOnboarding({
       <div className="flow-screen account-pick-screen">
         <StatusBar />
         <main className="account-pick">
-          <p>Orbitly</p>
+          <p>TheHype</p>
           <h1>Continue as</h1>
           <span>Choose an account, then sign in.</span>
           <button type="button" onClick={() => chooseAccount("brand")}>
@@ -347,7 +347,7 @@ export function FullOnboarding({
           </button>
           <button type="button" className="account-pick-team" onClick={openAdminConsole}>
             <Icon name="shield" size={14} />
-            Orbitly team · Admin console
+            TheHype team · Admin console
           </button>
           <div className="account-pick-demo">
             <p>Quick start for testing</p>
@@ -374,7 +374,7 @@ export function FullOnboarding({
           <StatusBar />
           <img src="/orbitly-login-hero.webp" alt="Creator preparing content in a studio" />
           <div className="orbitly-login-hero-copy">
-            <strong>Orbitly.</strong>
+            <strong>TheHype.</strong>
             <p>
               Partnerships that move.
               <br />
@@ -398,7 +398,7 @@ export function FullOnboarding({
         >
           <header>
             <span>WELCOME BACK</span>
-            <h1>{loginOnly ? `${signingInAs} login` : "Sign in to Orbitly"}</h1>
+            <h1>{loginOnly ? `${signingInAs} login` : "Sign in to TheHype"}</h1>
             <p>
               {loginOnly
                 ? `Sign in to your ${signingInAs.toLowerCase()} account.`
@@ -510,7 +510,7 @@ export function FullOnboarding({
             <span className="orbit-dot dot-a" />
             <span className="orbit-dot dot-b" />
           </div>
-          <div className="splash-name">Orbitly</div>
+          <div className="splash-name">TheHype</div>
           <p>Creator-powered distribution</p>
           <button className="invisible-next" aria-label="Continue" onClick={advanceCommon} />
           <small>Tap anywhere to continue</small>
@@ -608,7 +608,7 @@ export function FullOnboarding({
       return (
         <CommonShell
           title="Choose your path"
-          subtitle="Select the account that best describes how you’ll use Orbitly."
+          subtitle="Select the account that best describes how you’ll use TheHype."
           step={step}
           back={back}
         >
@@ -690,7 +690,7 @@ export function FullOnboarding({
       return (
         <CommonShell
           title="Create your account"
-          subtitle={`Join Orbitly as a ${role === "brand" ? "brand" : "creator"}. It only takes a minute.`}
+          subtitle={`Join TheHype as a ${role === "brand" ? "brand" : "creator"}. It only takes a minute.`}
           step={step}
           back={back}
         >
@@ -1035,7 +1035,7 @@ function AnimatedAccountSuccess({
           <i />
         </div>
         <div className="account-pass-copy">
-          <span>WELCOME TO ORBITLY</span>
+          <span>WELCOME TO THEHYPE</span>
           <strong>Neha Kapoor</strong>
           <small>
             {role === "brand" ? "Brand account · The Loom" : "Creator account · @neha.creates"}
@@ -2830,7 +2830,7 @@ function Onboarding({ onFinish }: { onFinish: () => void }) {
             <i />
             <i />
           </span>
-          Orbitly
+          TheHype
         </div>
         <button className="onboard-skip" onClick={onFinish}>
           Skip
@@ -2955,7 +2955,7 @@ function Onboarding({ onFinish }: { onFinish: () => void }) {
       {step === 1 && (
         <div className="setup-content">
           <span className="step-count">STEP 1 OF 3</span>
-          <h1>How will you use Orbitly?</h1>
+          <h1>How will you use TheHype?</h1>
           <p className="setup-intro">Choose your account type. You can invite teammates later.</p>
           <div className="account-options">
             <button

@@ -20,7 +20,7 @@ export function walletOf(txs: Transaction[], now = new Date()) {
   let paidToDate = 0;
   let earnedThisMonth = 0;
   let withdrawalPending = false;
-  // Money taken out to the bank. It lowers the balance, but it is never commission owed to Orbitly.
+  // Money taken out to the bank. It lowers the balance, but it is never commission owed to TheHype.
   let withdrawn = 0;
   for (const tx of txs) {
     if (isDirectReceipt(tx)) continue;

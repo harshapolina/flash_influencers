@@ -3,7 +3,8 @@ import mongoose, { Schema } from "mongoose";
 const UserSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    name: { type: String, required: true },
+    // Empty until onboarding asks for it (code sign-up creates the account first).
+    name: { type: String, default: "" },
     email: { type: String, required: true, unique: true, index: true },
     passwordHash: { type: String, required: true, default: "" },
     googleId: { type: String, index: true, sparse: true },

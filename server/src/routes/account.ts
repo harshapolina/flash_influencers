@@ -306,7 +306,7 @@ accountRouter.get(
       MessageModel.find({ userId: user.id }, { _id: 0 }).lean(),
     ]);
     await audit({ actor: { type: "user", id: user.id, roles: [user.role] }, action: "privacy.self_export", category: "privacy", targetType: "user", targetId: user.id, req });
-    res.setHeader("Content-Disposition", `attachment; filename="orbitly-my-data-${new Date().toISOString().slice(0, 10)}.json"`);
+    res.setHeader("Content-Disposition", `attachment; filename="thehype-my-data-${new Date().toISOString().slice(0, 10)}.json"`);
     res.setHeader("Cache-Control", "no-store");
     res.json({
       exportedAt: new Date().toISOString(),

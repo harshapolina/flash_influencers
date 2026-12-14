@@ -8,7 +8,7 @@ const NEEDS_FILE = ["missing", "rejected", "replacement_required", "expired", "r
 const stateText = (r: AccountRequirement, info: AccountStatusInfo) => {
   if (r.kind === "document") {
     const doc = info.documents.find((d) => d.type === r.documentType);
-    if (r.state === "pending_review") return "Uploaded · waiting for Orbitly to review";
+    if (r.state === "pending_review") return "Uploaded · waiting for TheHype to review";
     if (r.state === "rejected") return doc?.rejectionReason ? `Not accepted: ${doc.rejectionReason}` : "Not accepted · upload a new one";
     if (r.state === "expired") return "Expired · upload a new one";
     return "";

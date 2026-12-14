@@ -313,7 +313,7 @@ export function CreatorMatchLoader({
       <div className={`match-loader-card stage-${stage}`}>
         <header>
           <div>
-            <span>ORBITLY MATCHING</span>
+            <span>THEHYPE MATCHING</span>
             <strong>{mode === "instant" ? "Available now" : `Scheduled · ${scheduledDay}`}</strong>
           </div>
           <button onClick={onClose}>

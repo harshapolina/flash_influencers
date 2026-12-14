@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap");
 
-/* Admin console. Same palette and type as the Orbitly app (index.css tokens). */
+/* Admin console. Same palette and type as the TheHype app (index.css tokens). */
 :root {
   --black: #171918;
   --muted: #6b7069;
@@ -186,7 +186,7 @@ table.tbl { border-collapse: collapse; width: 100%; }
 .doc-frame { width: 100%; height: 60vh; border: 1px solid var(--line); border-radius: 10px; background: #f3f4f1; }
 .doc-img { max-width: 100%; max-height: 60vh; display: block; margin: 0 auto; }
 
-/* Inside the Orbitly app: fill the screen like the brand and influencer apps do. */
+/* Inside the TheHype app: fill the screen like the brand and influencer apps do. */
 .adm-in-app { min-height: 100dvh; background: var(--paper); font-family: "DM Sans", system-ui, sans-serif; font-size: 14px; color: var(--black); }
 .dispute-card { display: grid; gap: 12px; }
 .dispute-card .dispute-text { font-style: italic; }

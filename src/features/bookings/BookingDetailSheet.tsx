@@ -212,10 +212,10 @@ export function BookingDetailSheet({
         b.balanceMode === "direct" ? (
           <NextCard tone="done" title={`${inr(m?.direct)} received from ${peer} directly`}
             body={(m?.commissionDue ?? 0) > 0
-              ? `Orbitly's commission wasn't covered by the token — ${inr(m?.commissionDue)} is due. Clear it in Earnings to keep accepting bookings.`
+              ? `TheHype's commission wasn't covered by the token — ${inr(m?.commissionDue)} is due. Clear it in Earnings to keep accepting bookings.`
               : `The rest of your ${inr(m?.payout)} payout was released from escrow.`} />
         ) : (
-          <NextCard tone="done" title={`${inr(m?.payout)} paid to you`} body={`Fee ${inr(b.creatorFee)} minus ${Math.round((b.commissionRate ?? 0) * 100)}% Orbitly commission.`} />
+          <NextCard tone="done" title={`${inr(m?.payout)} paid to you`} body={`Fee ${inr(b.creatorFee)} minus ${Math.round((b.commissionRate ?? 0) * 100)}% TheHype commission.`} />
         );
   } else {
     if (b.status === "pending")
@@ -276,7 +276,7 @@ export function BookingDetailSheet({
       );
     else if (b.status === "completed")
       next = (
-        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : b.balanceMode === "direct" ? `${inr(m?.token)} token through Orbitly and ${inr(m?.direct)} paid to ${peer} directly.` : `You paid ${inr(m?.paid)} in total${b.shotAt ? " — in three parts: token, shoot and content" : b.handshake?.phase === "end" ? " — balance charged when the shoot ended" : ""}.`}>
+        <NextCard tone="done" title="All done" body={b.autoApproved ? "Auto-approved after 72 hours." : b.balanceMode === "direct" ? `${inr(m?.token)} token through TheHype and ${inr(m?.direct)} paid to ${peer} directly.` : `You paid ${inr(m?.paid)} in total${b.shotAt ? " — in three parts: token, shoot and content" : b.handshake?.phase === "end" ? " — balance charged when the shoot ended" : ""}.`}>
           <div className="ob-stars" role="radiogroup" aria-label="Rate the creator">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" aria-label={`${n} stars`} className={(b.rating ?? 0) >= n ? "on" : ""}
@@ -290,7 +290,7 @@ export function BookingDetailSheet({
   }
   if (b.status === "disputed")
     next = (
-      <NextCard tone="warn" title="Under review by Orbitly support" body={`“${b.dispute?.reason}” — payment is frozen until support decides (usually within 24h).`}>
+      <NextCard tone="warn" title="Under review by TheHype support" body={`“${b.dispute?.reason}” — payment is frozen until support decides (usually within 24h).`}>
         <p className="ob-small">Demo: act as support</p>
         <div className="ob-row-btns">
           <button className="ob-ghost" type="button" disabled={!!busy} onClick={() => run("resolve", () => api.bookingAction(b.id, "resolve", { outcome: "refund" }), "Brand refunded.")}>Refund brand</button>
@@ -357,7 +357,7 @@ export function BookingDetailSheet({
             ) : (
               <>
                 <Line label="Your fee" value={inr(b.creatorFee)} />
-                <Line label={`Orbitly commission (${Math.round((b.commissionRate ?? 0) * 100)}%)`} value={`−${inr(m.commission)}`} />
+                <Line label={`TheHype commission (${Math.round((b.commissionRate ?? 0) * 100)}%)`} value={`−${inr(m.commission)}`} />
                 <Line label="You receive" value={inr(m.payout)} strong />
                 <Line label="Secured in escrow now" value={inr(m.held)} />
                 {m.paidOut > 0 && <Line label="Paid to you" value={`+${inr(m.paidOut)}`} pos />}
@@ -365,7 +365,7 @@ export function BookingDetailSheet({
             )}
             <p className="ob-small">
               <Icon name="shield" size={11} /> {remote
-                ? "The token stays with Orbitly until the work is approved — never paid out up front."
+                ? "The token stays with TheHype until the work is approved — never paid out up front."
                 : "Paid in three parts: 20% token on booking, 40% when the shoot ends, 40% when the content is approved."}{" "}
               Repeat bookings together get lower fees.
             </p>
@@ -426,7 +426,7 @@ export function BookingDetailSheet({
           onConfirm={(reason) => run("cancel", () => api.bookingAction(b.id, "cancel", { reason }), "Booking cancelled.")} />
       )}
       {panel === "dispute" && (
-        <TextPanel title="Report an issue" hint="Payment is frozen while Orbitly support reviews it." placeholder="What went wrong?" cta="Submit to support"
+        <TextPanel title="Report an issue" hint="Payment is frozen while TheHype support reviews it." placeholder="What went wrong?" cta="Submit to support"
           busy={!!busy} error={error} onClose={() => setPanel(null)}
           onSubmit={(reason) => run("dispute", () => api.bookingAction(b.id, "dispute", { reason }), "Support will review within 24h.")} />
       )}

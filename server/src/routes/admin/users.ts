@@ -177,7 +177,7 @@ adminUsersRouter.get(
     );
     await audit({ actor: actorOf(req), action: "users.export", category: "export", meta: { filters: q, rows: rows.length, unmasked: sensitive }, req });
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="orbitly-users-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="thehype-users-${new Date().toISOString().slice(0, 10)}.csv"`);
     res.setHeader("Cache-Control", "no-store");
     res.send(lines.join("\n"));
   }),

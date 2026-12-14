@@ -22,7 +22,7 @@ export type CreatorProfilePageId =
   | "Language & region"
   | "Connected apps"
   | "Appearance"
-  | "About Orbitly"
+  | "About TheHype"
   | "Creator support"
   | "Analytics";
 
@@ -56,12 +56,12 @@ export function CreatorProfilePage({
     useAppStore();
   const fields = (state.user?.profile?.fields || {}) as Record<string, string>;
   const answers = (state.user?.profile?.answers || {}) as Record<string, string[]>;
-  const supportEmail = "support@orbitly.app";
+  const supportEmail = "hello@editcomedia.com";
   const prefs = state.preferences;
   const openSupport = (topic: string) => {
-    const subject = encodeURIComponent(`Orbitly creator help · ${topic}`);
+    const subject = encodeURIComponent(`TheHype creator help · ${topic}`);
     const body = encodeURIComponent(
-      `Hi Orbitly team,\n\nI need help with: ${topic}\nCreator: ${state.user?.name || ""}\nEmail: ${state.user?.email || ""}\n\nDetails:\n`,
+      `Hi TheHype team,\n\nI need help with: ${topic}\nCreator: ${state.user?.name || ""}\nEmail: ${state.user?.email || ""}\n\nDetails:\n`,
     );
     window.location.href = `mailto:${supportEmail}?subject=${subject}&body=${body}`;
   };
@@ -481,7 +481,7 @@ export function CreatorProfilePage({
                   onClick={() => setTheme(theme)}
                 >
                   <strong>{theme}</strong>
-                  <small>{theme === "Light" ? "Orbitly default" : soon ? "Coming soon" : "Dim for night"}</small>
+                  <small>{theme === "Light" ? "TheHype default" : soon ? "Coming soon" : "Dim for night"}</small>
                 </button>
               );
             })}
@@ -499,20 +499,20 @@ export function CreatorProfilePage({
               <b />
             </i>
           </button>
-          <p className="page-note">{DARK_READY ? "Theme applies across Orbitly on this device and is saved locally." : "Dark mode is on its way. Reduce motion is saved on this device."}</p>
+          <p className="page-note">{DARK_READY ? "Theme applies across TheHype on this device and is saved locally." : "Dark mode is on its way. Reduce motion is saved on this device."}</p>
         </section>
       )}
 
-      {page === "About Orbitly" && (
+      {page === "About TheHype" && (
         <section className="creator-page-card about-orbitly-card">
-          <h2>Orbitly for creators</h2>
+          <h2>TheHype for creators</h2>
           <p className="page-note">
             Discover brand briefs, manage bookings, chat with partners, and track payouts in one place.
           </p>
           <div className="settings-rows">
             <div>
               <span>Product</span>
-              <strong>Orbitly Creator</strong>
+              <strong>TheHype Creator</strong>
             </div>
             <div>
               <span>Version</span>
@@ -538,7 +538,7 @@ export function CreatorProfilePage({
               <Icon name="link" size={16} />
               Terms of service
             </button>
-            <button type="button" onClick={() => openSupport("About Orbitly")}>
+            <button type="button" onClick={() => openSupport("About TheHype")}>
               <Icon name="message" size={16} />
               Contact support
             </button>
@@ -548,8 +548,8 @@ export function CreatorProfilePage({
               <h3>{aboutDoc === "privacy" ? "Privacy policy" : "Terms of service"}</h3>
               <p>
                 {aboutDoc === "privacy"
-                  ? "Orbitly stores account, campaign, and messaging data to run collaborations. We do not sell personal data. Request export or deletion via support@orbitly.app."
-                  : "By using Orbitly you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
+                  ? "TheHype stores account, campaign, and messaging data to run collaborations. We do not sell personal data. Request export or deletion via hello@editcomedia.com."
+                  : "By using TheHype you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
               </p>
             </article>
           )}

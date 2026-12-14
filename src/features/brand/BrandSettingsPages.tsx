@@ -20,7 +20,7 @@ export const BRAND_SETTINGS_PAGES = [
   "Connected integrations",
   "Appearance",
   "Help & support",
-  "About Orbitly",
+  "About TheHype",
 ] as const;
 
 export type BrandSettingsPageId = (typeof BRAND_SETTINGS_PAGES)[number];
@@ -36,7 +36,7 @@ const PAGE_META: Record<
   "Business profile": {
     icon: "user",
     kicker: "WORKSPACE",
-    description: "How your brand appears to creators across Orbitly.",
+    description: "How your brand appears to creators across TheHype.",
     action: "Save profile",
   },
   "Payments & billing": {
@@ -66,7 +66,7 @@ const PAGE_META: Record<
   Notifications: {
     icon: "bell",
     kicker: "ACCOUNT",
-    description: "Choose which updates Orbitly sends you.",
+    description: "Choose which updates TheHype sends you.",
     action: "Save preferences",
   },
   "Language & region": {
@@ -78,20 +78,20 @@ const PAGE_META: Record<
   "Connected integrations": {
     icon: "link",
     kicker: "ACCOUNT",
-    description: "Accounts and tools connected to your Orbitly workspace.",
+    description: "Accounts and tools connected to your TheHype workspace.",
   },
   Appearance: {
     icon: "sparkles",
     kicker: "ACCOUNT",
-    description: "How Orbitly looks and moves on this device.",
+    description: "How TheHype looks and moves on this device.",
   },
   "Help & support": {
     icon: "message",
     kicker: "ACCOUNT",
-    description: "Find quick answers or send a message to the Orbitly team.",
+    description: "Find quick answers or send a message to the TheHype team.",
     action: "Submit request",
   },
-  "About Orbitly": {
+  "About TheHype": {
     icon: "sparkles",
     kicker: "ACCOUNT",
     description: "Product information, policies and app details.",
@@ -492,11 +492,11 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
   const [aboutDoc, setAboutDoc] = useState<"privacy" | "terms" | null>(null);
 
   const openMail = (topic: string, details = "") => {
-    const subject = encodeURIComponent(`Orbitly help · ${topic}`);
+    const subject = encodeURIComponent(`TheHype help · ${topic}`);
     const body = encodeURIComponent(
-      `Hi Orbitly team,\n\nI need help with: ${topic}\nAccount: ${state.user?.email || "guest"}\nRole: brand\n\nDetails:\n${details}\n`,
+      `Hi TheHype team,\n\nI need help with: ${topic}\nAccount: ${state.user?.email || "guest"}\nRole: brand\n\nDetails:\n${details}\n`,
     );
-    window.location.href = `mailto:support@orbitly.app?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:hello@editcomedia.com?subject=${subject}&body=${body}`;
   };
 
   const runAction = async () => {
@@ -549,7 +549,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
         return flash("Plan comparison coming soon");
       case "Help & support":
         openMail(supportTopic, supportDetails);
-        return flash("Opening email to Orbitly support");
+        return flash("Opening email to TheHype support");
       default:
         return flash("Changes saved");
     }
@@ -792,7 +792,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
               <strong>
                 ₹0<small>/month</small>
               </strong>
-              <p>No charge while Orbitly is in beta. Paid plans will be announced before any billing starts.</p>
+              <p>No charge while TheHype is in beta. Paid plans will be announced before any billing starts.</p>
             </div>
           </Section>
           <Section kicker="USAGE" title="Your workspace so far">
@@ -1062,7 +1062,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
               ))}
             </div>
           </Section>
-          <Section kicker="CONTACT" title="Message the Orbitly team">
+          <Section kicker="CONTACT" title="Message the TheHype team">
             <div className="bs-fields">
               <Field label="Topic">
                 <select value={supportTopic} onChange={(e) => setSupportTopic(e.target.value)}>
@@ -1084,11 +1084,11 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
         </>
       )}
 
-      {page === "About Orbitly" && (
+      {page === "About TheHype" && (
         <>
-          <Section kicker="ORBITLY FOR INDIA" title="Creators and brands, in better orbit.">
+          <Section kicker="THEHYPE FOR INDIA" title="Where creators and brands make noise.">
             <p className="bs-copy">
-              Orbitly helps trusted creators and ambitious brands discover each other, collaborate and grow
+              TheHype helps trusted creators and ambitious brands discover each other, collaborate and grow
               with clarity.
             </p>
             <div className="bs-rows">
@@ -1100,7 +1100,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
               {(
                 [
                   ["privacy", "Privacy policy", "How we store and use your data"],
-                  ["terms", "Terms of service", "Rules for using Orbitly"],
+                  ["terms", "Terms of service", "Rules for using TheHype"],
                 ] as const
               ).map(([id, title, detail]) => (
                 <div key={id}>
@@ -1113,8 +1113,8 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
                   {aboutDoc === id && (
                     <p className="bs-copy bs-doc">
                       {id === "privacy"
-                        ? "Orbitly stores account, campaign and messaging data to run collaborations. We do not sell personal data. You can request export or deletion by contacting support@orbitly.app."
-                        : "By using Orbitly you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
+                        ? "TheHype stores account, campaign and messaging data to run collaborations. We do not sell personal data. You can request export or deletion by contacting hello@editcomedia.com."
+                        : "By using TheHype you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
                     </p>
                   )}
                 </div>
@@ -1123,7 +1123,7 @@ export function BrandSettingsPage({ page }: { page: BrandSettingsPageId }) {
           </Section>
           <Section kicker="CONTACT" title="Get in touch">
             <div className="bs-rows">
-              <Row icon="message" title="Contact support" detail="support@orbitly.app" onClick={() => openMail("About Orbitly")} />
+              <Row icon="message" title="Contact support" detail="hello@editcomedia.com" onClick={() => openMail("About TheHype")} />
             </div>
           </Section>
         </>

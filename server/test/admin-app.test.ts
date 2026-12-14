@@ -2,7 +2,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { adminCrypto, adminSession, baseUrl, call, dbModels, registerUser, startApp, stopApp } from "./helpers.js";
 
-/** Requests as the Orbitly Android/iOS app shell sends them. */
+/** Requests as the TheHype Android/iOS app shell sends them. */
 const appHeaders = (origin = "http://localhost") => ({
   Origin: origin,
   "X-Orbitly-Admin": "1",

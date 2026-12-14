@@ -325,7 +325,7 @@ export function BrandInstantStatusPopup({
               <b>{formatInr(counter.amount)}</b>
             </div>
             <div className="counter-offer-row">
-              <span>New total with Orbitly fee</span>
+              <span>New total with TheHype fee</span>
               <span>{formatInr(counterQuote.total)}</span>
             </div>
             <p>

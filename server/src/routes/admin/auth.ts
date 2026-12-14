@@ -124,7 +124,7 @@ async function completeSignIn(admin: AdminUser, req: AdminRequest, res: import("
   await AdminUserModel.updateOne({ id: admin.id }, { $set: { lastLoginAt: new Date().toISOString() } });
   await audit({ actor: { type: "admin", id: admin.id, roles: admin.roleIds, sessionId: session.id }, action: "auth.login", category: "auth", targetType: "admin", targetId: admin.id, req });
   if (newDevice) {
-    void sendMail(admin.email, "New sign-in to Orbitly Admin", `Your admin account signed in from a new device or network (${session.userAgent || "unknown device"}). If this wasn't you, contact a super admin immediately.`);
+    void sendMail(admin.email, "New sign-in to TheHype Admin", `Your admin account signed in from a new device or network (${session.userAgent || "unknown device"}). If this wasn't you, contact a super admin immediately.`);
   }
   setRefreshCookie(res, refresh);
   const roles = await rolesFor(admin.roleIds);

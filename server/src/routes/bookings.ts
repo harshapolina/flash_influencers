@@ -1550,7 +1550,7 @@ bookingsRouter.post("/:id/dispute", async (req: AuthedRequest, res) => {
     const a = await access(req, req.params.id);
     if ("error" in a) return fail(res, new Error(a.error), a.status);
     const saved = await save(a.booking, escrow.openDispute(a.booking, a.role, body.reason, Date.now()));
-    const text = "Issue raised — payment is frozen while Orbitly support reviews it (usually within 24h).";
+    const text = "Issue raised — payment is frozen while TheHype support reviews it (usually within 24h).";
     await announce(saved, { brand: text, creator: text, work: { status: "Under review" } });
     return ok(res, { booking: present(saved, req.user!.role) });
   } catch (error) {
@@ -1559,7 +1559,7 @@ bookingsRouter.post("/:id/dispute", async (req: AuthedRequest, res) => {
 });
 
 /**
- * Orbitly support settles an open issue: refund the brand or release the payment to the creator.
+ * TheHype support settles an open issue: refund the brand or release the payment to the creator.
  * Both sides are told; used by the admin console (and the dev-only demo route below).
  */
 export async function settleDispute(booking: Booking, outcome: "refund" | "release", note?: string) {
@@ -1581,7 +1581,7 @@ export async function settleDispute(booking: Booking, outcome: "refund" | "relea
 bookingsRouter.post("/:id/resolve", async (req: AuthedRequest, res) => {
   try {
     if (process.env.NODE_ENV === "production") {
-      return fail(res, new Error("Disputes are resolved by Orbitly support."), 403);
+      return fail(res, new Error("Disputes are resolved by TheHype support."), 403);
     }
     const body = z.object({ outcome: z.enum(["refund", "release"]) }).parse(req.body);
     const a = await access(req, req.params.id);

@@ -123,7 +123,7 @@ export function ProfileScreen({ onOpenFlow }: { onOpenFlow?: (flow: AppFlow) => 
       <h2 className="cprof-group-title">Support</h2>
       <div className="cprof-group">
         <ProfileRow icon="message" tint="slate" label="Help & support" onClick={() => openSection("Help & support")} />
-        <ProfileRow icon="user" tint="slate" label="About Orbitly" onClick={() => openSection("About Orbitly")} />
+        <ProfileRow icon="user" tint="slate" label="About TheHype" onClick={() => openSection("About TheHype")} />
       </div>
 
       <h2 className="cprof-group-title">Testing</h2>
@@ -151,7 +151,7 @@ export function ProfileScreen({ onOpenFlow }: { onOpenFlow?: (flow: AppFlow) => 
         <div className="cprof-sheet-layer" onPointerDown={(e) => e.target === e.currentTarget && setConfirmSignOut(false)}>
           <div className="cprof-sheet" role="alertdialog" aria-modal="true" aria-labelledby="bprof-signout-title">
             <div className="cprof-sheet-card">
-              <p id="bprof-signout-title">Sign out of Orbitly? You can sign back in any time.</p>
+              <p id="bprof-signout-title">Sign out of TheHype? You can sign back in any time.</p>
               <button type="button" className="danger" onClick={resetSession} autoFocus>
                 Sign out
               </button>

@@ -64,7 +64,7 @@ export function PrototypeFlowScreen({
     "brand-analytics": flow.title ?? "Campaign performance",
     "creator-analytics": "Creator analytics",
     invite: "Invite creators",
-    "ai-assistant": "Orbitly AI",
+    "ai-assistant": "TheHype AI",
     opportunity: flow.title ?? "Campaign brief",
     withdraw: "Withdraw earnings",
     transactions: "Transactions",
@@ -754,7 +754,7 @@ export function PrototypeFlowScreen({
                 <span>
                   <Icon name="sparkles" size={26} />
                 </span>
-                <small>ORBITLY AI</small>
+                <small>THEHYPE AI</small>
                 <h1>Turn a goal into a clear next step.</h1>
               </div>
               <div className="ai-suggestions">
@@ -774,7 +774,7 @@ export function PrototypeFlowScreen({
                     <Icon name="sparkles" size={14} />
                   </span>
                   <div>
-                    <small>ORBITLY RECOMMENDATION</small>
+                    <small>THEHYPE RECOMMENDATION</small>
                     <p>{aiReply}</p>
                     <button onClick={() => setComplete(true)}>Use this plan</button>
                   </div>
@@ -825,7 +825,7 @@ export function PrototypeFlowScreen({
                 {[
                   ["The Loom", "Summer Edit milestone", "+₹18,000", "Paid"],
                   ["Nura Beauty", "Monsoon campaign", "+₹24,000", "Processing"],
-                  ["Orbitly", "Platform fee", "−₹1,920", "Fee"],
+                  ["TheHype", "Platform fee", "−₹1,920", "Fee"],
                   ["Flex Society", "Everyday Active", "+₹16,000", "Paid"],
                 ].map(([name, detail, value, status]) => (
                   <button onClick={() => setComplete(true)} key={detail}>
@@ -923,7 +923,7 @@ export function PrototypeFlowScreen({
                 <p>
                   {flow.name === "withdraw"
                     ? "We’ll notify you when the money reaches your bank."
-                    : "This update is now reflected across your Orbitly workspace."}
+                    : "This update is now reflected across your TheHype workspace."}
                 </p>
                 <button onClick={onClose}>Done</button>
               </div>
@@ -1269,11 +1269,11 @@ export function ProfileSectionFlow({
     window.setTimeout(() => setToast(""), 1800);
   };
   const openMail = (topic: string, details = "") => {
-    const subject = encodeURIComponent(`Orbitly help · ${topic}`);
+    const subject = encodeURIComponent(`TheHype help · ${topic}`);
     const body = encodeURIComponent(
-      `Hi Orbitly team,\n\nI need help with: ${topic}\nAccount: ${state.user?.email || "guest"}\nRole: ${role}\n\nDetails:\n${details}\n`,
+      `Hi TheHype team,\n\nI need help with: ${topic}\nAccount: ${state.user?.email || "guest"}\nRole: ${role}\n\nDetails:\n${details}\n`,
     );
-    window.location.href = `mailto:support@orbitly.app?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:hello@editcomedia.com?subject=${subject}&body=${body}`;
   };
   const handleSave = () => {
     if (lowerTitle.includes("language")) {
@@ -1284,7 +1284,7 @@ export function ProfileSectionFlow({
       flash("Notification preferences saved");
     } else if (lowerTitle.includes("support") || lowerTitle.includes("safety")) {
       openMail(supportTopic, supportDetails);
-      flash("Opening email to Orbitly support");
+      flash("Opening email to TheHype support");
     } else if (lowerTitle.includes("business profile") || lowerTitle.includes("edit profile")) {
       flash("Profile details saved on this device");
     } else if (lowerTitle.includes("security")) {
@@ -1324,7 +1324,7 @@ export function ProfileSectionFlow({
   const pageDescription = lowerTitle.includes("security")
     ? "Protect your account and control where you’re signed in."
     : lowerTitle.includes("notification")
-      ? "Choose the updates you want to receive from Orbitly."
+      ? "Choose the updates you want to receive from TheHype."
       : lowerTitle.includes("privacy") || lowerTitle.includes("settings")
         ? "Control discovery, messages, and account visibility."
         : lowerTitle.includes("pricing")
@@ -1334,20 +1334,20 @@ export function ProfileSectionFlow({
             : lowerTitle.includes("portfolio")
               ? "Keep your strongest work visible and up to date."
               : lowerTitle.includes("social") || lowerTitle.includes("connected")
-                ? "Manage the accounts and services connected to Orbitly."
+                ? "Manage the accounts and services connected to TheHype."
                 : lowerTitle.includes("language")
                   ? "Set your language, currency, region, and time zone."
                   : lowerTitle.includes("appearance")
-                    ? "Choose how Orbitly looks and moves on this device."
+                    ? "Choose how TheHype looks and moves on this device."
                     : lowerTitle.includes("support")
-                      ? "Find answers or send a message to the Orbitly team."
+                      ? "Find answers or send a message to the TheHype team."
                       : lowerTitle.includes("team")
                         ? "Manage access and responsibilities for your workspace."
                         : lowerTitle.includes("subscription")
                           ? "Review your current plan, limits, and included tools."
                           : lowerTitle.includes("about")
                             ? "Product information, policies, and app details."
-                            : "Review and update the information shown across Orbitly.";
+                            : "Review and update the information shown across TheHype.";
   const simpleChoice =
     lowerTitle.includes("filter") ||
     lowerTitle.includes("sort") ||
@@ -1550,7 +1550,7 @@ export function ProfileSectionFlow({
           ))}
           {(lowerTitle.includes("privacy") || lowerTitle.includes("settings")) && (
             <button className="flow-secondary-action" type="button" onClick={resetSession}>
-              Sign out of Orbitly
+              Sign out of TheHype
             </button>
           )}
         </div>
@@ -1693,10 +1693,10 @@ export function ProfileSectionFlow({
           <span>
             <Icon name="sparkles" size={27} />
           </span>
-          <small>ORBITLY FOR INDIA</small>
-          <h2>Creators and brands, in better orbit.</h2>
+          <small>THEHYPE FOR INDIA</small>
+          <h2>Where creators and brands make noise.</h2>
           <p>
-            Orbitly helps trusted creators and ambitious brands discover each other, collaborate,
+            TheHype helps trusted creators and ambitious brands discover each other, collaborate,
             and grow with clarity.
           </p>
           <div>
@@ -1711,7 +1711,7 @@ export function ProfileSectionFlow({
             <strong>Terms of service</strong>
             <Icon name="chevron" size={13} />
           </button>
-          <button type="button" onClick={() => openMail("About Orbitly")}>
+          <button type="button" onClick={() => openMail("About TheHype")}>
             <strong>Contact support</strong>
             <Icon name="chevron" size={13} />
           </button>
@@ -1720,8 +1720,8 @@ export function ProfileSectionFlow({
               <h3>{aboutDoc === "privacy" ? "Privacy policy" : "Terms of service"}</h3>
               <p>
                 {aboutDoc === "privacy"
-                  ? "Orbitly stores account, campaign, and messaging data to run collaborations. We do not sell personal data. You can request export or deletion by contacting support@orbitly.app."
-                  : "By using Orbitly you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
+                  ? "TheHype stores account, campaign, and messaging data to run collaborations. We do not sell personal data. You can request export or deletion by contacting hello@editcomedia.com."
+                  : "By using TheHype you agree to use the platform for legitimate creator–brand collaborations, respect payment and content terms, and follow local advertising disclosure rules."}
               </p>
             </article>
           )}
@@ -1790,7 +1790,7 @@ export function ProfileSectionFlow({
           <label>
             Details
             <textarea
-              placeholder="Tell the Orbitly team what happened…"
+              placeholder="Tell the TheHype team what happened…"
               value={supportDetails}
               onChange={(e) => setSupportDetails(e.target.value)}
             />

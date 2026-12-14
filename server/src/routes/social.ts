@@ -135,7 +135,7 @@ function instagramMode(): "facebook" | "instagram" {
 let appCheck: { at: number; error: string } | null = null;
 
 /** Meta shows a dead "App is not active" page when the app is disabled or the id is
- *  wrong. Check first so people get a clear message inside Orbitly instead. */
+ *  wrong. Check first so people get a clear message inside TheHype instead. */
 async function metaAppProblem() {
   if (instagramMode() !== "facebook") return "";
   if (appCheck && Date.now() - appCheck.at < 5 * 60 * 1000) return appCheck.error;
@@ -392,7 +392,7 @@ socialRouter.get("/instagram/callback", async (req, res) => {
     const message = err instanceof Error ? err.message : "Instagram did not approve the connection.";
     console.error("[instagram/callback] failed:", message);
     const friendly = /personal|professional|business/i.test(message)
-      ? "Instagram only shares followers from a professional account. In the Instagram app, switch this account to Professional, then approve Orbitly."
+      ? "Instagram only shares followers from a professional account. In the Instagram app, switch this account to Professional, then approve TheHype."
       : message;
     return res.status(200).type("html").send(instagramResultPage(false, friendly));
   }

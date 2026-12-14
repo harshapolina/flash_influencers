@@ -176,7 +176,7 @@ const STATUS_COPY: Partial<Record<ApplicationStatus, { title: string; body: (rea
   under_review: { title: "Application in review", body: () => "A reviewer has started looking at your application." },
   info_required: { title: "More information needed", body: (r) => `We need a little more before we can approve you: ${r || "see the app for details"}.` },
   waitlisted: { title: "You're on the waitlist", body: (r) => `Thanks for applying. You're on the waitlist${r ? ` (${r})` : ""}. We'll invite you as soon as there's room.` },
-  approved: { title: "You're approved 🎉", body: () => "Your Orbitly account is approved. Marketplace features are now open." },
+  approved: { title: "You're approved 🎉", body: () => "Your TheHype account is approved. Marketplace features are now open." },
   rejected: { title: "Application not approved", body: (r) => `Your application was not approved${r ? `: ${r}` : ""}. Contact support if you have questions.` },
 };
 

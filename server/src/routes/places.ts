@@ -9,7 +9,7 @@ const NOMINATIM = "https://nominatim.openstreetmap.org";
 const headers = {
   Accept: "application/json",
   // Nominatim asks for an identifying User-Agent; keep personal details out of it.
-  "User-Agent": "Orbitly/1.0 (creator-marketing app)",
+  "User-Agent": "TheHype/1.0 (creator-marketing app)",
 };
 
 type NominatimPlace = {

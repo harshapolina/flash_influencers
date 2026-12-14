@@ -219,19 +219,19 @@ authRouter.post("/otp/verify", signInLimit, async (req, res) => {
       .parse(req.body);
     const email = body.email.toLowerCase().trim();
     const record = await store.findOtp(email);
-    if (!record) return fail(res, new Error("No OTP requested for this email"), 400);
+    if (!record) return fail(res, new Error("This code has expired or was already used. Tap Resend code for a new one."), 400);
     if (new Date(record.expiresAt).getTime() < Date.now()) {
-      return fail(res, new Error("OTP expired. Request a new code."), 400);
+      return fail(res, new Error("This code has expired. Tap Resend code for a new one."), 400);
     }
-    if (record.attempts >= 5) return fail(res, new Error("Too many attempts"), 429);
+    if (record.attempts >= 5) return fail(res, new Error("Too many tries. Tap Resend code for a new one."), 429);
 
     const valid = hashOtp(body.code.trim()) === record.codeHash;
     if (!valid) {
       await store.incrementOtpAttempts(email);
-      return fail(res, new Error("Invalid verification code"), 400);
+      return fail(res, new Error("That code isn't right. Check the email we sent and try again."), 400);
     }
 
-    await store.deleteOtp(email);
+    // The code is used up only once sign-in has fully worked, so a failure below can be retried.
     let user = await store.findUserByEmail(email);
     if (user) {
       user = await store.updateUser(user.id, {
@@ -272,9 +272,13 @@ authRouter.post("/otp/verify", signInLimit, async (req, res) => {
       created = true;
     }
 
-    if (!user) return ok(res, { verified: true });
+    if (!user) {
+      await store.deleteOtp(email);
+      return ok(res, { verified: true });
+    }
 
     const token = await issueUserToken(user);
+    await store.deleteOtp(email);
     return ok(res, { verified: true, created, token, user: publicUser(user) });
   } catch (error) {
     return fail(res, error);
